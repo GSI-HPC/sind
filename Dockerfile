@@ -83,9 +83,9 @@ RUN tar xf ucx.tar.gz && \
 # ==============================================================================
 FROM builder-base AS pmix-builder
 
-ARG PMIX_VERSION=6.1.0
+ARG PMIX_VERSION=5.0.11
 
-ADD --checksum=sha256:bb9021c8e100a376f5070ecca727f83a29b5f652dfe381793b88daa79a3b98a2 \
+ADD --checksum=sha256:e10baa9821882140ebd134051702d65b1561fe91954d3978f7ea2c4e4cd36e7f \
     https://github.com/openpmix/openpmix/releases/download/v${PMIX_VERSION}/pmix-${PMIX_VERSION}.tar.bz2 \
     /tmp/pmix.tar.bz2
 
@@ -101,15 +101,15 @@ RUN tar xf pmix.tar.bz2 && \
     cd /tmp && rm -rf pmix-${PMIX_VERSION}
 
 # ==============================================================================
-# Stage: prrte-builder — compile PRRTE from source (with PMIx 6.x)
+# Stage: prrte-builder — compile PRRTE from source (with PMIx 5.x)
 # ==============================================================================
 FROM builder-base AS prrte-builder
 
-ARG PRRTE_VERSION=4.1.0
+ARG PRRTE_VERSION=3.0.14
 
 COPY --from=pmix-builder /install/usr /usr
 
-ADD --checksum=sha256:285ad62b670075708b9fcfe14c54baa599733bc274d10502a82e8eebba0b7c70 \
+ADD --checksum=sha256:c3d8e8f79d7498dd18bb0e3fd5a2b761922c3e1e67b94a23d3ae6c4b6f8e8d0e \
     https://github.com/openpmix/prrte/releases/download/v${PRRTE_VERSION}/prrte-${PRRTE_VERSION}.tar.bz2 \
     /tmp/prrte.tar.bz2
 
@@ -416,8 +416,8 @@ RUN ldconfig && \
 
 ARG SLURM_VERSION
 ARG UCX_VERSION=1.23.0
-ARG PMIX_VERSION=6.1.0
-ARG PRRTE_VERSION=4.1.0
+ARG PMIX_VERSION=5.0.11
+ARG PRRTE_VERSION=3.0.14
 ARG OMPI_VERSION=5.0.11
 ARG LIBJWT_VERSION=1.18.4
 
