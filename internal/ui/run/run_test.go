@@ -197,7 +197,7 @@ func TestStart_RunsTheBinaryWithTheEnvironment(t *testing.T) {
 	assert.Equal(t, "/usr/bin/sind", c.name)
 	assert.Equal(t, spec.Argv[1:], c.args)
 	assert.Equal(t, []string{
-		"PATH=/bin", "SIND_PROGRESS=none", "TRACEPARENT=00-" + wantTrace + "-" + wantSpan + "-01",
+		"PATH=/bin", "NO_COLOR=1", "SIND_PROGRESS=none", "TRACEPARENT=00-" + wantTrace + "-" + wantSpan + "-01",
 		"TRACESTATE=sind=ui",
 	}, c.env, "the child writes the default activity log, which it rotates")
 	assert.True(t, c.group, "the child runs in a process group of its own")
@@ -452,7 +452,14 @@ func TestNew_Defaults(t *testing.T) {
 
 func TestChildEnv(t *testing.T) {
 	got := childEnv([]string{"A=1", "SIND_REALM=x", "TRACESTATE=y", "B=2=3"}, "00-t-s-01")
-	assert.Equal(t, []string{"A=1", "B=2=3", "SIND_PROGRESS=none", "TRACEPARENT=00-t-s-01", "TRACESTATE=sind=ui"}, got)
+	assert.Equal(t, []string{"A=1", "B=2=3", "NO_COLOR=1", "SIND_PROGRESS=none", "TRACEPARENT=00-t-s-01", "TRACESTATE=sind=ui"}, got)
+}
+
+// A child writes no colour, whatever the environment of sind ui says, as
+// failure reads the log lines of its standard error.
+func TestChildEnv_NoColour(t *testing.T) {
+	got := childEnv([]string{"CLICOLOR_FORCE=1", "NO_COLOR=", "TERM=xterm-256color"}, "00-t-s-01")
+	assert.Equal(t, []string{"TERM=xterm-256color", "NO_COLOR=1", "SIND_PROGRESS=none", "TRACEPARENT=00-t-s-01", "TRACESTATE=sind=ui"}, got)
 }
 
 // TestChildEnv_CommandLine checks that a child gets none of the variables
@@ -464,6 +471,6 @@ func TestChildEnv_CommandLine(t *testing.T) {
 		env = append(env, name+"=from-the-shell")
 	}
 	got := childEnv(env, "00-t-s-01")
-	assert.Equal(t, []string{"SIND_MCP_TOKEN=kept", "SIND_PROGRESS=none", "TRACEPARENT=00-t-s-01",
+	assert.Equal(t, []string{"SIND_MCP_TOKEN=kept", "NO_COLOR=1", "SIND_PROGRESS=none", "TRACEPARENT=00-t-s-01",
 		"TRACESTATE=sind=ui"}, got)
 }
