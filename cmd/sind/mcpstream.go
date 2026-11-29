@@ -41,7 +41,9 @@ const mcpShutdownTimeout = 5 * time.Second
 const mcpIdleTimeout = 2 * time.Minute
 
 // mcpSessionTimeout closes an MCP session that sends no new request for
-// this long. go-sdk stops the clock while a request of the session runs.
+// this long. go-sdk stops the clock while a request of the session runs
+// and starts it again when the POST that carried it ends; the close waits
+// for a call in flight and does not end it.
 const mcpSessionTimeout = 30 * time.Minute
 
 // runMCPStream serves sind's MCP tools over streamable HTTP, on --host and

@@ -402,7 +402,9 @@ func failedAsError(run ophis.ExecuteFunc) ophis.ExecuteFunc {
 const mcpStopGrace = cluster.RollbackTimeout + time.Minute
 
 // mcpChangesState reports whether the tool changes state, so that a call
-// that is cancelled, or whose client disconnects, stops it as an interrupt
+// that ends (its client cancels it, the client of `sind mcp start` closes
+// stdin, or the server stops; in `sind mcp stream` a lost connection does
+// not end a call, as the client can resume the stream) stops it as an interrupt
 // does (execopt.WithStopGrace): SIGTERM to its sind process, which stops
 // waiting for the realm lock or a pull at once and rolls back a create
 // that has begun, and SIGKILL to its process group only after
