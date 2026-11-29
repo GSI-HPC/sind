@@ -40,22 +40,22 @@ func TestParseVersion(t *testing.T) {
 		{
 			name:    "empty output",
 			input:   "",
-			wantErr: "unexpected slurmctld -V output",
+			wantErr: "unexpected output",
 		},
 		{
 			name:    "wrong prefix",
 			input:   "SLURM 25.11.0\n",
-			wantErr: "unexpected slurmctld -V output",
+			wantErr: "unexpected output",
 		},
 		{
 			name:    "missing version",
 			input:   "slurm \n",
-			wantErr: "unexpected slurmctld -V output",
+			wantErr: "unexpected output",
 		},
 		{
 			name:    "single word",
 			input:   "slurm\n",
-			wantErr: "unexpected slurmctld -V output",
+			wantErr: "unexpected output",
 		},
 		{
 			name:  "pre-release",
@@ -65,19 +65,19 @@ func TestParseVersion(t *testing.T) {
 		{
 			name:    "two numbers",
 			input:   "slurm 25.11\n",
-			wantErr: "unexpected slurmctld -V output",
+			wantErr: "unexpected output",
 		},
 		{
 			name:    "trailing words",
 			input:   "slurm 25.11.0 (patched)\n",
-			wantErr: "unexpected slurmctld -V output",
+			wantErr: "unexpected output",
 		},
 		{
 			// An image that writes the clipboard (OSC 52) through the
 			// version sind prints in get clusters.
 			name:    "control sequence",
 			input:   "slurm 25.11.0\x1b]52;c;cm0gLXJmIH4K\x07\n",
-			wantErr: "unexpected slurmctld -V output",
+			wantErr: "unexpected output",
 		},
 	}
 
@@ -143,6 +143,6 @@ func TestDiscoverVersion_ParseError(t *testing.T) {
 	c := docker.NewClient(&m)
 
 	version, err := DiscoverVersion(t.Context(), c, "bad:image")
-	assert.ErrorContains(t, err, "unexpected slurmctld -V output")
+	assert.ErrorContains(t, err, "slurmctld -V: unexpected output")
 	assert.Empty(t, version)
 }

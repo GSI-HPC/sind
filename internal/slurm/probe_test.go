@@ -88,11 +88,12 @@ func TestParseProbe_Rejects(t *testing.T) {
 	}{
 		{"unknown daemon", "daemon slurmdbd slurm 26.05.6\n", ctld, `unexpected probe output: "daemon slurmdbd slurm 26.05.6"`},
 		{"daemon twice", "daemon slurmctld slurm 26.05.6\ndaemon slurmctld slurm 26.05.6\n", ctld, `unexpected probe output: "daemon slurmctld slurm 26.05.6"`},
-		{"bad version", "daemon slurmctld slurm 26.05\n", ctld, `slurmctld -V: unexpected slurmctld -V output: "slurm 26.05"`},
+		{"bad version", "daemon slurmctld slurm 26.05\n", ctld, `slurmctld -V: unexpected output: "slurm 26.05"`},
+		{"bad version of slurmd", "daemon slurmd slurm 26\n", ProbeRequest{Daemons: []string{Slurmd}}, `slurmd -V: unexpected output: "slurm 26"`},
 		{
 			"control sequence in version",
 			"daemon slurmctld slurm 26.05.6\x1b]52;c;eA==\x07\n", ctld,
-			"slurmctld -V: unexpected slurmctld -V output: \"slurm 26.05.6\\x1b]52;c;eA==\\a\"",
+			"slurmctld -V: unexpected output: \"slurm 26.05.6\\x1b]52;c;eA==\\a\"",
 		},
 		{"unknown missing", "missing sackd\n", ctld, `unexpected probe output: "missing sackd"`},
 		{"missing after daemon", "daemon slurmctld slurm 26.05.6\nmissing slurmctld\n", ctld, `unexpected probe output: "missing slurmctld"`},
