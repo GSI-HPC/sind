@@ -998,6 +998,11 @@ func TestNodeSet(t *testing.T) {
 func TestNodeNames(t *testing.T) {
 	assert.Equal(t, []string{"a", "b", "c"}, NodeNames(form("nodes", "a, b", "nodes", "b\tc\n")))
 	assert.Empty(t, NodeNames(form()))
+	// A node set, as a link names many nodes.
+	assert.Equal(t, []string{"worker-0", "worker-1", "worker-3", "db"}, NodeNames(form("nodes", "worker-[0-1,3],db,worker-1")))
+	assert.Len(t, NodeNames(form("nodes", "worker-[0-29]")), 30)
+	assert.Equal(t, []string{"worker-[0-3", "worker-[0-999999]"}, NodeNames(form("nodes", "worker-[0-3 worker-[0-999999]")), "a set that does not parse or is too large stays one name")
+	assert.Equal(t, []string{"worker-0", "worker-[0-32767]"}, NodeNames(form("nodes", "worker-0,worker-[0-32767]")), "the limit counts all the names")
 	assert.True(t, strings.HasPrefix(ShortName(node("dev", "worker-0", config.RoleWorker)), "worker-0"))
 }
 

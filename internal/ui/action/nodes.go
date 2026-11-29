@@ -20,15 +20,40 @@ func ShortName(n cluster.NodeSummary) string {
 	return short
 }
 
+// maxNodeNames is the most names that the field "nodes" gives, its node
+// sets expanded: more than the workers of a cluster that New cluster makes.
+const maxNodeNames = 1 << 15
+
 // NodeNames returns the node names of the form's field "nodes", which may
-// repeat and may hold several names separated by commas or spaces, without
-// duplicates, in the order given.
+// repeat and may hold several names or node sets, as worker-[0-3],
+// separated by commas or spaces, without duplicates, in the order given. A
+// link names many nodes as a node set, as a list of their names would pass
+// the limit of a value of a link. A set that does not parse, or that names
+// more than maxNodeNames nodes with the others, stays one name, which no
+// node has.
 func NodeNames(f Form) []string {
 	var names []string
+	seen := map[string]bool{}
+	add := func(n string) {
+		if !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
+	}
 	for _, v := range f["nodes"] {
-		for _, n := range splitList(v) {
-			if !slices.Contains(names, n) {
-				names = append(names, n)
+		for _, word := range strings.Fields(v) {
+			for _, part := range nodefold.Parts(word) {
+				hosts := []string{part}
+				if strings.Contains(part, "[") {
+					if all, ok := nodefold.Expand(part, maxNodeNames-len(names)); ok {
+						hosts = all
+					}
+				}
+				for _, h := range hosts {
+					if h != "" {
+						add(h)
+					}
+				}
 			}
 		}
 	}

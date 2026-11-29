@@ -176,7 +176,9 @@
       a.hidden = fits.length === 0;
       const label = a.querySelector('.pg-ml') || a;
       label.textContent = a.dataset.pgVerb + ' ' + count(fits) + '…';
-      a.dataset.pgNodes = fits.map(r => r.dataset.pgItem).sort().join(',');
+      // One node set, as worker-[0-29]: the names of many nodes would pass
+      // the limit of a value of a link.
+      a.dataset.pgNodes = fold(fits.map(r => r.dataset.pgItem));
       if (a.hidden || fits.length === chosen.length) continue;
       const skipped = and(window.sindNodeSet.parts(chosen.filter(r => !fits.includes(r)).map(r => r.dataset.pgItem)));
       if (!skips.has(skipped)) skips.set(skipped, []);

@@ -45,7 +45,7 @@ func TestJumpVerbs(t *testing.T) {
 		not  []string
 	}{
 		{name: "a power op on a node set", q: "reboot worker-[1-2].dev", want: []string{
-			"Actions | Reboot worker-[1-2].dev… | Opens Power with Reboot and worker-[1-2] ticked | sind power reboot worker-[1-2].dev | /dialogs/power?cluster=dev&nodes=worker-1%2Cworker-2&op=reboot&realm=sind |   | ",
+			"Actions | Reboot worker-[1-2].dev… | Opens Power with Reboot and worker-[1-2] ticked | sind power reboot worker-[1-2].dev | /dialogs/power?cluster=dev&nodes=worker-%5B1-2%5D&op=reboot&realm=sind |   | ",
 			"Actions | Reboot other nodes… | Pick a cluster, then tick the nodes | sind power reboot NODES |  | power reboot | ",
 			"Nodes | worker-1.dev | running |  | /nodes/sind/dev/worker-1 |   | ",
 		}},
@@ -108,7 +108,7 @@ func TestJumpVerbs(t *testing.T) {
 			"Actions | Copy the ssh command of worker-0.hpc | Logs in to the node | sind ssh worker-0.hpc |  |   | sind ssh worker-0.hpc",
 		}},
 		{name: "delete workers, not a controller", q: "delete worker-[0-1].dev controller.dev", want: []string{
-			"Actions | Delete worker-[0-1].dev… | Removes the worker containers. Jobs on them fail | sind delete worker worker-[0-1].dev | /dialogs/delete-worker?cluster=dev&nodes=worker-0%2Cworker-1&realm=sind |   | ",
+			"Actions | Delete worker-[0-1].dev… | Removes the worker containers. Jobs on them fail | sind delete worker worker-[0-1].dev | /dialogs/delete-worker?cluster=dev&nodes=worker-%5B0-1%5D&realm=sind |   | ",
 			"Nodes | controller.dev | running |  | /nodes/sind/dev/controller |   | ",
 		}},
 		{name: "delete one worker", q: "delete worker-0.dev", want: []string{
@@ -148,7 +148,7 @@ func TestJumpVerbs(t *testing.T) {
 		{name: "a prefix names the nodes it starts", q: "reboot wor", want: []string{
 			"Actions | Unfreeze worker-0… | The first fix to try | sind --realm ci power unfreeze worker-0 | /dialogs/power?cluster=default&nodes=worker-0&op=unpause&realm=ci |   | ",
 			"Actions | Reboot worker-0… | worker-0 is frozen: unfreeze it first. | sind --realm ci power reboot worker-0 | /dialogs/power?cluster=default&nodes=worker-0&op=reboot&realm=ci |   | ",
-			"Actions | Reboot worker-[0-3].dev… | Opens Power with Reboot and worker-[0-3] ticked | sind power reboot worker-[0-3].dev | /dialogs/power?cluster=dev&nodes=worker-0%2Cworker-1%2Cworker-2%2Cworker-3&op=reboot&realm=sind |   | ",
+			"Actions | Reboot worker-[0-3].dev… | Opens Power with Reboot and worker-[0-3] ticked | sind power reboot worker-[0-3].dev | /dialogs/power?cluster=dev&nodes=worker-%5B0-3%5D&op=reboot&realm=sind |   | ",
 		}},
 		{name: "a prefix of a cluster", q: "delete hp", want: []string{"Actions | Delete cluster hpc…"}},
 		{name: "a node set that names nothing", q: "reboot zzz", want: []string{

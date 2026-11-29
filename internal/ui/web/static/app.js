@@ -182,9 +182,22 @@
       say('This page\'s session ended. Reload the page to go on.');
     }, () => {});
   }
+  // A dialog that the server refuses to open, as for a link that names
+  // more than it takes, says why in a toast: htmx swaps no answer of an
+  // error into the layer, and the click would else do nothing visible.
   document.addEventListener('htmx:responseError', ev => {
-    const xhr = ev.detail && ev.detail.xhr;
-    if (xhr && xhr.status === 403) sessionEnded();
+    const det = ev.detail || {};
+    const xhr = det.xhr;
+    if (xhr && xhr.status === 403) {
+      sessionEnded();
+      return;
+    }
+    const target = det.target;
+    if (xhr && target instanceof Element && target.id === 'layer') {
+      const plain = (xhr.getResponseHeader('Content-Type') || '').startsWith('text/plain');
+      const why = plain ? (xhr.responseText || '').trim().split('\n')[0] : '';
+      toast(why ? 'The dialog did not open: ' + why : 'The dialog did not open (HTTP ' + xhr.status + ').');
+    }
   });
 
   function connLost() {

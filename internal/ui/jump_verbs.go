@@ -355,7 +355,7 @@ func jumpNodeVerb(vq jumpVerbQuery, g []pgNode) []jumpItem {
 	var out []jumpItem
 	if op, ok := vq.op(); ok {
 		it := jumpItem{Label: op.Heading(arg) + "…", Sub: "Opens Power with " + op.Label + " and " + set + " ticked",
-			Href: pgDialog("power", "realm", n.Realm, "cluster", n.Cluster, "nodes", strings.Join(shorts, ","), "op", op.ID), Dialog: true,
+			Href: pgDialog("power", "realm", n.Realm, "cluster", n.Cluster, "nodes", set, "op", op.ID), Dialog: true,
 			CLI: sind + " power " + op.ID + " " + arg, Kind: "action"}
 		if op.Slurm() {
 			it.CLI = jumpSlurmCLI(n.Realm, n.Cluster, set, op)
@@ -417,7 +417,7 @@ func jumpNodeVerb(vq jumpVerbQuery, g []pgNode) []jumpItem {
 			// The command names the default cluster too, as the dialog's
 			// does (buildDeleteWorker).
 			out = append(out, jumpItem{Label: "Delete " + pgArg(n.Cluster, ws) + "…", Sub: sub,
-				Href: pgDialog("delete-worker", "realm", n.Realm, "cluster", n.Cluster, "nodes", strings.Join(workers, ",")), Dialog: true,
+				Href: pgDialog("delete-worker", "realm", n.Realm, "cluster", n.Cluster, "nodes", ws), Dialog: true,
 				CLI: sind + " delete worker " + ws + "." + n.Cluster, Kind: "action"})
 		}
 	case jumpVerbAdd:
