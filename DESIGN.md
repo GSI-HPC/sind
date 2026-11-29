@@ -1719,7 +1719,11 @@ from the image: an image labelled `sind.data.hostpath=/` would otherwise make `s
 bind-mount the host's root directory on a cluster that uses the data volume. Nodes created by
 earlier sind versions lack some of the labels; sind reads a missing label like an empty one. On
 such a node, a label of the image shows through, so `sind create worker` refuses a data, CVMFS,
-users, groups or identity label of the controller that is not empty and has the image's value.
+users, groups or identity label of the controller that is not empty and has the image's value,
+unless the controller's mounts, which an image cannot set, agree with it: the data directory or
+volume at the data mount path, CVMFS at `/cvmfs`, the home volume for users and groups, and the
+munge volume for every identity mode but `clientIds`. So an image made from a sind node with
+`docker commit`, which has the node's own labels, still gets new workers.
 
 Every node container, the mesh's DNS and SSH containers, and every network and volume but the realm lock also carry Docker Compose labels (`com.docker.compose.*`), so Compose-aware tools group them. The project is `<realm>-<cluster>` (`<realm>-mesh` for the mesh). A container's service is its role (`dns` or `ssh` in the mesh) and its container number is 1, N+1 for `worker-N` and 2 for `controller-backup`; networks and volumes name themselves `net`, `mesh`, the volume type (`config`, `munge`, `data`, `state`, `home`) or `ssh-config`.
 
