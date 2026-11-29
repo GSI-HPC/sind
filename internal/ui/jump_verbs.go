@@ -11,6 +11,7 @@ import (
 	"github.com/GSI-HPC/go-nodeset"
 	"github.com/GSI-HPC/sind/internal/probe"
 	"github.com/GSI-HPC/sind/internal/ui/action"
+	"github.com/GSI-HPC/sind/internal/ui/nodefold"
 )
 
 // The jump box reads a query that starts with a verb as a command, as a
@@ -167,11 +168,18 @@ func jumpTargetOf(nodes []pgNode, clusters []pgCluster, ctx jumpContext, words [
 	}
 	var picked []pgNode
 	// sets are the parts of the node set, as typed: the groups and the
-	// clusters keep that order. A part is never expanded: the names of the
-	// snapshot are looked up in it, so a typed range of a million hosts
-	// costs no more than one of three.
+	// clusters keep that order. go-nodeset expands each range as it parses
+	// it, so the parts share one budget of jumpMaxHosts hosts, which
+	// nodefold.Bound checks before the parse: a part that does not fit, or
+	// that does not parse, names nothing.
 	var sets []*nodeset.NodeSet
-	for _, part := range jumpSetParts(strings.Join(words, ",")) {
+	budget := jumpMaxHosts
+	for _, part := range nodefold.Parts(strings.Join(words, ",")) {
+		n, ok := nodefold.Bound(part, budget)
+		if !ok {
+			continue
+		}
+		budget -= n
 		if set, err := nodeset.Parse(part); err == nil {
 			sets = append(sets, set)
 		}
@@ -247,24 +255,9 @@ func jumpTargetOf(nodes []pgNode, clusters []pgCluster, ctx jumpContext, words [
 	return t
 }
 
-// jumpSetParts splits a node set at its commas outside of brackets, into
-// the parts as typed: "worker-[0-1].a,worker-2.b" is two parts.
-func jumpSetParts(s string) []string {
-	var parts []string
-	depth, from := 0, 0
-	for i, r := range s {
-		switch {
-		case r == '[':
-			depth++
-		case r == ']' && depth > 0:
-			depth--
-		case r == ',' && depth == 0:
-			parts = append(parts, s[from:i])
-			from = i + 1
-		}
-	}
-	return append(parts, s[from:])
-}
+// jumpMaxHosts is the most hosts that the node set of a jump box query
+// names in all, far more than the nodes of any realm.
+const jumpMaxHosts = 1 << 16
 
 // jumpGroupActions is the group of the entries that act.
 const jumpGroupActions = "Actions"
