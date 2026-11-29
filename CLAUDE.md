@@ -34,7 +34,7 @@ make lint-docs               # markdownlint-cli2 on docs/content
 make check-docs              # Hugo build of docs/ (shortcodes, templates, relref), then its links and anchors
 make check-ui                # Chromium opens each docs shot on the sind ui demo, then 8 tabs at once; a page fault fails
 make test-js                 # node --test on internal/ui/jstest: the page scripts of sind ui
-make lint-ci                 # actionlint on .github/workflows, shellcheck on *.sh
+make lint-ci                 # actionlint on .github/workflows, shellcheck on *.sh, image-updates.sh test
 make audit-ci                # zizmor on the workflows and dependabot.yml (.github/zizmor.yml)
 FUZZTIME=1m make fuzz        # every fuzz target, one after the other (default 30s each)
 make mutation                # mutation score of MUTATION_PACKAGES (gremlins; minutes, no gate)

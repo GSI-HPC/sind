@@ -50,7 +50,7 @@ All common tasks are available via `make`:
 | `make coverage` | Generate HTML coverage report |
 | `make check-coverage` | Run the unit tests like `make test` and check the coverage thresholds in `.testcoverage.yml` (requires [go-test-coverage](https://github.com/vladopajic/go-test-coverage)) |
 | `make lint` | Run golangci-lint, with `gosec`, on the unit and on the integration build (`-tags integration`) |
-| `make lint-ci` | Lint the workflows with actionlint and the shell scripts with shellcheck |
+| `make lint-ci` | Lint the workflows with actionlint and the shell scripts with shellcheck, and test `image-updates.sh` with a fake `git` |
 | `make audit-ci` | Audit the workflows and the Dependabot config for security defects with zizmor; `.github/zizmor.yml` lists the findings that are accepted |
 | `make lint-docs` | Lint documentation markdown files |
 | `make check-docs` | Build the docs site with Hugo into `docs/public`, which git ignores: a broken shortcode, template or page reference fails. Then check each link of the site into the site: its page, and the heading of its `#fragment` (needs Python 3.11) |

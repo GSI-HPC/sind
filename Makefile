@@ -51,9 +51,10 @@ lint: ## Run golangci-lint, on the unit and on the integration build
 	golangci-lint run
 	golangci-lint run --build-tags integration
 
-lint-ci: ## Lint the workflows (actionlint) and the shell scripts (shellcheck)
+lint-ci: ## Lint the workflows (actionlint) and the shell scripts (shellcheck), and test image-updates.sh
 	actionlint
 	git ls-files -z '*.sh' | xargs -0 shellcheck
+	.github/scripts/image-updates_test.sh
 
 audit-ci: ## Audit the workflows and the Dependabot config for security defects (zizmor)
 	zizmor .
