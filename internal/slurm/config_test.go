@@ -95,6 +95,16 @@ func TestReadSlurmConf(t *testing.T) {
 	}))
 	require.NoError(t, err)
 	assert.Equal(t, config.Section{Content: "ClusterName=Dev\nMpiDefault=none\nMaxJobCount=10\nTaskPlugin=task/cgroup\n"}, conf)
+
+	// A continued line joins the next line of its own file, as Slurm
+	// reads it, never the first of the next.
+	conf, err = ReadSlurmConf(confFiles(map[string]string{
+		SlurmConfPath:          "TaskPlugin=task/cgroup,\\\ntask/affinity\ninclude site.conf\nMaxJobCount=1\n",
+		ConfDir + "/site.conf": "MpiDefault=none \\\n",
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, config.Section{Content: "TaskPlugin=task/cgroup,task/affinity\nMpiDefault=none \nMaxJobCount=1\n"}, conf)
+	assert.True(t, EnablesTaskAffinity(conf))
 }
 
 func TestEnablesTaskAffinity(t *testing.T) {
