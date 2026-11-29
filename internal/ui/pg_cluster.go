@@ -5,7 +5,6 @@ package ui
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/GSI-HPC/sind/internal/slurm"
@@ -375,9 +374,12 @@ func pgNetworkTab(d *pgClusterView, sn store.Snapshot) {
 		}
 		return
 	}
-	prefix := cluster.ContainerPrefix(d.Realm, d.Name)
+	// The volumes of the cluster by their names, not by a prefix, which the
+	// volumes of dev-gpu share with those of dev.
 	for _, vol := range sn.Volumes[d.Realm] {
-		if strings.HasPrefix(vol.Name, prefix) {
+		if slices.ContainsFunc(cluster.AllVolumeTypes, func(t cluster.VolumeType) bool {
+			return vol.Name == string(cluster.VolumeName(d.Realm, d.Name, t))
+		}) {
 			d.Volumes = append(d.Volumes, vol)
 		}
 	}
