@@ -333,7 +333,8 @@ func TestGetNetworkHealth_UnknownService(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, health.Alloy)
 	assert.False(t, *health.Alloy)
-	assert.Equal(t, []*bool{nil, health.Grafana, health.Prometheus, health.Loki, health.Alloy}, health.StackHealth())
+	assert.Equal(t, map[string]bool{"grafana": true, "prometheus": true, "loki": true, "alloy": false}, health.StackHealth(),
+		"a service without a field is left out")
 }
 
 func TestGetNetworkHealth_MonitoringStack(t *testing.T) {
@@ -348,7 +349,8 @@ func TestGetNetworkHealth_MonitoringStack(t *testing.T) {
 	assert.True(t, ready(health.Prometheus))
 	assert.True(t, ready(health.Loki))
 	assert.False(t, ready(health.Alloy))
-	assert.Equal(t, []*bool{health.Grafana, health.Prometheus, health.Loki, health.Alloy}, health.StackHealth())
+	assert.Equal(t, map[string]bool{"grafana": true, "prometheus": true, "loki": true, "alloy": false}, health.StackHealth())
+	assert.Empty(t, (&NetworkHealth{}).StackHealth(), "no stack")
 
 	b, err := json.Marshal(health)
 	require.NoError(t, err)
