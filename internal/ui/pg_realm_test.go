@@ -271,3 +271,34 @@ func TestPgRealmGoneKeepsLiveUpdates(t *testing.T) {
 	require.NoError(t, pgPageFragments(pgClustersPage, nil)[0].Load(v))
 	assert.Empty(t, v.Data.(*pgClusterList).Clusters)
 }
+
+// TestPgRealmDemoCookie checks that the demo remembers its realm in a
+// cookie of its own: it can run beside a real sind ui, and browsers do not
+// keep cookies apart by port, so each changed or removed the pick of the
+// other.
+func TestPgRealmDemoCookie(t *testing.T) {
+	ts, _ := moreTestServer(t, true, false)
+	ts.srv.env.Opts.Demo = true
+	w := pgGetWithRealm(ts, "/clusters?realm=sind", "")
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Nil(t, pgRealmSet(w), "the cookie of a real sind ui stays")
+	var demo *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == demoRealmCookie {
+			demo = c
+		}
+	}
+	require.NotNil(t, demo)
+	assert.Equal(t, "sind", demo.Value)
+
+	// The demo reads only its own cookie.
+	r := request("GET", "/clusters")
+	r.Header.Set("Sec-Fetch-Site", "same-origin")
+	r.AddCookie(ts.cookie)
+	r.AddCookie(&http.Cookie{Name: realmCookie, Value: "sind"})
+	assert.Equal(t, http.StatusOK, ts.do(r).Code, "no redirect to the realm of the real sind ui")
+	r.AddCookie(&http.Cookie{Name: demoRealmCookie, Value: "sind"})
+	w = ts.do(r)
+	assert.Equal(t, http.StatusFound, w.Code)
+	assert.Equal(t, "/clusters?realm=sind", w.Header().Get("Location"))
+}

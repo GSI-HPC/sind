@@ -272,7 +272,7 @@ func (s *Server) View(r *http.Request, keys ...string) (*View, error) {
 	}
 	v := s.newView(p)
 	v.CSRF = session.CSRF(r.Context())
-	v.Scope = pgScopeOf(r, v.Snap)
+	v.Scope = s.pgScopeOf(r, v.Snap)
 	return v, nil
 }
 
@@ -436,7 +436,7 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 // of r and shows what m says.
 func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int, m *Miss) {
 	v := s.newView(Params{})
-	v.CSRF, v.Scope = session.CSRF(r.Context()), pgScopeOf(r, v.Snap)
+	v.CSRF, v.Scope = session.CSRF(r.Context()), s.pgScopeOf(r, v.Snap)
 	v.Title, v.Content = "Not found", "page-notfound"
 	if status != http.StatusNotFound {
 		v.Title = "Bad address"
