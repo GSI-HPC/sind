@@ -58,6 +58,7 @@ const streamOpen = `new Promise(resolve => {
 // connection and stays empty, and when a page reports a fault.
 func checkTabs(bctx context.Context, root string) error {
 	var held []context.Context
+	var heldSeen []*faults
 	for i := 1; i <= tabsHeld; i++ {
 		ctx, seen, cancel, err := openTab(bctx, root)
 		defer cancel()
@@ -65,6 +66,18 @@ func checkTabs(bctx context.Context, root string) error {
 			return fmt.Errorf("tab %d: %w", i, errors.Join(err, seen.err()))
 		}
 		held = append(held, ctx)
+		heldSeen = append(heldSeen, seen)
+	}
+	// heldFaults are the faults that the held pages reported, also on
+	// their hide path, which only this check runs.
+	heldFaults := func() error {
+		var errs []error
+		for i, seen := range heldSeen {
+			if err := seen.err(); err != nil {
+				errs = append(errs, fmt.Errorf("tab %d: %w", i+1, err))
+			}
+		}
+		return errors.Join(errs...)
 	}
 	// Each page hides at once, so that they wait together.
 	slept := make(chan error, len(held))
@@ -84,7 +97,7 @@ func checkTabs(bctx context.Context, root string) error {
 		errs = append(errs, <-slept)
 	}
 	if err := errors.Join(errs...); err != nil {
-		return err
+		return errors.Join(err, heldFaults())
 	}
 	for i := tabsHeld + 1; i <= tabsHeld+tabsMore; i++ {
 		_, seen, cancel, err := openTab(bctx, root)
@@ -96,7 +109,7 @@ func checkTabs(bctx context.Context, root string) error {
 			return fmt.Errorf("tab %d: %w", i, err)
 		}
 	}
-	return nil
+	return heldFaults()
 }
 
 // openTab opens the first page of sind ui on a tab of its own and returns
