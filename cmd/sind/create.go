@@ -156,8 +156,9 @@ func newCreateClusterCommand() *cobra.Command {
 // configuration is read from *configFile: the cluster that NAME names, else
 // the one SIND_CLUSTER names, else the one the configuration file names,
 // else the default one when the configuration is the default one. A
-// configuration from stdin is read only once, as the command runs, which
-// names the cluster then.
+// configuration from stdin, or from a path that is no regular file, such
+// as a pipe of the shell's <(...), is read only once, as the command runs,
+// which names the cluster then.
 func createClusterTarget(configFile *string) commandTarget {
 	return func(cmd *cobra.Command, args []string) string {
 		if _, ok := envvar.Lookup(envvar.Cluster); ok || len(args) > 0 {
@@ -171,6 +172,9 @@ func createClusterTarget(configFile *string) commandTarget {
 				return ""
 			}
 			return config.DefaultClusterName
+		}
+		if fi, err := os.Stat(*configFile); err != nil || !fi.Mode().IsRegular() {
+			return "" // the command fails on it, or reads it once
 		}
 		data, err := os.ReadFile(*configFile)
 		if err != nil {

@@ -922,6 +922,27 @@ func TestCommandTargets(t *testing.T) {
 	}
 }
 
+// TestCreateClusterTarget_OneShotConfig checks that the target of create
+// cluster does not read a --config path that can be read only once, such
+// as the pipe of the shell's <(...): the command reads it.
+func TestCreateClusterTarget_OneShotConfig(t *testing.T) {
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	defer func() { _ = r.Close() }()
+	_, err = w.WriteString("kind: Cluster\nname: piped\n")
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+
+	path := "/dev/fd/" + strconv.Itoa(int(r.Fd()))
+	assert.Empty(t, createClusterTarget(&path)(&cobra.Command{}, nil))
+	data, err := io.ReadAll(r)
+	require.NoError(t, err)
+	assert.Equal(t, "kind: Cluster\nname: piped\n", string(data), "the pipe is unread")
+
+	missing := filepath.Join(t.TempDir(), "missing.yaml")
+	assert.Empty(t, createClusterTarget(&missing)(&cobra.Command{}, nil))
+}
+
 // SIND_CLUSTER names the target of a command whose arguments name no
 // cluster, and that of create cluster before its configuration. An invalid
 // one names none, as the command fails on it.
