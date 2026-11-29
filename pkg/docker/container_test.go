@@ -682,12 +682,49 @@ func TestExec(t *testing.T) {
 
 func TestExec_Error(t *testing.T) {
 	var m mock.Executor
-	m.AddResult("", "OCI runtime exec failed\n", fmt.Errorf("exit status 1"))
+	m.AddResult("", "Error response from daemon: container x is not running\n", fmt.Errorf("exit status 1"))
 	c := NewClient(&m)
 
 	stdout, err := c.Exec(t.Context(), testContainerName, "false")
 	assert.Error(t, err)
 	assert.Empty(t, stdout)
+}
+
+// An exec that the runtime started and whose command failed keeps the
+// error of its exit status as it is.
+func TestExec_CommandFailed(t *testing.T) {
+	var m mock.Executor
+	m.AddResult("", "cat: /x: No such file or directory\n", cmdexec.WrapExitError(exitCode(t, 1), "cat: /x: No such file or directory\n"))
+	c := NewClient(&m)
+
+	_, err := c.Exec(t.Context(), testContainerName, "cat", "/x")
+	assert.EqualError(t, err, "exit status 1: cat: /x: No such file or directory")
+}
+
+// notStartedMsg is the daemon's message for a command of an exec that the
+// runtime could not start.
+const notStartedMsg = "OCI runtime exec failed: exec failed: unable to start container process: exec: \"cat\": executable file not found in $PATH: unknown"
+
+// TestExec_NotStarted checks that the error of Exec, ExecWithStdin and
+// ReadFile holds the daemon's message, on stdout as released daemons write
+// it and on stderr as later ones do.
+func TestExec_NotStarted(t *testing.T) {
+	for name, out := range map[string][2]string{"stdout": {notStartedMsg + "\r\n", ""}, "stderr": {"", notStartedMsg + "\n"}} {
+		t.Run(name, func(t *testing.T) {
+			var m mock.Executor
+			for range 3 {
+				m.AddResult(out[0], out[1], cmdexec.WrapExitError(exitCode(t, 127), out[1]))
+			}
+			c := NewClient(&m)
+
+			_, err := c.Exec(t.Context(), testContainerName, "cat", "/x")
+			assert.EqualError(t, err, "exit status 127: "+notStartedMsg)
+			_, err = c.ReadFile(t.Context(), testContainerName, "/x")
+			assert.EqualError(t, err, "exit status 127: "+notStartedMsg)
+			err = c.ExecWithStdin(t.Context(), testContainerName, strings.NewReader("x"), "cat")
+			assert.EqualError(t, err, "exit status 127: "+notStartedMsg)
+		})
+	}
 }
 
 func TestExecAllowNonZero_Success(t *testing.T) {
@@ -766,6 +803,12 @@ func TestExecAllowNonZero_NotStarted(t *testing.T) {
 			require.True(t, ok, "%v", err)
 			assert.Equal(t, tt.code, exitErr.ExitCode())
 			assert.Equal(t, tt.msg, exitErr.Stderr)
+			assert.EqualError(t, err, "exit status "+strconv.Itoa(tt.code)+": "+tt.msg)
+
+			// A later daemon writes the message to stderr.
+			m.AddResult("", tt.msg+"\n", cmdexec.WrapExitError(exitCode(t, tt.code), tt.msg+"\n"))
+			stdout, err = NewClient(&m).ExecAllowNonZero(t.Context(), testContainerName, "systemctl", "is-active", "munge")
+			assert.Empty(t, stdout)
 			assert.EqualError(t, err, "exit status "+strconv.Itoa(tt.code)+": "+tt.msg)
 		})
 	}
