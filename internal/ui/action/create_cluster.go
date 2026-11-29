@@ -167,7 +167,11 @@ func buildCreateCluster(f Form, c Context) (Command, error) {
 	cmd.Containers, cmd.CPUs, cmd.MemoryMB = containers, cpus, memoryMB
 	cmd.Warns = append(append(plan.warns, cfg.SlurmWarnings()...), cmd.Warns...)
 	cmd.Problems = ps
-	if data.home {
+	switch {
+	case data.root:
+		cmd.Warns = append(cmd.Warns, fmt.Sprintf("/ is the root directory of the host: every node mounts the whole host file system read-write, and jobs write there as root. Pick a scratch directory such as %s.",
+			path.Join("/scratch/sind", cfg.Name)))
+	case data.home:
 		cmd.Warns = append(cmd.Warns, fmt.Sprintf("%s is your home directory. Jobs write their output files there as root. Pick a scratch directory such as %s.",
 			data.dir, path.Join(data.dir, "sind", cfg.Name)))
 	}
@@ -274,11 +278,24 @@ func yamlPlan(f Form, c Context, realm string, ps *problems) clusterPlan {
 			p.final = parsed
 		}
 	}
-	if ds := p.cfg.Storage.DataStorage; ds.UsesHostPath() && path.IsAbs(ds.HostPath) {
-		p.data.dir = path.Clean(ds.HostPath)
-		checkDir(c, &p.data, true, &yps)
-	}
+	yamlData(c, &p, &yps)
 	return p
+}
+
+// yamlData checks the data storage of a YAML config. sind create cluster
+// would take a config without one, or a relative hostPath, from its
+// working directory: that of sind ui, not one the saved file names.
+func yamlData(c Context, p *clusterPlan, ps *problems) {
+	switch ds := p.cfg.Storage.DataStorage; {
+	case ds.Type == "" && ds.HostPath == "":
+		ps.add("", "Data storage", false, errors.New("set storage.dataStorage, to type: volume or to a hostPath that starts with /; else sind mounts the directory that sind ui runs in"))
+	case !ds.UsesHostPath() || ds.HostPath == "":
+	case !path.IsAbs(ds.HostPath):
+		ps.add("", "Data storage", false, fmt.Errorf("write storage.dataStorage.hostPath in full, starting with /, not %s", ds.HostPath))
+	default:
+		p.data.dir = path.Clean(ds.HostPath)
+		checkDir(c, &p.data, true, ps)
+	}
 }
 
 // plannedOf returns the nodes of a config one by one, as sind names them,
@@ -413,10 +430,10 @@ type clusterData struct {
 	// dir is the host directory, mkdir set if sind ui makes it first.
 	dir   string
 	mkdir bool
-	// home says that dir is the user's home; warn is a check of dir that
-	// did not work.
-	home bool
-	warn string
+	// home says that dir is the user's home, root that it is /; warn is a
+	// check of dir that did not work.
+	home, root bool
+	warn       string
 }
 
 // dataStorage reads the fields "dtype", "dir", "mkdir" and "mount" into the
@@ -467,8 +484,9 @@ func dataStorage(f Form, c Context, ps *problems) clusterData {
 }
 
 // checkDir looks at the host directory d.dir, which mkdir says to create
-// if it is missing, and whether it is the user's home.
+// if it is missing, and whether it is the user's home or /.
 func checkDir(c Context, d *clusterData, mkdir bool, ps *problems) {
+	d.root = d.dir == "/"
 	d.home = c.Home != "" && d.dir == path.Clean(c.Home)
 	if c.Stat == nil {
 		return

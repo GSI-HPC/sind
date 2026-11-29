@@ -100,7 +100,7 @@ func TestBuildCreateCluster_MonitoringNeedsTheRelease(t *testing.T) {
 		})
 	}
 
-	cmd := buildWithImages(t, yamlForm("kind: Cluster\nname: lab\nmonitoring: true\ndefaults:\n  image: "+imgOld+"\n"))
+	cmd := buildWithImages(t, yamlForm(volume+"kind: Cluster\nname: lab\nmonitoring: true\ndefaults:\n  image: "+imgOld+"\n"))
 	require.Len(t, cmd.Problems, 1)
 	assert.Equal(t, "yaml", cmd.Problems[0].Field, "a problem of the YAML")
 }
