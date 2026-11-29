@@ -334,6 +334,7 @@ func TestCheckDaemon(t *testing.T) {
 		{"CLI 28", `{"ServerVersion":"29.1.0","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Version":"28.0.0"}}`, nil},
 		{"CLI 27", `{"ServerVersion":"29.1.0","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Version":"27.5.1"}}`, ErrDockerCLITooOld},
 		{"unparsable CLI version", `{"ServerVersion":"29.1.0","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Version":"dev"}}`, nil},
+		{"CLI 23", `{"ServerVersion":"28.1.1","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Context":"default","Debug":false}}`, ErrDockerCLITooOld},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -351,7 +352,11 @@ func TestCheckDaemon(t *testing.T) {
 				return
 			}
 			if tt.wantErr == ErrDockerCLITooOld {
-				assert.EqualError(t, err, "the docker CLI is too old: 27.5.1; sind requires a docker CLI 28.0 or later, which knows the network options of its nodes; run `sind doctor` for the fix")
+				version := "27.5.1"
+				if tt.name == "CLI 23" {
+					version = "before 24.0"
+				}
+				assert.EqualError(t, err, "the docker CLI is too old: "+version+"; sind requires a docker CLI 28.0 or later, which knows the network options of its nodes; run `sind doctor` for the fix")
 				return
 			}
 			if tt.wantErr == ErrDockerTooOld {

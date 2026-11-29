@@ -53,6 +53,21 @@ func TestInfo(t *testing.T) {
 	assert.Equal(t, []string{"info", "--format", "{{json .}}"}, m.Calls[0].Args)
 }
 
+func TestInfo_ClientVersion(t *testing.T) {
+	// A CLI before 24.0 writes ClientInfo without a version.
+	for out, want := range map[string]string{
+		`{"ServerVersion":"28.1.1","ClientInfo":{"Version":"28.0.0"}}`:                "28.0.0",
+		`{"ServerVersion":"28.1.1","ClientInfo":{"Context":"default","Debug":false}}`: OldClientVersion,
+		`{"ServerVersion":"28.1.1"}`:                                                  "",
+	} {
+		var m mock.Executor
+		m.AddResult(out, "", nil)
+		info, err := NewClient(&m).Info(t.Context())
+		require.NoError(t, err, out)
+		assert.Equal(t, want, info.ClientVersion, out)
+	}
+}
+
 func TestInfo_Errors(t *testing.T) {
 	tests := []struct {
 		name    string

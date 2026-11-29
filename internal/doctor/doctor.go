@@ -102,13 +102,27 @@ const dockerCLIRemediation = "Install the docker CLI of the Engine's release (th
 // checkCLIVersion returns an error if the version of the docker CLI is
 // below MinDockerMajor: the CLI parses the gw-priority of sind's network
 // endpoints itself, and an older one refuses every node at docker create
-// even when the Engine is new enough. A version that does not parse, or
-// one that docker info lacks, passes.
+// even when the Engine is new enough. That is Engine 28.x: Engine 29
+// refuses the API versions of a CLI before 25.0 by default. A CLI before
+// 24.0, whose docker info has no version (docker.OldClientVersion),
+// fails too. A version that does not parse, or a docker info without
+// ClientInfo, passes.
 func checkCLIVersion(version string) error {
-	if major, _, err := ParseVersion(version); err == nil && major < MinDockerMajor {
+	if CLITooOld(version) {
 		return fmt.Errorf("docker CLI %s (requires >= %d.0)", version, MinDockerMajor)
 	}
 	return nil
+}
+
+// CLITooOld reports whether the version of the docker CLI, as
+// docker.DaemonInfo's ClientVersion has it, is below MinDockerMajor (see
+// checkCLIVersion).
+func CLITooOld(version string) bool {
+	if version == docker.OldClientVersion {
+		return true
+	}
+	major, _, err := ParseVersion(version)
+	return err == nil && major < MinDockerMajor
 }
 
 // MinInotifyInstances is the fs.inotify.max_user_instances that 10 or
