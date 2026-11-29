@@ -315,10 +315,29 @@ func (m *Manager) Sync(ctx context.Context, alloyConfig string) error {
 	if err := m.Docker.CopyFilesToContainer(ctx, ContainerName(m.Realm, ServiceAlloy), dir, files); err != nil {
 		return fmt.Errorf("writing Alloy configuration: %w", err)
 	}
-	if _, err := m.curl(ctx, reloadTimeout, "-X", "POST", "-o", "/dev/null", m.URL(ServiceAlloy, "/-/reload")); err != nil {
+	// Alloy answers a configuration it refuses with 400 and the reason in
+	// the body, which curl -f would drop.
+	out, err := m.curlWith(ctx, "-sS", reloadTimeout, "-w", "\n%{http_code}", "-X", "POST", m.URL(ServiceAlloy, "/-/reload"))
+	if err != nil {
 		return fmt.Errorf("reloading Alloy configuration: %w", err)
 	}
+	if body, status := httpAnswer(out); !strings.HasPrefix(status, "2") {
+		if body = strings.TrimSpace(body); body != "" {
+			return fmt.Errorf("reloading Alloy configuration: HTTP %s: %s", status, body)
+		}
+		return fmt.Errorf("reloading Alloy configuration: HTTP %s", status)
+	}
 	return nil
+}
+
+// httpAnswer splits the output of curl -w "\n%{http_code}" into the body
+// of the answer and its status, which curl writes after the body, on a
+// line of its own.
+func httpAnswer(out string) (body, status string) {
+	if i := strings.LastIndexByte(out, '\n'); i >= 0 {
+		return out[:i], out[i+1:]
+	}
+	return out, ""
 }
 
 // journalScript empties each directory it is given, creating it, with

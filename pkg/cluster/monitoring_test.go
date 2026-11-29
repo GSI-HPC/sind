@@ -280,6 +280,9 @@ func (f *stackFake) handle(args []string, _ string) (mock.Result, bool) { //noli
 		if strings.HasSuffix(joined, "/api/v1/query") {
 			return mock.Result{Stdout: f.query + "\n200"}, true
 		}
+		if strings.HasSuffix(joined, "/-/reload") {
+			return mock.Result{Stdout: "config reloaded\n200"}, true
+		}
 		// observability.Manager.JournalsLeft and RemoveJournals.
 		dir := args[len(args)-1]
 		switch {
@@ -473,7 +476,7 @@ func TestEnsureMonitoring_Creates(t *testing.T) {
 	}
 	assert.Equal(t, mesh.ServiceIP(f.dnsIP, 1), f.containers["sind-grafana"].ip)
 	assert.True(t, f.called("cp - sind-alloy:"))
-	assert.True(t, f.called("exec sind-grafana curl -fsS --max-time 30 -X POST -o /dev/null http://sind-alloy:12345/-/reload"))
+	assert.True(t, f.called("exec sind-grafana curl -sS --max-time 30 -w \n%{http_code} -X POST http://sind-alloy:12345/-/reload"))
 }
 
 func TestEnsureMonitoring_Existing(t *testing.T) {
