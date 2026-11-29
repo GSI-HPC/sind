@@ -671,13 +671,13 @@ func TestMCPStreamToken(t *testing.T) {
 	t.Run("invalid env", func(t *testing.T) {
 		for _, token := range []string{"two words, long enough", "tab\there-and-more-chars", "nl-and-more-characters\n", "ümlaut-and-more-characters"} {
 			t.Setenv(envvar.MCPToken, token)
-			_, _, err := mcpStreamToken()
+			_, _, _, err := mcpStreamToken()
 			require.EqualError(t, err, envvar.MCPToken+": a token is printable ASCII without spaces", token)
 		}
 	})
 	t.Run("too short", func(t *testing.T) {
 		t.Setenv(envvar.MCPToken, "a")
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "a token has at least 16 characters")
 	})
 	t.Run("new at every start", func(t *testing.T) {
@@ -688,11 +688,16 @@ func TestMCPStreamToken(t *testing.T) {
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 		require.NoError(t, os.WriteFile(path, []byte("old\n"), 0o644))
 
-		token1, path1, err := mcpStreamToken()
+		token1, path1, release, err := mcpStreamToken()
 		require.NoError(t, err)
 		assert.Equal(t, path, path1)
-		token2, _, err := mcpStreamToken()
+		// A second stream must not replace the token of the first.
+		_, _, _, err = mcpStreamToken()
+		require.EqualError(t, err, "another sind mcp stream requires the token in "+path+": set "+envvar.MCPToken+" to run a second one")
+		release()
+		token2, _, release, err := mcpStreamToken()
 		require.NoError(t, err)
+		release()
 		assert.NotEqual(t, token1, token2)
 
 		data, err := os.ReadFile(path)
@@ -703,13 +708,13 @@ func TestMCPStreamToken(t *testing.T) {
 		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "an older token file's mode is not kept")
 		entries, err := os.ReadDir(filepath.Dir(path))
 		require.NoError(t, err)
-		assert.Len(t, entries, 1, "no temporary file is left")
+		assert.Len(t, entries, 2, "no temporary file is left beside the token and its lock")
 	})
 	t.Run("no state directory", func(t *testing.T) {
 		t.Setenv(envvar.MCPToken, "")
 		t.Setenv("XDG_STATE_HOME", "")
 		t.Setenv("HOME", "")
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "resolving state directory")
 	})
 	t.Run("state directory cannot be created", func(t *testing.T) {
@@ -717,8 +722,16 @@ func TestMCPStreamToken(t *testing.T) {
 		require.NoError(t, os.WriteFile(file, nil, 0o600))
 		t.Setenv(envvar.MCPToken, "")
 		t.Setenv("XDG_STATE_HOME", file)
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "creating state directory")
+	})
+	t.Run("lock cannot be opened", func(t *testing.T) {
+		stateHome := t.TempDir()
+		t.Setenv(envvar.MCPToken, "")
+		t.Setenv("XDG_STATE_HOME", stateHome)
+		require.NoError(t, os.MkdirAll(filepath.Join(stateHome, "sind", mcpTokenFile+".lock"), 0o700))
+		_, _, _, err := mcpStreamToken()
+		require.ErrorContains(t, err, "locking MCP token")
 	})
 	t.Run("token file cannot be narrowed", func(t *testing.T) {
 		stateHome := t.TempDir()
@@ -728,7 +741,7 @@ func TestMCPStreamToken(t *testing.T) {
 		dir := filepath.Join(stateHome, "sind")
 		require.NoError(t, os.MkdirAll(dir, 0o700))
 		require.NoError(t, os.Symlink(mcpTokenFile, filepath.Join(dir, mcpTokenFile)))
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "writing MCP token")
 	})
 	t.Run("token file cannot be written", func(t *testing.T) {
@@ -741,11 +754,11 @@ func TestMCPStreamToken(t *testing.T) {
 		// The token file is narrowed to 0600 first, which a directory cannot
 		// be removed with.
 		t.Cleanup(func() { _ = os.Chmod(blocker, 0o700) })
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "writing MCP token")
 		entries, err := os.ReadDir(filepath.Join(stateHome, "sind"))
 		require.NoError(t, err)
-		assert.Len(t, entries, 1, "the temporary file is removed")
+		assert.Len(t, entries, 2, "the temporary file is removed")
 	})
 }
 

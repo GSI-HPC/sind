@@ -501,7 +501,9 @@ their input schemas, to mcp-tools.json in the working directory.`
 	stream.Long = `Serve sind's MCP tools over streamable HTTP. Every request needs the
 header "Authorization: Bearer <token>". The token is ` + envvar.MCPToken + ` or, when
 that is not set, a new random one, written at every start to ` + mcpTokenFile + `
-in sind's state directory ($XDG_STATE_HOME/sind or ~/.local/state/sind).`
+in sind's state directory ($XDG_STATE_HOME/sind or ~/.local/state/sind).
+A second stream that runs at the same time needs ` + envvar.MCPToken + `: the file
+holds the token of the first.`
 	stream.RunE = func(cmd *cobra.Command, _ []string) error {
 		return runMCPStream(cmd, cfg, start)
 	}
