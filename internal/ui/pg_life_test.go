@@ -375,3 +375,19 @@ func TestPgPagesWhileACommandDeletesANode(t *testing.T) {
 	body = pgBody(t, ts, "/clusters/ci/nightly?tab=nodes", 200)
 	assert.Contains(t, body, `aria-label="Select worker-0" disabled title="sind deletes this node."`)
 }
+
+
+// Only the targets of nodes are nodes: not the parts of the mesh that a
+// create announces, and not the removals of its rollback.
+func TestPgPhasesOfNodesOnly(t *testing.T) {
+	r := lifeCreate()
+	mesh := lifeSpan(activity.KindStep, "mesh", -60*time.Second, 5*time.Second, lifeTarget("dns", "", -60*time.Second, 5*time.Second))
+	rollback := lifeSpan(activity.KindStep, "rollback", -2*time.Second, 0,
+		lifeSpan(activity.KindStep, "nodes", -2*time.Second, 0, lifeTarget("worker-0", config.RoleWorker, -2*time.Second, time.Second)))
+	r.Root.Children = append([]store.Span{mesh}, append(r.Root.Children, rollback)...)
+	var nodes []string
+	for _, p := range pgPhases(r, pgCreating, pgNow) {
+		nodes = append(nodes, p.Node+" "+p.Text)
+	}
+	assert.Equal(t, []string{"controller ready in 18s", "worker-0 waits for munge · 19s of 5m", "worker-1 queued"}, nodes)
+}
