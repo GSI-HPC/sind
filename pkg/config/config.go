@@ -430,11 +430,20 @@ func (c *Cluster) ValidateAll() []error {
 	add(c.validateSlurmdbd())
 	add(c.validateMonitoring())
 
+	// The node lists hold the entries of defaults too (ApplyDefaults), so
+	// a wrong entry there would give the same error for each node group:
+	// each error is reported once, as imageErrors does.
+	var listErrs []string
 	for _, n := range c.Nodes {
-		add(CheckCapabilities("capAdd", n.CapAdd))
-		add(CheckCapabilities("capDrop", n.CapDrop))
-		add(CheckDevices("devices", n.Devices))
-		add(CheckSecurityOpts("securityOpt", n.SecurityOpt))
+		for _, err := range []error{
+			CheckCapabilities("capAdd", n.CapAdd), CheckCapabilities("capDrop", n.CapDrop),
+			CheckDevices("devices", n.Devices), CheckSecurityOpts("securityOpt", n.SecurityOpt),
+		} {
+			if err != nil && !slices.Contains(listErrs, err.Error()) {
+				listErrs = append(listErrs, err.Error())
+				add(err)
+			}
+		}
 	}
 
 	sections := c.Slurm.sections()

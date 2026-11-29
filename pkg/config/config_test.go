@@ -1587,6 +1587,20 @@ func TestValidateAll(t *testing.T) {
 	assert.Equal(t, errs[0], cfg.Validate(), "Validate returns the first error")
 }
 
+// A wrong entry of defaults, which ApplyDefaults gives each node group,
+// is one error, not one for each group.
+func TestValidateAll_DefaultsListOnce(t *testing.T) {
+	cfg := &Cluster{Name: "dev", Nodes: []Node{{Role: RoleController}, {Role: RoleWorker}, {Role: RoleSubmitter}}}
+	cfg.Defaults.CapAdd = []string{"FLY"}
+	cfg.Defaults.Devices = []string{"dev/fuse"}
+	cfg.ApplyDefaults()
+
+	errs := cfg.ValidateAll()
+	require.Len(t, errs, 2, "%q", errs)
+	assert.ErrorContains(t, errs[0], "FLY")
+	assert.ErrorContains(t, errs[1], "dev/fuse")
+}
+
 func TestValidateAll_Valid(t *testing.T) {
 	cfg := &Cluster{Name: "dev", Nodes: []Node{{Role: RoleController}, {Role: RoleWorker}}}
 	cfg.ApplyDefaults()
