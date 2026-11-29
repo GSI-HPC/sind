@@ -44,7 +44,11 @@ func pgNodeFragments() []Fragment {
 	params := []string{"realm", "cluster", "node", "tab"}
 	load := func(v *View) error { v.Data = pgLoadNode(v); return nil }
 	return []Fragment{
-		{Name: "pg-node-head", Params: params, Watch: pgClusterWatch, Load: load, Share: "pg-node"},
+		// The tasks are the commands of sind ui that run on the node, and
+		// Docker is for the note of the head.
+		{Name: "pg-node-head", Params: params, Load: load, Share: "pg-node", Watch: func(p Params) []store.Topic {
+			return append(pgClusterWatch(p), store.TopicDocker, store.TopicTasks)
+		}},
 		{
 			// The Logs tab keeps no topic, as a new render of it would end
 			// the stream that it holds, and reads its own keys.
@@ -53,7 +57,7 @@ func pgNodeFragments() []Fragment {
 				if p.Get("tab") == "logs" {
 					return nil
 				}
-				return pgClusterWatch(p)
+				return append(pgClusterWatch(p), store.TopicTasks)
 			},
 			Load: load, Share: "pg-node",
 		},

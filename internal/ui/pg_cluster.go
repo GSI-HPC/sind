@@ -68,12 +68,19 @@ func pgClusterTopics(p Params, tab string) []store.Topic {
 // those of the cluster, its nodes, its status and the runs.
 func pgClusterWatch(p Params) []store.Topic { return pgClusterTopics(p, "nodes") }
 
+// pgClusterHeadWatch returns the topics of the head of a cluster page: those
+// of pgClusterWatch, Docker for its note and the monitoring stack of the
+// realm for its chip.
+func pgClusterHeadWatch(p Params) []store.Topic {
+	return append(pgClusterWatch(p), store.TopicDocker, store.MonitoringTopic(p.Get("realm")))
+}
+
 func pgClusterFragments() []Fragment {
 	params := []string{"realm", "cluster", "tab"}
 	load := func(v *View) (err error) { v.Data, err = pgLoadCluster(v); return }
 	return []Fragment{
 		{
-			Name: "pg-cluster-head", Params: params, Watch: pgClusterWatch, Load: load, Share: "pg-cluster",
+			Name: "pg-cluster-head", Params: params, Watch: pgClusterHeadWatch, Load: load, Share: "pg-cluster",
 		},
 		{
 			// The Logs tab reads its own keys too, so that the body that a

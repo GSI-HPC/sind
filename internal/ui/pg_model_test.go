@@ -451,4 +451,14 @@ func TestPgFragmentsDependOnWhatTheyShow(t *testing.T) {
 		assert.True(t, dep("pg-cluster-body", Params{"realm": {"r"}, "cluster": {"c"}, "tab": {tab}}, store.TopicRuns), tab)
 	}
 	assert.False(t, dep("pg-cluster-body", Params{"realm": {"r"}, "cluster": {"c"}, "tab": {"logs"}}, store.TopicRuns))
+	// The heads show the note of Docker, and that of the cluster the chip
+	// of the realm's monitoring stack.
+	assert.True(t, dep("pg-cluster-head", p, store.TopicDocker))
+	assert.True(t, dep("pg-cluster-head", p, store.MonitoringTopic("r")))
+	assert.False(t, dep("pg-cluster-head", p, store.MonitoringTopic("other")))
+	assert.True(t, dep("pg-node-head", p, store.TopicDocker))
+	// The node page shows the commands of sind ui that run on the node.
+	assert.True(t, dep("pg-node-head", p, store.TopicTasks))
+	assert.True(t, dep("pg-node-body", p, store.TopicTasks))
+	assert.False(t, dep("pg-node-body", Params{"realm": {"r"}, "cluster": {"c"}, "node": {"n"}, "tab": {"logs"}}, store.TopicTasks))
 }
