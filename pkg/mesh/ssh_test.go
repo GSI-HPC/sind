@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"path"
 	"strconv"
 	"strings"
 	"testing"
@@ -313,11 +314,17 @@ func TestGetSSHFiles(t *testing.T) {
 		t.Run(tt.what, func(t *testing.T) {
 			var m mock.Executor
 			m.AddResult("[{}]\n", "", nil) // SSH container exists
-			m.AddResult("content\n", "", nil)
+			m.AddResult(testutil.TarArchive(path.Base(tt.path), "content\n"), "", nil)
 			got, err := tt.get(NewManager(docker.NewClient(&m), DefaultRealm), t.Context())
 			require.NoError(t, err)
 			assert.Equal(t, "content\n", got)
-			assert.Equal(t, []string{"exec", "sind-ssh", "cat", tt.path}, m.Calls[1].Args)
+			assert.Equal(t, []string{"cp", "sind-ssh:" + tt.path, "-"}, m.Calls[1].Args, "docker cp reads a stopped relay too")
+
+			m = mock.Executor{}
+			m.AddResult("[{}]\n", "", nil)
+			m.AddResult("", "Error response from daemon: Could not find the file "+tt.path+" in container sind-ssh\n", testutil.ExitCode1(t))
+			_, err = tt.get(NewManager(docker.NewClient(&m), DefaultRealm), t.Context())
+			assert.EqualError(t, err, "reading "+tt.what+`: the SSH volume of realm "sind" has no `+tt.path)
 
 			m = mock.Executor{}
 			m.AddResult("[{}]\n", "", nil)

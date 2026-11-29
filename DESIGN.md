@@ -870,7 +870,7 @@ sind.sind:53 {
 
 `-o json` returns `{"zone": ..., "server": ..., "corefile": ...}`. It fails while the DNS container is stopped, which then has no address.
 
-`sind get ssh-private-key`, `sind get ssh-public-key`, and `sind get ssh-known-hosts` dump SSH credentials to stdout. This replaces the need to extract files from Docker volumes.
+`sind get ssh-private-key`, `sind get ssh-public-key`, and `sind get ssh-known-hosts` dump SSH credentials to stdout. This replaces the need to extract files from Docker volumes. They read the files from the SSH relay with `docker cp`, which works while the relay is stopped, as after a host reboot until a command starts the mesh.
 
 ### MCP Server
 

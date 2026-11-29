@@ -693,7 +693,7 @@ func TestGetSSHPrivateKey_Output(t *testing.T) {
 	pemData := "-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n-----END OPENSSH PRIVATE KEY-----\n"
 	var m mock.Executor
 	m.AddResult("[{}]\n", "", nil) // SSH container exists
-	m.AddResult(pemData, "", nil)
+	m.AddResult(testutil.TarArchive("f", pemData), "", nil)
 
 	stdout, _, err := executeWithMock(&m, "get", "ssh-private-key")
 	require.NoError(t, err)
@@ -704,7 +704,7 @@ func TestGetSSHPrivateKey_JSON(t *testing.T) {
 	pemData := "-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n-----END OPENSSH PRIVATE KEY-----\n"
 	var m mock.Executor
 	m.AddResult("[{}]\n", "", nil) // SSH container exists
-	m.AddResult(pemData, "", nil)
+	m.AddResult(testutil.TarArchive("f", pemData), "", nil)
 
 	stdout, _, err := executeWithMock(&m, "get", "ssh-private-key", "--output", "json")
 	require.NoError(t, err)
@@ -721,7 +721,7 @@ func TestGetSSHPublicKey_Output(t *testing.T) {
 	pubKey := "ssh-ed25519 AAAA... comment\n"
 	var m mock.Executor
 	m.AddResult("[{}]\n", "", nil) // SSH container exists
-	m.AddResult(pubKey, "", nil)
+	m.AddResult(testutil.TarArchive("f", pubKey), "", nil)
 
 	stdout, _, err := executeWithMock(&m, "get", "ssh-public-key")
 	require.NoError(t, err)
@@ -732,7 +732,7 @@ func TestGetSSHPublicKey_JSON(t *testing.T) {
 	pubKey := "ssh-ed25519 AAAA... comment\n"
 	var m mock.Executor
 	m.AddResult("[{}]\n", "", nil) // SSH container exists
-	m.AddResult(pubKey, "", nil)
+	m.AddResult(testutil.TarArchive("f", pubKey), "", nil)
 
 	stdout, _, err := executeWithMock(&m, "get", "ssh-public-key", "--output", "json")
 	require.NoError(t, err)
@@ -749,7 +749,7 @@ func TestGetSSHKnownHosts_Output(t *testing.T) {
 	hosts := "host1 ssh-ed25519 AAAA...\nhost2 ssh-ed25519 BBBB...\n"
 	var m mock.Executor
 	m.AddResult("[{}]\n", "", nil) // SSH container exists
-	m.AddResult(hosts, "", nil)
+	m.AddResult(testutil.TarArchive("f", hosts), "", nil)
 
 	stdout, _, err := executeWithMock(&m, "get", "ssh-known-hosts")
 	require.NoError(t, err)
@@ -760,7 +760,7 @@ func TestGetSSHKnownHosts_JSON(t *testing.T) {
 	hosts := "host1 ssh-ed25519 AAAA...\nhost2 ssh-ed25519 BBBB...\n"
 	var m mock.Executor
 	m.AddResult("[{}]\n", "", nil) // SSH container exists
-	m.AddResult(hosts, "", nil)
+	m.AddResult(testutil.TarArchive("f", hosts), "", nil)
 
 	stdout, _, err := executeWithMock(&m, "get", "ssh-known-hosts", "--output", "json")
 	require.NoError(t, err)
