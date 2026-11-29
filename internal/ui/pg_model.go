@@ -155,8 +155,11 @@ type pgNode struct {
 	// Services are the services of the node when the status of its
 	// cluster is in the store, else nil.
 	Services []pgSvc
-	Managed  bool
-	HA       *cluster.HAStatus
+	// Now is the time of the page, which tells a time of today from an
+	// older one (pgHM); zero is today.
+	Now     time.Time
+	Managed bool
+	HA      *cluster.HAStatus
 	// Known is set when the status of the node's cluster was in the store.
 	Known bool
 	// Busy is set while a command works on the node's cluster, such as
@@ -532,7 +535,7 @@ func pgSnapNodes(sn store.Snapshot, realm string, now time.Time) []pgNode {
 			pgAttachSlurm(out[start:], name, sn.Slurm(r, name))
 		}
 	}
-	pgAttachFaults(sn, out)
+	pgAttachFaults(sn, out, now)
 	return out
 }
 
@@ -696,7 +699,7 @@ func pgClusterOf(sn store.Snapshot, realm string, c cluster.Summary, mon *cluste
 		pc.Nodes = append(pc.Nodes, n)
 	}
 	pgAttachSlurm(pc.Nodes, c.Name, sn.Slurm(realm, c.Name))
-	pgAttachFaults(sn, pc.Nodes)
+	pgAttachFaults(sn, pc.Nodes, now)
 	if mon != nil {
 		pc.Monitoring = slices.ContainsFunc(mon.Clusters, func(m cluster.MonitoredCluster) bool { return m.Name == c.Name })
 	}

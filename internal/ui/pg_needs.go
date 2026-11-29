@@ -235,13 +235,13 @@ func pgNodeNeed(sn store.Snapshot, n pgNode, nodes []pgNode) pgNeed {
 		}
 		need.Detail = fmt.Sprintf("The container runs, but %s %s not active.", pgJoin(down), verb)
 		if u, ok := n.Unit(n.FailedUnit()); ok && !u.Since.IsZero() {
-			need.Detail = fmt.Sprintf("The container runs, but %s %s not active. %s failed at %s%s.", pgJoin(down), verb, u.Name, pgHM(u.Since), pgUnitStatus(u, " with "))
+			need.Detail = fmt.Sprintf("The container runs, but %s %s not active. %s failed at %s%s.", pgJoin(down), verb, u.Name, pgHM(u.Since, n.Now), pgUnitStatus(u, " with "))
 		}
 	case n.State == cluster.StateStopped:
 		need.Sev, need.Kind, need.Title = "bad", pgNeedStopped, "is stopped"
 		need.Detail = fmt.Sprintf("The container does not run. The cluster %s is %s.", n.Cluster, cs)
 		if e := n.Exit(); e != nil {
-			need.Detail = fmt.Sprintf("The container stopped%s with exit code %d: %s. The cluster %s is %s.", pgAt(e.At), e.Code, pgExitText(*e), n.Cluster, cs)
+			need.Detail = fmt.Sprintf("The container stopped%s with exit code %d: %s. The cluster %s is %s.", pgAt(e.At, n.Now), e.Code, pgExitText(*e), n.Cluster, cs)
 		}
 	case n.State == cluster.StatePaused:
 		need.Kind, need.Title = pgNeedPaused, "is paused"
@@ -261,13 +261,13 @@ func pgUnitStatus(u store.Unit, sep string) string {
 	return ""
 }
 
-// pgAt says when, after a verb: " at 08:12", or empty for a time not
-// known.
-func pgAt(t time.Time) string {
+// pgAt says when, after a verb: " at 08:12", " at Oct 19 08:12" before
+// the day of now, or empty for a time not known.
+func pgAt(t, now time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	return " at " + pgHM(t)
+	return " at " + pgHM(t, now)
 }
 
 // pgNodeEffect says what a node that needs a look means for the jobs of

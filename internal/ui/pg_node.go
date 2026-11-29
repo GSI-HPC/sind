@@ -135,7 +135,7 @@ func pgLoadNode(v *View) *pgNodeView {
 		}
 		nodes := []pgNode{d.Node}
 		pgAttachSlurm(nodes, name, v.Snap.Slurm(realm, name))
-		pgAttachFaults(v.Snap, nodes)
+		pgAttachFaults(v.Snap, nodes, v.Now)
 		d.Node = nodes[0]
 		d.Slurm = pgSlurmOf(v.Snap.Slurm(realm, name), nodes)
 	}
@@ -729,7 +729,7 @@ func pgDiagService(d *pgDiag, n pgNode, jobs string, now time.Time) {
 		how := "It stopped" + pgUnitStatus(u, " with ")
 		if !u.Since.IsZero() {
 			how += " at " + pgHMS(u.Since)
-			d.Since = "since " + pgHM(u.Since) + " · " + pgAge(now.Sub(u.Since))
+			d.Since = "since " + pgHM(u.Since, now) + " · " + pgAge(now.Sub(u.Since))
 			d.Facts = append(d.Facts, pgFact{"failed", pgHMS(u.Since) + pgUnitStatus(u, ", "), true})
 		}
 		text = append(text, how+".")
@@ -777,7 +777,7 @@ func pgDiagStopped(d *pgDiag, n pgNode, jobs string, now time.Time) {
 		d.Text = "The container stopped"
 		if !e.At.IsZero() {
 			d.Text += " at " + pgHMS(e.At)
-			d.Since = "since " + pgHM(e.At) + " · " + pgAge(now.Sub(e.At))
+			d.Since = "since " + pgHM(e.At, now) + " · " + pgAge(now.Sub(e.At))
 		}
 		d.Text += fmt.Sprintf(" with exit code %d: %s.", e.Code, pgExitText(*e))
 		fact := pgExitShort(*e)
@@ -825,7 +825,7 @@ func pgDiagSlurm(sn store.Snapshot, d *pgDiag, n pgNode, now time.Time) {
 func pgSinceChange(sn store.Snapshot, n pgNode, source string, now time.Time) string {
 	changes := sn.Changes(n.Realm, n.Cluster, n.Short)
 	if i := slices.IndexFunc(changes, func(c store.Change) bool { return c.Source == source }); i >= 0 {
-		return "since " + pgHM(changes[i].At) + " · " + pgAge(now.Sub(changes[i].At))
+		return "since " + pgHM(changes[i].At, now) + " · " + pgAge(now.Sub(changes[i].At))
 	}
 	return "since before sind ui started"
 }
