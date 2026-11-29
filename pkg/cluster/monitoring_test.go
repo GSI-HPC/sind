@@ -342,15 +342,18 @@ func (f *stackFake) handle(args []string, _ string) (mock.Result, bool) { //noli
 }
 
 // probeOutput is what the image probe run with args prints: the requested
-// daemons of the fake's version, the plugins, and MariaDB's option when
-// asked for.
+// daemons of the fake's version, the plugins when it asks for a daemon,
+// and MariaDB's option when asked for. A probe for MariaDB alone finds no
+// plugins, as on a db image that has Slurm outside the usual directories.
 func (f *stackFake) probeOutput(args []string) string {
 	i := slices.Index(args, "-c")
 	var b strings.Builder
 	for _, d := range args[i+5:] {
 		b.WriteString("daemon " + d + " slurm " + f.version + "\n")
 	}
-	b.WriteString(probePlugins)
+	if len(args) > i+5 {
+		b.WriteString(probePlugins)
+	}
 	if args[i+4] == "1" {
 		b.WriteString("mariadb " + f.logError + "\n")
 	}

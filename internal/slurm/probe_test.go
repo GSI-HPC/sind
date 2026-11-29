@@ -185,6 +185,8 @@ func TestMonitoringProblems(t *testing.T) {
 			[]string{"Slurm's http_parser_llhttp_parser.so in /p cannot load: a library it needs is missing"},
 		},
 		{"MariaDB only", ImageInfo{PluginDirs: []string{"/p"}, Plugins: all}, ProbeRequest{MariaDB: true}, nil},
+		{"MariaDB only, no plugins", ImageInfo{MariaDBLogError: "--skip-log-error"}, ProbeRequest{MariaDB: true}, nil},
+		{"zero ImageInfo", ImageInfo{}, ProbeRequest{}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

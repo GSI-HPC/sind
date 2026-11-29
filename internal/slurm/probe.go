@@ -249,7 +249,12 @@ func (i *ImageInfo) monitoringProblems(req ProbeRequest) []string {
 	if len(problems) > 0 {
 		return problems
 	}
-	if len(req.Daemons) > 0 && !VersionAtLeast(i.Version, MonitoringMinVersion) {
+	if len(req.Daemons) == 0 {
+		// Only the daemons serve HTTP: an image probed for MariaDB alone,
+		// such as the own image of a managed db node, needs no plugins.
+		return problems
+	}
+	if !VersionAtLeast(i.Version, MonitoringMinVersion) {
 		problems = append(problems, fmt.Sprintf("Slurm %s is older than %s, which monitoring needs", i.Version, MonitoringMinVersion))
 		return problems
 	}
