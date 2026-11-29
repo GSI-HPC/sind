@@ -93,9 +93,16 @@ func ContainerLogArgs(realm, clusterName, node string, opts LogOptions) []string
 // ServiceLogArgs builds docker CLI arguments for streaming service journal logs.
 // clusterName is the cluster name, node the short name, service the systemd unit
 // name (e.g. "slurmctld", "slurmd"), and opts selects following and the
-// number of lines.
+// number of lines. A follow is tied to the docker CLI
+// (docker.TiedExecArgs), whose standard input must then stay open, without
+// data, while it runs: killing the CLI would otherwise leave journalctl
+// following the journal, with an inotify instance, until the node stops.
 func ServiceLogArgs(realm, clusterName, node, service string, opts LogOptions) []string {
-	return append([]string{"exec", string(cluster.ContainerName(realm, clusterName, node))}, ServiceLogCommand(service, opts)...)
+	container := cluster.ContainerName(realm, clusterName, node)
+	if opts.Follow {
+		return docker.TiedExecArgs(container, ServiceLogCommand(service, opts)...)
+	}
+	return append([]string{"exec", string(container)}, ServiceLogCommand(service, opts)...)
 }
 
 // ServiceLogCommand returns the journalctl command line of ServiceLogArgs,

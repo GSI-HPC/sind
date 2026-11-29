@@ -114,7 +114,7 @@ sind ssh worker-0 -- false; echo $?    # 1
 
 ## Interrupted sessions
 
-`sind ssh`, `sind enter` and `sind exec` run through `docker exec`, and Docker has no way to stop what `docker exec` started: Ctrl-C, `timeout` or a closed terminal ends the local `docker` process only. The command runs on in the node, and for `sind ssh` so does the `ssh` in the relay container, until it ends. A command that reads its standard input gets its end and can stop then; any other one runs to its end. Bound a long command in the node itself:
+`sind ssh`, `sind enter` and `sind exec` run through `docker exec`, and Docker has no way to stop what `docker exec` started: Ctrl-C, `timeout` or a closed terminal ends the local `docker` process only. The command runs on in the node, and for `sind ssh` so does the `ssh` in the relay container, until it ends. A command that reads its standard input gets its end and can stop then; any other one runs to its end. `sind logs NODE SERVICE --follow` is different: sind ends its `journalctl` in the node with the local `docker`. Bound a long command in the node itself:
 
 ```bash
 sind exec -- timeout 60 srun hostname

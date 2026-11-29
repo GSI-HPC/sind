@@ -100,9 +100,11 @@ func TestLogArgs(t *testing.T) {
 		{"container tail", "controller", "", LogOptions{Tail: new(20)}, []string{"logs", "--tail", "20", "sind-dev-controller"}},
 		{"service", "controller", "slurmctld", LogOptions{}, []string{"exec", "sind-dev-controller", "journalctl", "-u", "slurmctld"}},
 		{"service follow", "worker-0", "slurmd", LogOptions{Follow: true},
-			[]string{"exec", "sind-dev-worker-0", "journalctl", "-u", "slurmd", "--follow"}},
-		{"service tail", "controller", "slurmctld", LogOptions{Follow: true, Tail: new(0)},
-			[]string{"exec", "sind-dev-controller", "journalctl", "-u", "slurmctld", "--follow", "-n", "0"}},
+			docker.TiedExecArgs("sind-dev-worker-0", "journalctl", "-u", "slurmd", "--follow")},
+		{"service tail", "controller", "slurmctld", LogOptions{Tail: new(0)},
+			[]string{"exec", "sind-dev-controller", "journalctl", "-u", "slurmctld", "-n", "0"}},
+		{"service follow tail", "controller", "slurmctld", LogOptions{Follow: true, Tail: new(0)},
+			docker.TiedExecArgs("sind-dev-controller", "journalctl", "-u", "slurmctld", "--follow", "-n", "0")},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
