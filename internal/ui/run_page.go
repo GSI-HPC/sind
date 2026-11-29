@@ -112,8 +112,8 @@ func runPageLoad(v *View) error {
 	rc := newRunCtx(v)
 	if !rc.Found {
 		m := &Miss{
-			What: fmt.Sprintf("The activity log holds no run %s.", id),
-			Hint: "Activity lists the runs that the log holds. sind keeps the log and one older copy.",
+			What: fmt.Sprintf("sind ui shows no run %s.", id),
+			Hint: fmt.Sprintf("sind ui keeps the newest %d runs of the activity log, which Activity lists; the log can hold older ones. sind keeps the log and one older copy.", activity.MaxRuns),
 		}
 		if _, ok := v.Snap.Task(id); ok {
 			m.Links = append(m.Links, MissLink{Label: "Task " + id, URL: "/tasks/" + url.PathEscape(id)})
