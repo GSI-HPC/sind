@@ -534,8 +534,40 @@ func TestDeleteAll_Interrupted(t *testing.T) {
 	w.Finish()
 	assert.Equal(t, `step clusters total=2 limit=4 [fold]: canceled (canceled): deleting cluster dev: listing containers: context canceled\ndeleting cluster prod: listing containers: context canceled
   target dev,prod: canceled (canceled): context canceled
-step monitoring [hidden]: ok
-`, testutil.WithoutCalls(w.Events()))
+`, testutil.WithoutCalls(w.Events()), "no update of the monitoring stack")
+}
+
+// TestDeleteAll_InterruptedCleanup checks that delete cluster --all,
+// interrupted after it listed a cluster, still takes it out of the mesh, as
+// cleanup that ignores the interrupt, without warnings, and does not
+// update the monitoring stack.
+func TestDeleteAll_InterruptedCleanup(t *testing.T) {
+	ctx, w := progresstest.Watch(t.Context(), t)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	f := &realmFake{t: t,
+		clusters: map[string][]string{"test": {"controller"}},
+		fail: func(args []string) bool {
+			if args[0] == "rm" && args[3] == "sind-test-controller" {
+				cancel()
+				return true
+			}
+			return false
+		},
+	}
+	var m mock.Executor
+	m.OnCall = f.onCall
+	c := docker.NewClient(&m)
+	mgr := mesh.NewManager(c, mesh.DefaultRealm)
+	mgr.OnWarning = func(msg string) { t.Errorf("unexpected warning: %s", msg) }
+
+	err := DeleteAll(ctx, c, mgr)
+
+	require.ErrorContains(t, err, "deleting cluster test: removing container sind-test-controller: ")
+	w.Finish()
+	events := testutil.WithoutCalls(w.Events())
+	assert.Contains(t, events, "step mesh deregistration: ok\n")
+	assert.NotContains(t, events, "step monitoring")
 }
 
 // delete cluster --all deletes the clusters as the step "clusters", with a
