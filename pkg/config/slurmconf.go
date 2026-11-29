@@ -74,19 +74,34 @@ func continued(line string) (string, bool) {
 // line is joined to it. A continued last line ends the file.
 func LogicalLines(content string) iter.Seq[string] {
 	return func(yield func(string) bool) {
-		var joined string
+		for _, line := range Statements(content) {
+			if !yield(line) {
+				return
+			}
+		}
+	}
+}
+
+// Statements returns the lines of the content of one file with their text:
+// the text of each is the lines of the file that make it up, as they are,
+// and the line is the logical line of LogicalLines. An edit that changes
+// some lines can so keep the others, continued ones too, as they were.
+func Statements(content string) iter.Seq2[string, string] {
+	return func(yield func(string, string) bool) {
+		var text, joined string
 		for line := range strings.Lines(content) {
+			text += line
 			if head, ok := continued(line); ok {
 				joined += head
 				continue
 			}
-			if !yield(joined + line) {
+			if !yield(text, joined+line) {
 				return
 			}
-			joined = ""
+			text, joined = "", ""
 		}
-		if joined != "" {
-			yield(joined + "\n")
+		if text != "" {
+			yield(text, joined+"\n")
 		}
 	}
 }

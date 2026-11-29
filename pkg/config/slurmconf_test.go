@@ -92,6 +92,23 @@ func TestLogicalLines(t *testing.T) {
 	assert.Equal(t, []string{"A=1\n"}, first)
 }
 
+func TestStatements(t *testing.T) {
+	var texts, lines []string
+	for text, line := range Statements("A=1 \\ # first\nB=2\nC=3\nD=4\\\n") {
+		texts = append(texts, text)
+		lines = append(lines, line)
+	}
+	assert.Equal(t, []string{"A=1 \\ # first\nB=2\n", "C=3\n", "D=4\\\n"}, texts)
+	assert.Equal(t, []string{"A=1 B=2\n", "C=3\n", "D=4\n"}, lines)
+
+	var first []string
+	for text := range Statements("A=1\nB=2\n") {
+		first = append(first, text)
+		break
+	}
+	assert.Equal(t, []string{"A=1\n"}, first)
+}
+
 func TestSection_Parameter(t *testing.T) {
 	_, ok := Section{}.Parameter("TaskPlugin")
 	assert.False(t, ok)
