@@ -410,7 +410,8 @@ func TestPgClusterTopics(t *testing.T) {
 	assert.True(t, has("network", store.NetworksTopic("r")))
 	assert.True(t, has("network", store.VolumesTopic("r")))
 	assert.True(t, has("connect", store.MonitoringTopic("r")))
-	assert.False(t, has("connect", store.StatusTopic("r", "c")))
+	assert.True(t, has("connect", store.StatusTopic("r", "c")), "the status says where the files are")
+	assert.False(t, has("connect", store.TopicRuns))
 	assert.Empty(t, pgClusterTopics(p, "logs"), "a render of the logs tab would end its stream")
 }
 

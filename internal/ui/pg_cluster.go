@@ -58,7 +58,8 @@ func pgClusterTopics(p Params, tab string) []store.Topic {
 	case "network":
 		return append(topics, store.NetworksTopic(realm), store.VolumesTopic(realm), store.MeshTopic(realm))
 	case "connect":
-		return append(topics[:2], store.MonitoringTopic(realm))
+		// The status says where the files are.
+		return append(topics[:3], store.MonitoringTopic(realm))
 	}
 	return nil
 }
