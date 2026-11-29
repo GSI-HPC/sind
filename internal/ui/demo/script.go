@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/GSI-HPC/go-clikit/progress"
+
+	"github.com/GSI-HPC/sind/pkg/cluster"
 )
 
 // The scripts below play what sind's commands do, as spans of a
@@ -287,13 +289,19 @@ func (p play) meshRegistration(ctx context.Context) {
 // the other. A target that comes after the interrupt is stopped without
 // running; the step ends with the interrupt.
 func (p play) each(ctx context.Context, name string, nodes []node, work func(ctx context.Context, i int)) error {
+	return p.eachNamed(ctx, name, nodes, func(n node) string { return n.name }, work)
+}
+
+// eachNamed is each with the name of the target of a node, as sind names
+// it: a power command names the node with its cluster.
+func (p play) eachNamed(ctx context.Context, name string, nodes []node, named func(node) string, work func(ctx context.Context, i int)) error {
 	sctx, sp := progress.Start(ctx, progress.KindStep, name,
 		progress.Flagged(progress.FlagFold), progress.Total(len(nodes)))
 	ctxs := make([]context.Context, len(nodes))
 	targets := make([]*progress.Span, len(nodes))
 	for i, n := range nodes {
-		ctxs[i], targets[i] = progress.Start(sctx, progress.KindTarget, n.name,
-			progress.Queued(), progress.Node(n.name), progress.Role(n.role))
+		ctxs[i], targets[i] = progress.Start(sctx, progress.KindTarget, named(n),
+			progress.Queued(), progress.Node(named(n)), progress.Role(n.role))
 	}
 	var err error
 	for i := range nodes {
@@ -448,7 +456,8 @@ var powerOps = map[string][]powerStep{
 // power plays sind power op: the step nodes, a target for each node.
 func (p play) power(ctx context.Context, op string, nodes []node) error {
 	steps := powerOps[op]
-	err := p.each(ctx, "nodes", nodes, func(ctx context.Context, i int) {
+	qualified := func(n node) string { return cluster.QualifiedNodeName(n.cluster, n.name) }
+	err := p.eachNamed(ctx, "nodes", nodes, qualified, func(ctx context.Context, i int) {
 		for _, s := range steps {
 			p.call(ctx, s.call, s.d, nil)
 			for _, o := range s.ops {

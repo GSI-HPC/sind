@@ -284,16 +284,18 @@ func runHeadNoTask(rc runCtx, h *runHead) {
 	if run.Title == "" {
 		return
 	}
-	h.Command = &pgCmd{Label: "What the event log names", Text: action.Quote(action.SindArgv(e.realm, runLogWords(run)...))}
-	h.CmdNote = "Its flags and config are not in the log."
-	if runSource(rc.Snap, run) == runFromUI {
-		h.CmdNote = "sind ui no longer keeps its form, and the log has no flags or config."
+	if words := runLogWords(run); len(words) > 0 {
+		h.Command = &pgCmd{Label: "What the event log names", Text: action.Quote(action.SindArgv(e.realm, words...))}
+		h.CmdNote = "Its flags and config are not in the log."
+		if runSource(rc.Snap, run) == runFromUI {
+			h.CmdNote = "sind ui no longer keeps its form, and the log has no flags or config."
+		}
+		add := "add the ones it had."
+		if run.Root.Name == "create cluster" {
+			add = "add them, such as --config FILE."
+		}
+		h.CopyNote = "# The event log keeps no flags of this command; " + add + "\n" + h.Command.Text
 	}
-	add := "add the ones it had."
-	if run.Root.Name == "create cluster" {
-		add = "add them, such as --config FILE."
-	}
-	h.CopyNote = "# The event log keeps no flags of this command; " + add + "\n" + h.Command.Text
 	if e.cluster != "" {
 		h.Back = &runLink{Label: "Open Clusters", Href: "/clusters"}
 		if e.realm != "" {
@@ -333,7 +335,8 @@ func runHeadNoTask(rc runCtx, h *runHead) {
 // runLogWords are the words of the command of a run without a task, as
 // sind takes them, from what the log names: the nodes of a power command
 // or a delete worker, as its title names them, and for a create worker
-// the cluster with --count for the workers it made.
+// the cluster with --count for the workers it made. They are none for a
+// power command or a delete worker whose log names no node yet.
 func runLogWords(run store.Run) []string {
 	words := strings.Fields(cmp.Or(run.Command, run.Title))
 	name := run.Root.Name
@@ -342,7 +345,12 @@ func runLogWords(run store.Run) []string {
 		if n := len(activity.NodeNames(run.Root)); n > 1 {
 			words = append(words, "--count", strconv.Itoa(n))
 		}
-	case (strings.HasPrefix(name, "power ") || name == "delete worker") && run.Command != "":
+	case strings.HasPrefix(name, "power ") || name == "delete worker":
+		if len(activity.NodeNames(run.Root)) == 0 {
+			// Before the log names the nodes, the title names their
+			// clusters, which the command does not take.
+			return nil
+		}
 		words = strings.Fields(run.Title)
 	}
 	return words

@@ -222,7 +222,7 @@ internal/ui/action
   → pkg/cluster pkg/config pkg/mesh internal/doctor internal/natsort internal/probe
   → internal/slurm internal/ui/nodefold internal/ui/store
 internal/ui/activity
-  → internal/ui/nodefold internal/ui/store
+  → pkg/cluster internal/ui/nodefold internal/ui/store
 internal/ui/collect
   → pkg/cluster pkg/config pkg/docker pkg/mesh pkg/state internal/doctor
   → internal/envvar internal/execopt internal/ui/store
