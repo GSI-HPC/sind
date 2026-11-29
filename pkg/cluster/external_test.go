@@ -204,6 +204,23 @@ func TestConnect(t *testing.T) {
 	}, callsWithPrefix(m, "network connect"), "the mesh first, the lock left out, joined networks skipped")
 }
 
+// TestExternal_NamedTwice checks that a container named twice is attached
+// and detached once, without an error.
+func TestExternal_NamedTwice(t *testing.T) {
+	f, c, m := newExternalFake(t)
+	f.containers["kind-control-plane"] = externalContainer{networks: []string{"kind"}}
+
+	require.NoError(t, Connect(t.Context(), c, mesh.NewManager(c, "sind"), "kind-control-plane", "kind-control-plane"))
+	assert.Equal(t, []string{
+		"network connect sind-mesh kind-control-plane",
+		"network connect sind-ci-net kind-control-plane",
+		"network connect sind-dev-net kind-control-plane",
+	}, callsWithPrefix(m, "network connect"))
+
+	require.NoError(t, Disconnect(t.Context(), c, mesh.NewManager(c, "sind"), "kind-control-plane", "kind-control-plane"))
+	assert.Len(t, callsWithPrefix(m, "network disconnect"), 3)
+}
+
 // TestConnect_OtherRealmsMesh checks that Connect refuses the mesh and
 // monitoring stack containers of another realm, which carry no realm label.
 func TestConnect_OtherRealmsMesh(t *testing.T) {
