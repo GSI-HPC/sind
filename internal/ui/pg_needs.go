@@ -278,6 +278,13 @@ func pgNodeEffect(n pgNode, nodes []pgNode) string {
 	if pgOnlySSHDown(n) {
 		return "sind ssh and sind enter cannot log in to it. Its jobs are not affected."
 	}
+	// An unmanaged controller makes the whole cluster unmanaged, as the
+	// Ready card says: sind checks Slurm on none of its nodes.
+	if n.Known && !n.Managed || slices.ContainsFunc(nodes, func(o pgNode) bool {
+		return o.Cluster == n.Cluster && o.Role == config.RoleController && o.Known && !o.Managed
+	}) {
+		return "sind does not manage Slurm on it, so it cannot say what this means for the jobs."
+	}
 	switch n.Role {
 	case config.RoleWorker:
 	case config.RoleController:

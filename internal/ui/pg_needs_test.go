@@ -103,6 +103,16 @@ func TestPgNodeEffect(t *testing.T) {
 	assert.Equal(t, "Takes no jobs. No worker of dev takes jobs.", pgNodeEffect(drained, []pgNode{drained}))
 	stopped := pgNode{Role: config.RoleAPI, State: cluster.StateStopped, Services: []pgSvc{{"sshd", false}}}
 	assert.Equal(t, "slurmrestd does not answer.", pgNodeEffect(stopped, nil))
+
+	// sind does not say what a node of an unmanaged cluster means for its
+	// jobs, as it counts none of its workers.
+	const unknown = "sind does not manage Slurm on it, so it cannot say what this means for the jobs."
+	uctl := pgNode{Cluster: "lab", Short: "controller", Role: config.RoleController, State: cluster.StateRunning, Known: true}
+	uw := pgNode{Cluster: "lab", Short: "worker-0", Role: config.RoleWorker, State: cluster.StateStopped, Known: true}
+	assert.Equal(t, unknown, pgNodeEffect(uw, []pgNode{uctl, uw}))
+	uw.Managed = true
+	assert.Equal(t, unknown, pgNodeEffect(uw, []pgNode{uctl, uw}), "its controller is unmanaged")
+	assert.Equal(t, unknown, pgNodeEffect(unmanaged, nodes), "an unmanaged worker of a managed cluster")
 }
 
 func TestPgFailures(t *testing.T) {
