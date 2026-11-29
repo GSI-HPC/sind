@@ -176,6 +176,9 @@ func TestWaitNodes_WaitLimit(t *testing.T) {
 			require.ErrorIs(t, err, ErrNotReady)
 			assert.ErrorContains(t, err, `nodes of cluster "dev" not ready within 100ms: `)
 			assert.ErrorContains(t, err, "timed out; last probe error")
+			if name == "node" {
+				assert.ErrorContains(t, err, "node "+QualifiedNodeName("dev", "worker-0")+": ", "a node is named with its cluster")
+			}
 		})
 	}
 }
@@ -195,7 +198,7 @@ func TestWaitNodes_NotWaitLimit(t *testing.T) {
 		return mock.Result{Stdout: "worker-0|inval|0/0/2/2|2048|all*|Low RealMemory\n"}, isSinfo(args)
 	})}
 	err = WaitNodes(t.Context(), docker.NewClient(m), "sind", "dev", []string{"worker-0"}, WaitOptions{Interval: time.Millisecond})
-	require.EqualError(t, err, "workers' registration with slurmctld: probe registered: slurmctld rejected the registration of worker-0 (inval: Low RealMemory)")
+	require.EqualError(t, err, `cluster "dev": workers' registration with slurmctld: probe registered: slurmctld rejected the registration of worker-0 (inval: Low RealMemory)`)
 }
 
 func TestNodeProbes(t *testing.T) {

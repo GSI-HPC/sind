@@ -42,7 +42,9 @@ type WaitOptions struct {
 //
 // The wait is the progress step "readiness", with a target for each node,
 // named as the power commands name it (QualifiedNodeName), and, after them, the
-// wait for the workers' registration.
+// wait for the workers' registration. Every error names the cluster, so
+// that the joined errors of several clusters tell them apart: that of a
+// node by its QualifiedNodeName.
 func WaitNodes(ctx context.Context, client *docker.Client, realm, clusterName string, shortNames []string, opts WaitOptions) (err error) {
 	wait, interval := opts.Wait, opts.Interval
 	if len(shortNames) == 0 {
@@ -105,7 +107,7 @@ func WaitNodes(ctx context.Context, client *docker.Client, realm, clusterName st
 			defer func() { endSpan(gctx, targets[i], err) }()
 			probes := nodeProbes(config.Role(c.Labels[LabelRole]), c.Labels)
 			if err := probe.UntilReady(ctxs[i], client, c.Name, probes, interval); err != nil {
-				return fmt.Errorf("node %s: %w", shortNames[i], err)
+				return fmt.Errorf("node %s: %w", names[i], err)
 			}
 			return nil
 		})
@@ -113,7 +115,12 @@ func WaitNodes(ctx context.Context, client *docker.Client, realm, clusterName st
 	if err := g.Wait(); err != nil {
 		return err
 	}
-	return waitRegistered(sctx, client, controller.Name, workers, interval)
+	err = waitRegistered(sctx, client, controller.Name, workers, interval)
+	if err != nil && !errors.Is(context.Cause(ctx), errWaitExpired) {
+		// The wait limit's error names the cluster already.
+		return fmt.Errorf("cluster %q: %w", clusterName, err)
+	}
+	return err
 }
 
 // managedWorkerLabels reports whether the labels are those of a worker on
