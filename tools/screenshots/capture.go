@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"math"
 	"net/url"
 	"os"
@@ -43,8 +44,26 @@ func takeShots(ctx context.Context, o options, l Shots, base string) error {
 	defer cancel()
 
 	// The first visit swaps the token for the cookie that all tabs share.
-	if err := chromedp.Do(bctx, chromedp.Navigate(base)); err != nil {
+	// It goes through a file, as sind ui --open does: a navigation that
+	// a file starts is cross-site, and the browser must still land
+	// signed in.
+	opener, err := writeOpener(base)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(opener) }()
+	if err := chromedp.Do(bctx,
+		chromedp.Navigate("file://"+opener),
+		chromedp.WaitVisible(chromedp.CSS("main")),
+	); err != nil {
 		return fmt.Errorf("opening sind ui in %s: %w", o.Chromium, err)
+	}
+	signIn, err := chromedp.Run(bctx, chromedp.Evaluate[bool](`document.querySelector('main.signin') !== null`))
+	if err != nil {
+		return err
+	}
+	if signIn {
+		return fmt.Errorf("opening sind ui through a file, as --open does, shows the sign-in page")
 	}
 	root, err := rootURL(base)
 	if err != nil {
@@ -96,6 +115,21 @@ func takeShots(ctx context.Context, o options, l Shots, base string) error {
 	}
 	fmt.Printf("took %d screenshots into %s\n", taken, o.Out)
 	return nil
+}
+
+// writeOpener writes a page that sends the browser to base, as the file
+// of sind ui --open does, and returns its path.
+func writeOpener(base string) (string, error) {
+	f, err := os.CreateTemp("", "sind-ui-open-*.html")
+	if err != nil {
+		return "", err
+	}
+	page := `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=` + html.EscapeString(base) + `">`
+	_, err = f.WriteString(page)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return f.Name(), err
 }
 
 // rootURL returns the address of sind ui without the token.

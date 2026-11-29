@@ -168,6 +168,25 @@
     }, () => { if (retry) toast('sind ui does not answer yet.'); });
   }
 
+  // A request that sind ui refuses with 403 has no session: sind ui was
+  // started again, or a later visit of its address signed this browser in
+  // anew, and the page still sends the CSRF token of the session it began
+  // with. htmx swaps no 4xx answer, so the banner says it; a reload of the
+  // page takes the new session.
+  function sessionEnded() {
+    fetch(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then(r => {
+      if (r.status === 403) { showRestarted(); return; }
+      const reload = el('a', 'btn sm', 'Reload');
+      reload.href = location.href;
+      banner('This page\'s session ended.', 'This browser signed in to sind ui again. Reload the page to go on.', reload);
+      say('This page\'s session ended. Reload the page to go on.');
+    }, () => {});
+  }
+  document.addEventListener('htmx:responseError', ev => {
+    const xhr = ev.detail && ev.detail.xhr;
+    if (xhr && xhr.status === 403) sessionEnded();
+  });
+
   function connLost() {
     setLive(false);
     // Each new try of the stream that fails asks again whether sind ui
