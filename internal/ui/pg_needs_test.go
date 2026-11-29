@@ -87,6 +87,22 @@ func TestPgNodeEffect(t *testing.T) {
 	} {
 		assert.Equal(t, want, pgNodeEffect(pgNode{Role: role}, nil), role)
 	}
+
+	// sshd down alone stops no job, on any role; with the Slurm of the
+	// node down too, the node says what that means.
+	const ssh = "sind ssh and sind enter cannot log in to it. Its jobs are not affected."
+	for _, role := range []config.Role{config.RoleController, config.RoleDB, config.RoleAPI, config.RoleSubmitter, config.RoleWorker} {
+		n := pgNode{Cluster: "dev", Short: string(role), Role: role, State: cluster.StateRunning, Services: []pgSvc{{"munge", true}, {"sshd", false}, {pgServiceOf(role), true}}}
+		assert.Equal(t, ssh, pgNodeEffect(n, []pgNode{n}), role)
+		n.Services[2].OK = false
+		assert.NotEqual(t, ssh, pgNodeEffect(n, []pgNode{n}), role)
+	}
+	db := pgNode{Role: config.RoleDB, State: cluster.StateRunning, Services: []pgSvc{{"sshd", false}, {"mariadb", false}}}
+	assert.Equal(t, "Jobs run, but sacct does not record them.", pgNodeEffect(db, nil), "MariaDB is down too")
+	drained := pgNode{Cluster: "dev", Short: "worker-0", Role: config.RoleWorker, State: cluster.StateRunning, Services: []pgSvc{{"sshd", false}}, Slurm: &cluster.SlurmNode{State: "drained"}}
+	assert.Equal(t, "Takes no jobs. No worker of dev takes jobs.", pgNodeEffect(drained, []pgNode{drained}))
+	stopped := pgNode{Role: config.RoleAPI, State: cluster.StateStopped, Services: []pgSvc{{"sshd", false}}}
+	assert.Equal(t, "slurmrestd does not answer.", pgNodeEffect(stopped, nil))
 }
 
 func TestPgFailures(t *testing.T) {

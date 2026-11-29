@@ -275,6 +275,9 @@ func pgAt(t time.Time) string {
 // runs jobs on fewer workers; a controller, db, api or submitter node has
 // a sentence of its own.
 func pgNodeEffect(n pgNode, nodes []pgNode) string {
+	if pgOnlySSHDown(n) {
+		return "sind ssh and sind enter cannot log in to it. Its jobs are not affected."
+	}
 	switch n.Role {
 	case config.RoleWorker:
 	case config.RoleController:
@@ -309,6 +312,25 @@ func pgNodeEffect(n pgNode, nodes []pgNode) string {
 		return effect + " No worker of " + n.Cluster + " takes jobs."
 	}
 	return effect + fmt.Sprintf(" %s runs jobs on %d of %d workers.", n.Cluster, took, of)
+}
+
+// pgOnlySSHDown reports whether sshd is down on a node that runs and whose
+// Slurm works: munge, the Slurm service of its role, the MariaDB of a db
+// node, and for a worker its state in Slurm.
+func pgOnlySSHDown(n pgNode) bool {
+	if up, ok := n.Service("sshd"); !ok || up || n.State != cluster.StateRunning {
+		return false
+	}
+	need := []string{"munge", n.SlurmUnit()}
+	if n.Role == config.RoleDB {
+		need = append(need, "mariadb")
+	}
+	for _, svc := range need {
+		if up, ok := n.Service(svc); ok && !up {
+			return false
+		}
+	}
+	return n.Role != config.RoleWorker || pgWhyNot(n, "slurmd") == ""
 }
 
 // pgFailure is a run that failed lately, with the newer run of the same
