@@ -133,7 +133,8 @@ const (
 // nothing from the internet: no plugin installs or updates, no update
 // checks, news, gravatars or external snapshots, and no usage reports. An
 // Editor uses Explore and saves dashboards, but adds no datasource and no
-// service account: a web page that reaches Grafana, such as by DNS
+// service account, and alerting is off, so an Editor has no contact point
+// or alert rule either: a web page that reaches Grafana, such as by DNS
 // rebinding, can neither point Grafana at another address nor keep a token.
 var grafanaEnv = []string{
 	"GF_AUTH_ANONYMOUS_ENABLED=true",
@@ -152,6 +153,9 @@ var grafanaEnv = []string{
 	"GF_NEWS_NEWS_FEED_ENABLED=false",
 	"GF_SECURITY_DISABLE_GRAVATAR=true",
 	"GF_SNAPSHOTS_EXTERNAL_ENABLED=false",
+	// sind provisions no alerts; with alerting on, an Editor could add a
+	// webhook contact point and an alert rule that send data anywhere.
+	"GF_UNIFIED_ALERTING_ENABLED=false",
 	"GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=" + homeDashboard,
 	// Refreshing faster than the shortest scrape interval shows nothing
 	// new and only loads Grafana.

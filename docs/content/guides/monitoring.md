@@ -94,7 +94,7 @@ ssh -L 3000:grafana.sind.sind:3000 devbox
 
 and open `http://localhost:3000`. sind publishes no host port, so realms and CI jobs never compete for port 3000.
 
-There is no login: every visitor is an anonymous org Editor, who can use Explore and save dashboards, but cannot add or change datasources. Grafana installs no plugins and contacts nothing on the internet, so the stack works offline once its images are on the host.
+There is no login: every visitor is an anonymous org Editor, who can use Explore and save dashboards, but cannot add or change datasources. Grafana alerting is off, as sind provisions no alerts. Grafana installs no plugins and contacts nothing on the internet, so the stack works offline once its images are on the host.
 
 ## What is collected
 
