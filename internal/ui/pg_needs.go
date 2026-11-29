@@ -363,7 +363,7 @@ func pgFailures(sn store.Snapshot, now time.Time) []pgFailure {
 		f := pgFailure{Run: r}
 		realms := runEntryOf(sn, r).realms
 		if j := slices.IndexFunc(sn.Runs[:i], func(o store.Run) bool {
-			return o.Done() && o.Status == store.StatusOK && runCommandOf(o) == runCommandOf(r) && pgSameRealm(realms, runEntryOf(sn, o).realms)
+			return o.Done() && o.Status == store.StatusOK && pgSameFix(o, r) && pgSameRealm(realms, runEntryOf(sn, o).realms)
 		}); j >= 0 {
 			if now.Sub(*sn.Runs[j].End) >= fixedFor {
 				continue
@@ -373,6 +373,20 @@ func pgFailures(sn store.Snapshot, now time.Time) []pgFailure {
 		out = append(out, f)
 	}
 	return out
+}
+
+// pgSameFix reports whether the run o, which ended ok, did what the failed
+// run r did: the same command, and for a command on nodes, a power command
+// or delete worker, whose command names only their cluster, the same
+// nodes, which its title folds.
+func pgSameFix(o, r store.Run) bool {
+	if runCommandOf(o) != runCommandOf(r) {
+		return false
+	}
+	if strings.HasPrefix(r.Root.Name, "power ") || r.Root.Name == "delete worker" {
+		return o.Title == r.Title
+	}
+	return true
 }
 
 // pgSameRealm reports whether two runs may have worked in the same realm,

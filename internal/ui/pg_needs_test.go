@@ -153,6 +153,18 @@ func TestPgFailures(t *testing.T) {
 	require.Len(t, f, 1)
 	require.NotNil(t, f[0].Fixed)
 	assert.Equal(t, "w2", f[0].Fixed.ID)
+	// A power command or delete worker on other nodes of the cluster fixes
+	// nothing: its command names only the cluster.
+	for _, name := range []string{"power reboot", "delete worker"} {
+		bad := store.Run{ID: "p1", Title: name + " worker-1.dev", Command: name + " dev", Root: store.Span{Name: name}, End: end(time.Hour), Status: store.StatusFailed}
+		other := store.Run{ID: "p2", Title: name + " worker-2.dev", Command: name + " dev", Root: store.Span{Name: name}, End: end(10 * time.Second), Status: store.StatusOK}
+		f = pgFailures(store.Snapshot{Runs: []store.Run{other, bad}}, pgNow)
+		require.Len(t, f, 1, name)
+		assert.Nil(t, f[0].Fixed, name)
+		other.Title = bad.Title
+		f = pgFailures(store.Snapshot{Runs: []store.Run{other, bad}}, pgNow)
+		require.NotNil(t, f[0].Fixed, "%s: on the same nodes", name)
+	}
 	// A dismissed one.
 	sn.Runs = []store.Run{failed}
 	sn.Dismissed = map[string]bool{"f": true}
