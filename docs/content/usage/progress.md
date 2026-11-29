@@ -177,7 +177,7 @@ $ sind power reboot 'worker-[0-23]'
 
 `auto` draws nothing while standard output goes into a pipe, as in `sind create cluster | tee out.log`: whatever reads it writes to the same terminal.
 
-`--progress` is a global flag: it may come before or after the subcommand, and every command checks it, also one that shows no progress. A mode it does not know, or `tty` or `counter` where standard error is not a terminal or `TERM` is `dumb`, is a usage error, exit status 2 (see [Exit Status]({{< relref "/usage/exit-status#usage-errors" >}})):
+`--progress` is a global flag: it may come before or after the subcommand, and every command checks it, also one that shows no progress (`--help` and `sind --version` print their text without checking it). A mode it does not know, or `tty` or `counter` where standard error is not a terminal or `TERM` is `dumb`, is a usage error, exit status 2 (see [Exit Status]({{< relref "/usage/exit-status#usage-errors" >}})):
 
 ```console
 $ sind --progress tty create cluster 2>create.log
