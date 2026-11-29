@@ -142,7 +142,12 @@ func buildPower(f Form, c Context) (Command, error) {
 		return Command{}, err
 	}
 	shorts := shortNames(picked)
-	cmd := NewCommand(SindArgv(realm, append([]string{"power", op.ID}, nodeWords(cl.Name, shorts)...)...)...)
+	argv := SindArgv
+	if op.ID == "cycle" || op.ID == "cut" {
+		// A copy that loses data names its realm, as a delete does.
+		argv = NamedRealmArgv
+	}
+	cmd := NewCommand(argv(realm, append([]string{"power", op.ID}, nodeWords(cl.Name, shorts)...)...)...)
 	cmd.OK = op.Heading(countOr(shorts, NodesNoun(picked)))
 	if stops(op.ID) {
 		all, st := c.Snap.ClusterNodes(realm, cl.Name), c.Snap.Status(realm, cl.Name)

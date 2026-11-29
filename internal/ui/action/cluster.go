@@ -186,9 +186,9 @@ func buildDeleteCluster(f Form, c Context) (Command, error) {
 	if err != nil {
 		return Command{}, err
 	}
-	// The command names the default cluster too, so that a copy deletes
-	// this cluster in a shell with SIND_CLUSTER.
-	cmd := NewCommand(SindArgv(realm, "delete", "cluster", cl.Name)...)
+	// The command names the default realm and cluster too, so that a copy
+	// deletes this cluster in a shell with SIND_REALM or SIND_CLUSTER.
+	cmd := NewCommand(NamedRealmArgv(realm, "delete", "cluster", cl.Name)...)
 	cmd.OK = "Delete cluster " + cl.Name
 	g := clusterGoesOf(c, realm, cl.Name)
 	for _, d := range g.data {
@@ -475,7 +475,7 @@ func buildDeleteClusters(f Form, c Context) (Command, error) {
 		if _, ok := c.Snap.Cluster(realm, name); !ok {
 			return Command{}, fmt.Errorf("realm %s has no cluster %s", realm, name)
 		}
-		argv := SindArgv(realm, "delete", "cluster", name)
+		argv := NamedRealmArgv(realm, "delete", "cluster", name)
 		parts = append(parts, Part{Action: "delete-cluster", Realm: realm, Cluster: name, Argv: argv, Display: Quote(argv)})
 	}
 	slices.SortFunc(parts, func(a, b Part) int {
@@ -526,7 +526,7 @@ func buildDeleteWorker(f Form, c Context) (Command, error) {
 	shorts := shortNames(picked)
 	// The command names the default cluster too, so that a copy deletes
 	// these workers in a shell with SIND_CLUSTER.
-	cmd := NewCommand(SindArgv(realm, append([]string{"delete", "worker"}, namedNodeWords(cl.Name, shorts)...)...)...)
+	cmd := NewCommand(NamedRealmArgv(realm, append([]string{"delete", "worker"}, namedNodeWords(cl.Name, shorts)...)...)...)
 	cmd.OK = "Delete " + countOr(shorts, "workers")
 	if len(picked) == 1 {
 		cmd.Goes = append(cmd.Goes, "the container "+picked[0].Container+" and its DNS record", "its Slurm node: jobs on it fail")
@@ -557,7 +557,7 @@ func buildDeleteRealm(f Form, c Context) (Command, error) {
 	}
 	// The command always names the realm, so that a copy of it deletes
 	// this realm and not the one SIND_REALM names in another shell.
-	cmd := NewCommand("sind", "--realm", realm, "delete", "realm")
+	cmd := NewCommand(NamedRealmArgv(realm, "delete", "realm")...)
 	cmd.OK = "Delete realm " + realm
 	names := make([]string, 0, len(c.Snap.Clusters[realm]))
 	for _, cl := range c.Snap.Clusters[realm] {

@@ -32,10 +32,10 @@ Each action runs one command:
 |--------|---------|------|
 | New cluster | `sind create cluster --config FILE` | Delete the cluster |
 | Add workers | `sind create worker CLUSTER --count N` | Delete the workers |
-| Delete cluster | `sind delete cluster NAME` | Cannot be undone |
-| Delete clusters | `sind delete cluster NAME`, once for each | Cannot be undone |
-| Delete workers | `sind delete worker NODES` | Cannot be undone |
-| Power | `sind power VERB NODES` | Use the opposite verb |
+| Delete cluster | `sind --realm REALM delete cluster NAME` | Cannot be undone |
+| Delete clusters | `sind --realm REALM delete cluster NAME`, once for each | Cannot be undone |
+| Delete workers | `sind --realm REALM delete worker NODES` | Cannot be undone |
+| Power | `sind power VERB NODES`; cycle and cut add `--realm REALM` | Use the opposite verb |
 | Drain or resume workers | `sind exec CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY` | Resume, or drain |
 | Restart a service | `sind ssh NODE -- systemctl restart UNIT` | Nothing to undo |
 | Connect or disconnect a container | `sind connect container NAME` | Disconnect or connect it again |
@@ -105,7 +105,7 @@ To confirm, type the name of the worker when you delete one worker, the number o
 
 Every dialog keeps its footer in view: the button, Cancel, what to type, and the status, such as **1 problem: How many** or **1 warning**, which takes you to it, with the first problem or warning in words beside it.
 
-Delete realm deletes every cluster of the realm, its mesh and its monitoring stack, and detaches the containers that sind did not make. It shows a table with a row for each cluster and one for the realm: what goes of each, its data volumes in red, and what stays, the host directories of the cluster or the containers that sind detaches. Open it from the **⋯** menu of the realm's row on the Overview, or from Mesh and DNS. Its command always names the realm, so a copy of it deletes this realm in any shell. In the same way, the commands of Delete cluster and Delete clusters name each cluster, and that of Delete workers the cluster of the workers, `default` too, so a copy deletes the same cluster or workers in a shell with `SIND_CLUSTER`.
+Delete realm deletes every cluster of the realm, its mesh and its monitoring stack, and detaches the containers that sind did not make. It shows a table with a row for each cluster and one for the realm: what goes of each, its data volumes in red, and what stays, the host directories of the cluster or the containers that sind detaches. Open it from the **⋯** menu of the realm's row on the Overview, or from Mesh and DNS. Its command always names the realm, so a copy of it deletes this realm in any shell. The commands of Delete cluster, Delete clusters and Delete workers, and of Power cycle and cut, name the realm too, `sind` as well, so a copy changes the same realm in a shell with `SIND_REALM`. In the same way, they name each cluster, and that of Delete workers the cluster of the workers, `default` too, so a copy deletes the same cluster or workers in a shell with `SIND_CLUSTER`.
 
 {{< uishot "dialog-delete-cluster" "A delete lists what goes and what stays, and asks you to type the name of the cluster." >}}
 

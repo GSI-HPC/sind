@@ -923,7 +923,7 @@ func TestActRun_RefusesWithoutTheTypedName(t *testing.T) {
 
 	w := f.postHTMX("/actions/delete-cluster/run", form+"&shown="+shown+"&confirm=dev")
 	assert.Contains(t, w.Header().Get("HX-Trigger"), `"/tasks/task1"`)
-	assert.Equal(t, "sind delete cluster dev", f.starter.specs[0].Display)
+	assert.Equal(t, "sind --realm sind delete cluster dev", f.starter.specs[0].Display)
 }
 
 func TestActRun_RefusesACommandThatChanged(t *testing.T) {
