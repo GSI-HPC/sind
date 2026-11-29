@@ -160,6 +160,9 @@ func actCheckRoute(s *Server, w http.ResponseWriter, r *http.Request) {
 		s.Fail(w, r, fmt.Errorf("check: write an image reference: %w", ErrBadRequest))
 		return
 	}
+	// The server's write deadline is for answers that take seconds; a
+	// check can pull an image first.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(actCheckTimeout + time.Minute))
 	ctx, cancel := context.WithTimeout(r.Context(), actCheckTimeout)
 	defer cancel()
 	checkErr := st.images.check(ctx, image)
