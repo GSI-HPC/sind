@@ -419,3 +419,20 @@ func TestPgPhasesOfNodesOnly(t *testing.T) {
 	}
 	assert.Equal(t, []string{"controller ready in 18s", "worker-0 waits for munge · 19s of 5m", "worker-1 queued"}, nodes)
 }
+
+// A delete worker of two clusters marks no node: its targets name the
+// nodes by their short names, which the nodes of both clusters share.
+func TestPgWorkOfADeleteWorkerOfTwoClusters(t *testing.T) {
+	r := store.Run{ID: "d2", Title: "delete worker worker-1.hpc worker-0.nightly", Start: pgNow.Add(-time.Second), Root: store.Span{
+		Kind: "command", Name: "delete worker", Node: "hpc,nightly", Started: pgNow.Add(-time.Second), State: activity.StateRunning, Children: []store.Span{
+			lifeSpan(activity.KindStep, "nodes", -time.Second, 0, lifeTarget("worker-1", config.RoleWorker, -time.Second, 0), lifeTarget("worker-0", config.RoleWorker, -time.Second, 0)),
+		},
+	}}
+	sn := lifeSnap(r)
+	sn.Tasks = nil
+	w := pgWorkOf(sn, "ci", "nightly", pgNow)
+	assert.True(t, w.Busy)
+	assert.Empty(t, w.nodes, "worker-1 of nightly is not the worker-1 that the run deletes")
+	r.Root.Node = "nightly"
+	assert.Len(t, pgWorkOf(lifeSnap(r), "ci", "nightly", pgNow).nodes, 2, "a run on one cluster marks its nodes")
+}

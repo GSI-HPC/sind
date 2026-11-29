@@ -157,6 +157,11 @@ func pgWorkOf(sn store.Snapshot, realm, name string, now time.Time) pgWork {
 				life = &r
 				w.Life = pgLifeOf(sn, r, pgLifeRuns[i].Kind, name, now)
 			}
+		case strings.Contains(r.Root.Node, ","):
+			// A run on the nodes of several clusters names its node
+			// targets by their short names alone, which a node of another
+			// of its clusters can share: the cluster is busy, and no node
+			// is marked.
 		default:
 			for _, p := range pgPhases(r, pgLifeRuns[i].Kind, now) {
 				if w.nodes == nil {
