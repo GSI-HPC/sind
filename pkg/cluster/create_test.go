@@ -433,6 +433,11 @@ func TestCreate_InvalidConfig(t *testing.T) {
 	err = Create(t.Context(), client, mesh.NewManager(client, mesh.DefaultRealm), cfg, CreateOptions{Interval: time.Millisecond})
 	require.ErrorContains(t, err, "invalid cluster config: ")
 	assert.Empty(t, m.Calls)
+
+	// CreateInRealm checks it before it sets up the mesh.
+	err = CreateInRealm(t.Context(), client, mesh.NewManager(client, mesh.DefaultRealm), cfg, CreateOptions{Interval: time.Millisecond})
+	require.ErrorContains(t, err, "invalid cluster config: ")
+	assert.Empty(t, m.Calls)
 }
 
 func TestCreate_RealmMismatch(t *testing.T) {
@@ -441,6 +446,10 @@ func TestCreate_RealmMismatch(t *testing.T) {
 	cfg := createCfg()
 	cfg.Realm = "ci"
 	err := Create(t.Context(), client, mesh.NewManager(client, mesh.DefaultRealm), cfg, CreateOptions{Interval: time.Millisecond})
+	require.EqualError(t, err, `config realm "ci" differs from the mesh manager's realm "sind"`)
+	assert.Empty(t, m.Calls)
+
+	err = CreateInRealm(t.Context(), client, mesh.NewManager(client, mesh.DefaultRealm), cfg, CreateOptions{Interval: time.Millisecond})
 	require.EqualError(t, err, `config realm "ci" differs from the mesh manager's realm "sind"`)
 	assert.Empty(t, m.Calls)
 }
