@@ -36,16 +36,14 @@ var pgRealmPages = map[string]string{
 }
 
 // pgRealmNext returns the address that a pick of the realm switcher of the
-// rail goes to, without its ?realm=: the page itself when it is a page of
-// the Realm group of the rail, the list of nodes from a node page, and the
-// list of clusters from any other page, as the Overview and Activity show
-// every realm whatever the switcher says.
+// rail goes to, without its ?realm=: the entry of the rail that is lit when
+// it is one of the Realm group (a node page lights Nodes), and the list of
+// clusters from any other page, as the Overview and Activity show every
+// realm whatever the switcher says. It reads the lit entry, v.Nav, not the
+// page: the rail that /events sends has no page.
 func pgRealmNext(v *View) string {
-	if p, ok := pgRealmPages[v.Page]; ok && navGroupOf(v.Nav) == navRealmGroup {
-		return p
-	}
-	if v.Page == "node" {
-		return "/nodes"
+	if navGroupOf(v.Nav) == navRealmGroup {
+		return navHref(v.Nav)
 	}
 	return "/clusters"
 }

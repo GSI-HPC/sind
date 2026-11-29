@@ -387,6 +387,10 @@ func TestPgRealmNames(t *testing.T) {
 	// clusters of the realm.
 	assert.Equal(t, "/clusters", pgRealmNext(&View{Page: "overview", Nav: "overview"}))
 	assert.Equal(t, "/clusters", pgRealmNext(&View{Page: "run-activity", Nav: "activity"}))
+	// The rail that /events sends has the lit entry, but no page.
+	for nav, want := range map[string]string{"mesh": "/mesh", "monitoring": "/monitoring", "topology": "/topology", "nodes": "/nodes", "clusters": "/clusters", "overview": "/clusters", "": "/clusters"} {
+		assert.Equal(t, want, pgRealmNext(&View{Nav: nav}), nav)
+	}
 }
 
 func TestPgClusterTopics(t *testing.T) {
