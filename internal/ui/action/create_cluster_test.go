@@ -313,7 +313,7 @@ func TestBuildCreateCluster_Problems(t *testing.T) {
 		{"name upper", valid("name", "Hpc"), "name", "use lowercase letters, such as hpc", false},
 		{"name space", valid("name", "My Cluster"), "name", "use only lowercase letters, digits and -, no spaces, such as my-cluster", false},
 		{"name taken", valid("name", "dev"), "name", "realm sind has a cluster dev already; pick another name, or delete that cluster first", false},
-		{"name long with db", valid("name", long, "db", "on"), "name", "with a db node, use at most 40 characters", false},
+		{"name long with db", valid("name", long, "db", "on"), "name", "with a managed db node, use at most 40 characters", false},
 		{"image", valid("image", "bad image"), "image", "use no spaces", true},
 		{"image option", valid("image", "-v"), "image", "write an image reference", true},
 		{"cpus", valid("cpus", "0"), "cpus", "write a number from 1 to 1024", true},
