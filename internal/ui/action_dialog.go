@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
+	"io"
 	"maps"
 	"net/http"
 	"net/url"
@@ -1815,6 +1817,12 @@ func actRetryRoute(s *Server, w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this command is still running", http.StatusConflict)
 		return
 	}
+	st.retryMu.Lock()
+	defer st.retryMu.Unlock()
+	if nid, ok := st.retries[id]; ok {
+		page.Redirect(w, r, "/tasks/"+nid)
+		return
+	}
 	f := actKeptForm(t.Form)
 	p := actEvaluate(v, a, f, actContext(r, v, st))
 	if p.Blocked || !actSameCommand(p.Cmd, t) {
@@ -1823,9 +1831,20 @@ func actRetryRoute(s *Server, w http.ResponseWriter, r *http.Request) {
 	}
 	nid, err := actStart(st, v, a, f, p.Cmd)
 	if err != nil {
-		s.Fail(w, r, err)
+		// The form shows the answer of htmx beside its button.
+		msg := "sind ui could not start the command: " + err.Error()
+		if page.IsHTMX(r) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = io.WriteString(w, html.EscapeString(msg))
+			return
+		}
+		http.Error(w, msg, http.StatusServiceUnavailable)
 		return
 	}
+	if st.retries == nil {
+		st.retries = map[string]string{}
+	}
+	st.retries[id] = nid
 	page.Redirect(w, r, "/tasks/"+nid)
 }
 

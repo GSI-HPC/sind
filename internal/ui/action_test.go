@@ -1481,8 +1481,26 @@ func TestActRetry_Errors(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, f.post("/tasks/bare/retry", "").Code)
 	assert.Equal(t, http.StatusConflict, f.post("/tasks/run/retry", "").Code)
 	assert.Equal(t, http.StatusBadRequest, f.post("/tasks/"+strings.Repeat("x", maxParamLen+1)+"/retry", "").Code)
-	f.starter.startErr = errors.New("no fork")
-	assert.Equal(t, http.StatusInternalServerError, f.post("/tasks/t0/retry", "").Code)
+	f.starter.startErr = errors.New("restart sind ui to run <commands>")
+	w := f.post("/tasks/t0/retry", "")
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+	assert.Equal(t, "sind ui could not start the command: restart sind ui to run <commands>\n", w.Body.String(), "the error, not the text of a 500")
+	w = f.postHTMX("/tasks/t0/retry", "")
+	assert.Equal(t, http.StatusOK, w.Code, "htmx shows the answer beside the button")
+	assert.Equal(t, "sind ui could not start the command: restart sind ui to run &lt;commands&gt;", w.Body.String())
+	f.starter.startErr = nil
+	assert.Equal(t, "/tasks/task1", f.postHTMX("/tasks/t0/retry", "").Header().Get("HX-Redirect"), "a failed start does not count as tried")
+}
+
+// A second Try again of a task, as from a double click or another tab,
+// follows the task that the first one started.
+func TestActRetry_OnceATask(t *testing.T) {
+	f := newActFixture(t)
+	f.actEndedTask("t0", "power", "sind power reboot worker-0.dev", "realm", "sind", "cluster", "dev", "op", "reboot", "nodes", "worker-0")
+
+	assert.Equal(t, "/tasks/task1", f.postHTMX("/tasks/t0/retry", "").Header().Get("HX-Redirect"))
+	assert.Equal(t, "/tasks/task1", f.postHTMX("/tasks/t0/retry", "").Header().Get("HX-Redirect"))
+	assert.Len(t, f.starter.specs, 1, "the command ran once")
 }
 
 func TestActDialog_FillsInTheFormOfATask(t *testing.T) {

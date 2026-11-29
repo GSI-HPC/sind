@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/GSI-HPC/go-clikit/fsutil"
@@ -48,6 +49,11 @@ type actState struct {
 	images *actImages
 	// workers knows the sizes of worker containers; nil knows none.
 	workers *actWorkers
+	// retries maps a task that Try again ran again to the task that it
+	// started, so that a second Try again of it, as from a double click or
+	// another tab, follows that task instead of running the command again.
+	retryMu sync.Mutex
+	retries map[string]string
 }
 
 // The seams of Setup; tests replace them.
