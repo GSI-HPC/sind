@@ -816,3 +816,33 @@ func TestPgNodeWorkspace(t *testing.T) {
 	assert.NotContains(t, body, "Fixed: ")
 	assert.NotContains(t, body, "data-show-at")
 }
+
+// A node whose status lacks the Slurm service of its role, as a submitter
+// without sackd under the identity local: no command, unit or restart
+// names that service.
+func TestPgNodeWithoutItsSlurmService(t *testing.T) {
+	ts := pgServer(t)
+	pgFillStore(ts.st)
+	pgFillStatus(ts.st)
+	ts.st.SetRuns(nil)
+	for _, n := range ts.st.Snapshot().Status("sind", "dev").Nodes {
+		if n != nil && n.Name == "submitter.dev" {
+			delete(n.Health.Services, "sackd")
+		}
+	}
+
+	body := pgBody(t, ts, "/nodes/sind/dev/submitter", 200)
+	assert.Contains(t, body, "sind logs submitter.dev -f -n 200")
+	assert.Contains(t, body, "Follow its output")
+	assert.NotContains(t, body, "sackd -f")
+
+	body = pgBody(t, ts, "/clusters/sind/dev?tab=logs", 200)
+	assert.Contains(t, body, `<option value="submitter" data-units="munge sshd">`)
+	assert.Contains(t, body, `<option value="db" data-units="slurmdbd mariadb munge sshd">`)
+
+	lines := jumpLines(ts.st.Snapshot(), jumpContext{}, "restart submitter.dev")
+	assert.True(t, strings.HasPrefix(lines[0], "Actions | Reboot submitter.dev… |"), lines[0])
+	for _, l := range lines {
+		assert.NotContains(t, l, "sackd")
+	}
+}

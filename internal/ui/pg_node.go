@@ -151,10 +151,11 @@ func pgLoadNode(v *View) *pgNodeView {
 		{Key: "logs", Label: "Logs", URL: n.LogsLink(), On: d.Tab == "logs"},
 	}
 	sind := pgSind(realm)
-	d.Commands = []pgCmd{
-		{"Log in to the node", fmt.Sprintf("%s ssh %s", sind, n.Arg)},
-		{"Follow its journal", fmt.Sprintf("%s logs %s %s -f -n 200", sind, n.Arg, pgServiceOf(n.Role))},
+	follow := pgCmd{"Follow its output", fmt.Sprintf("%s logs %s -f -n 200", sind, n.Arg)}
+	if u := n.SlurmUnit(); u != "" {
+		follow = pgCmd{"Follow its journal", fmt.Sprintf("%s logs %s %s -f -n 200", sind, n.Arg, u)}
 	}
+	d.Commands = []pgCmd{{"Log in to the node", fmt.Sprintf("%s ssh %s", sind, n.Arg)}, follow}
 	acts := pgNodeActs(v.Snap, n, v.Now)
 	for _, a := range acts {
 		if a.Running {

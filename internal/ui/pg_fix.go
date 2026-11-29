@@ -154,6 +154,13 @@ func (n pgNode) LogUnit() string {
 	if u := n.FailedUnit(); u != "" {
 		return u
 	}
+	return n.SlurmUnit()
+}
+
+// SlurmUnit returns the Slurm service of the node's role (pgServiceOf),
+// unless the status says that the node has none, as a submitter without
+// sackd or a node that sind does not manage Slurm on: "".
+func (n pgNode) SlurmUnit() string {
 	svc := pgServiceOf(n.Role)
 	if _, ok := n.Service(svc); !ok && len(n.Services) > 0 {
 		return ""

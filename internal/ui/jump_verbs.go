@@ -382,14 +382,15 @@ func jumpNodeVerb(vq jumpVerbQuery, g []pgNode) []jumpItem {
 				unit = vq.Unit
 			}
 			first := unit != ""
-			unit = cmp.Or(unit, pgServiceOf(n.Role))
-			a := n.RestartAction(unit, "")
-			it := jumpItem{Label: a.Name, Sub: "Restarts one service; the container goes on", Href: a.URL, Dialog: true,
-				CLI: sind + " ssh " + n.Arg + " -- systemctl restart " + unit, Kind: "action"}
-			if first {
-				out = append([]jumpItem{it}, out...)
-			} else {
-				out = append(out, it)
+			if unit = cmp.Or(unit, n.SlurmUnit()); unit != "" {
+				a := n.RestartAction(unit, "")
+				it := jumpItem{Label: a.Name, Sub: "Restarts one service; the container goes on", Href: a.URL, Dialog: true,
+					CLI: sind + " ssh " + n.Arg + " -- systemctl restart " + unit, Kind: "action"}
+				if first {
+					out = append([]jumpItem{it}, out...)
+				} else {
+					out = append(out, it)
+				}
 			}
 		}
 	case jumpVerbLogs:
