@@ -92,9 +92,16 @@ func (c *Client) Command() string {
 
 // Start starts the long-lived docker command args, such as docker events,
 // through the Client's executor (cmdexec.Executor.Start). Streams do not
-// count towards MaxConcurrentCalls.
+// count towards MaxConcurrentCalls. A docker CLI that is missing is an
+// *UnreachableError; a daemon that cannot be reached shows only in the
+// error of the process's Close, which the caller classifies
+// (ClassifyUnreachable).
 func (c *Client) Start(ctx context.Context, args ...string) (*cmdexec.Process, error) {
-	return c.Executor.Start(ctx, c.Command(), args...)
+	proc, err := c.Executor.Start(ctx, c.Command(), args...)
+	if err != nil {
+		return nil, ClassifyUnreachable(err)
+	}
+	return proc, nil
 }
 
 // acquire takes a slot for a docker command and returns the function that
@@ -368,9 +375,9 @@ var unreachable = regexp.MustCompile(`^(docker: )?(cannot connect to the docker 
 
 // ClassifyUnreachable returns err as an *UnreachableError when it says the
 // docker CLI is missing or could not reach the daemon, and unchanged
-// otherwise. Every Client call classifies its error with it; callers that
-// run docker without a Client, such as a stream's (cmdexec.Process.Close),
-// call it themselves.
+// otherwise. Every Client call classifies its error with it; the callers
+// of Client.Start call it themselves for the error of the stream's
+// cmdexec.Process.Close, which reports how docker ended.
 func ClassifyUnreachable(err error) error {
 	if errors.Is(err, exec.ErrNotFound) {
 		return &UnreachableError{Err: err, Reason: "docker CLI not found in PATH"}

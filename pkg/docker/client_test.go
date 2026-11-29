@@ -437,6 +437,16 @@ func TestNewExitErrorRecognised(t *testing.T) {
 // TestClient_Command checks that a Client runs the docker CLI that
 // WithCommand names, for its commands and its streams, and "docker" without
 // it, also as a Client literal.
+func TestClient_StartMissingCLI(t *testing.T) {
+	m := mock.Executor{OnStart: func([]string) mock.StreamResult {
+		return mock.StreamResult{Err: &exec.Error{Name: "docker", Err: exec.ErrNotFound}}
+	}}
+	proc, err := NewClient(&m).Start(t.Context(), "events")
+	assert.Nil(t, proc)
+	require.ErrorIs(t, err, ErrUnreachable)
+	assert.EqualError(t, err, "Docker is not reachable: docker CLI not found in PATH"+DoctorHint)
+}
+
 func TestClient_Command(t *testing.T) {
 	var m mock.Executor
 	m.AddResult("27.0.0\n", "", nil)
