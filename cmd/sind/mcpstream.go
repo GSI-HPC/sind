@@ -31,8 +31,8 @@ import (
 // `sind mcp stream` generated when SIND_MCP_TOKEN is not set.
 const mcpTokenFile = "mcp-token"
 
-// mcpShutdownTimeout bounds how long a stopped stream waits for requests
-// in flight.
+// mcpShutdownTimeout bounds how long a stopped stream waits for its HTTP
+// requests in flight, which it ends first.
 const mcpShutdownTimeout = 5 * time.Second
 
 // mcpIdleTimeout closes a keep-alive connection that sends no new request
@@ -198,21 +198,28 @@ func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Comma
 		defer close(served)
 		_ = start.RunE(start, nil)
 	}()
-	// A tool call that rolls back after its client is gone
-	// (mcpChangesState) must not hold up the shutdown of the stream.
+	// The end of innerCtx ends the tool calls (inProcessGroup), and the
+	// server returns once they have stopped: a tool that changes state
+	// rolls back first (mcpChangesState), within mcpStopGrace. The stream
+	// waits for that, as its tool's output goes to a pipe of this process,
+	// which a write after the exit would end with SIGPIPE, mid-rollback.
 	stopInner := func() {
 		cancel()
 		select {
 		case <-served:
-		case <-time.After(mcpShutdownTimeout):
+		case <-time.After(mcpStopGrace):
 		}
 	}
+	// stopCalls ends the calls that the HTTP clients sent, which wait for
+	// the inner server: a session's close waits for its calls in flight.
+	stopCtx, stopCalls := context.WithCancel(context.WithoutCancel(ctx))
 
 	var relay toolProgressRelay
 	client := mcp.NewClient(&mcp.Implementation{Name: "sind-mcp-stream"},
 		&mcp.ClientOptions{ProgressNotificationHandler: relay.handle})
 	session, err := client.Connect(innerCtx, clientTransport, nil)
 	if err != nil {
+		stopCalls()
 		stopInner()
 		return nil, nil, fmt.Errorf("starting the MCP server: %w", err)
 	}
@@ -221,6 +228,8 @@ func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Comma
 	// The sessions of the HTTP clients end with the stream: one that its
 	// client did not end would wait for requests until mcpSessionTimeout.
 	stop := func() {
+		stopCalls()
+		cancel()
 		for clientSession := range server.Sessions() {
 			_ = clientSession.Close()
 		}
@@ -233,6 +242,8 @@ func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Comma
 			return nil, nil, fmt.Errorf("listing MCP tools: %w", err)
 		}
 		server.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			ctx, release := untilDone(ctx, stopCtx)
+			defer release()
 			params := &mcp.CallToolParams{Name: req.Params.Name, Arguments: req.Params.Arguments}
 			if req.Params.GetProgressToken() != nil {
 				token, forget := relay.add(req)

@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/GSI-HPC/go-clikit/progress/cliprogress"
@@ -258,10 +259,35 @@ func refuseFlagArgs(next ophis.MiddlewareFunc) ophis.MiddlewareFunc {
 }
 
 // inProcessGroup returns a middleware that calls mw with mcpExecute in
-// place of ophis's own run function.
+// place of ophis's own run function. The call's context also ends when
+// the MCP server's command ends (mcpServing): go-sdk ends a call when its
+// client cancels it or closes stdin, but not when the server stops, whose
+// close then waits for the call. A call so ended stops its tool as a
+// cancelled one does: SIGTERM with a grace for a tool that changes state
+// (mcpChangesState), which then rolls back, SIGKILL for the others.
 func inProcessGroup(mw ophis.MiddlewareFunc) ophis.MiddlewareFunc {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in ophis.ToolInput, _ ophis.ExecuteFunc) (*mcp.CallToolResult, ophis.ToolOutput, error) {
+		if serving := mcpServing.Load(); serving != nil {
+			var cancel context.CancelFunc
+			ctx, cancel = untilDone(ctx, *serving)
+			defer cancel()
+		}
 		return mw(ctx, req, in, mcpExecute)
+	}
+}
+
+// mcpServing holds the context of the command that runs the MCP server,
+// `sind mcp start` or the one that `sind mcp stream` runs inside.
+var mcpServing atomic.Pointer[context.Context]
+
+// untilDone returns a context like ctx that also ends when done ends, and
+// the function that releases it.
+func untilDone(ctx, done context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(done, cancel)
+	return ctx, func() {
+		stop()
+		cancel()
 	}
 }
 
@@ -521,6 +547,10 @@ func asMCPServer(cmd *cobra.Command) {
 		_ = os.Unsetenv(envvar.ProgressLog)
 		_ = os.Setenv(envvar.LogTimestamps, "false")
 		root.Version = strings.TrimPrefix(resolveVersion(), "v")
+		if ctx := cmd.Context(); ctx != nil {
+			mcpServing.Store(&ctx)
+			defer mcpServing.Store(nil)
+		}
 		return run(cmd, args)
 	}
 }

@@ -1029,3 +1029,101 @@ func processRunning(pid int) bool {
 	fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
 	return len(fields) > 0 && fields[0] != "Z"
 }
+
+// TestInProcessGroup_EndsWithTheServer checks that a tool call ends when
+// the command that runs the MCP server ends, which go-sdk does not do: the
+// server's close would wait for the call.
+func TestInProcessGroup_EndsWithTheServer(t *testing.T) {
+	saved := mcpServing.Load()
+	t.Cleanup(func() { mcpServing.Store(saved) })
+	serving, stop := context.WithCancel(t.Context())
+	mcpServing.Store(&serving)
+
+	called := make(chan context.Context, 1)
+	mw := func(ctx context.Context, _ *mcp.CallToolRequest, _ ophis.ToolInput, _ ophis.ExecuteFunc) (*mcp.CallToolResult, ophis.ToolOutput, error) {
+		called <- ctx
+		<-ctx.Done()
+		return nil, ophis.ToolOutput{}, ctx.Err()
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := inProcessGroup(mw)(t.Context(), &mcp.CallToolRequest{}, ophis.ToolInput{}, nil)
+		done <- err
+	}()
+	<-called
+	stop()
+	require.ErrorIs(t, <-done, context.Canceled)
+
+	// Without a server context, the call's own context stands.
+	mcpServing.Store(nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, _, err := inProcessGroup(func(got context.Context, _ *mcp.CallToolRequest, _ ophis.ToolInput, _ ophis.ExecuteFunc) (*mcp.CallToolResult, ophis.ToolOutput, error) {
+		return nil, ophis.ToolOutput{}, got.Err()
+	})(ctx, &mcp.CallToolRequest{}, ophis.ToolInput{}, nil)
+	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestUntilDone(t *testing.T) {
+	done, end := context.WithCancel(t.Context())
+	ctx, release := untilDone(t.Context(), done)
+	require.NoError(t, ctx.Err())
+	end()
+	<-ctx.Done()
+	release()
+
+	ctx, release = untilDone(t.Context(), t.Context())
+	release()
+	require.ErrorIs(t, ctx.Err(), context.Canceled, "release ends it")
+}
+
+// TestMCPStream_StopEndsCalls stops the stream while tool calls hang on
+// docker and checks that it ends them and stops: the session's close
+// waited for its calls, which no one ended. A call of a tool that changes
+// state stops as an interrupt stops sind.
+func TestMCPStream_StopEndsCalls(t *testing.T) {
+	for _, tc := range []struct {
+		tool string
+		args []string
+	}{
+		{"sind_exec", []string{"--", "sleep", "60"}},
+		{"sind_delete_cluster", []string{"default"}},
+	} {
+		t.Run(tc.tool, func(t *testing.T) {
+			started := mcpToolProcesses(t)
+			t.Setenv(fakeDockerPSEnv, `{"ID":"abc","Names":"sind-default-submitter","State":"running","Labels":"sind.realm=sind,sind.cluster=default,sind.role=submitter"}`+"\n")
+			t.Setenv(fakeDockerNoNetworksEnv, "1")
+			t.Setenv(envvar.MCPToken, "s3cret-token-0123456789")
+			url, _, stop := startMCPStream(t)
+
+			client := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil)
+			session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
+				Endpoint:             url,
+				HTTPClient:           &http.Client{Transport: bearerTransport{token: "s3cret-token-0123456789"}},
+				DisableStandaloneSSE: true,
+				MaxRetries:           -1,
+			}, nil)
+			require.NoError(t, err)
+			defer func() { _ = session.Close() }()
+			called := make(chan struct{})
+			go func() {
+				defer close(called)
+				_, _ = session.CallTool(t.Context(), &mcp.CallToolParams{
+					Name:      tc.tool,
+					Arguments: map[string]any{"flags": map[string]any{}, "args": tc.args},
+				})
+			}()
+			var pid int
+			require.Eventually(t, func() bool {
+				data, _ := os.ReadFile(started)
+				pid, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+				return pid > 0
+			}, 10*time.Second, 20*time.Millisecond, "docker was never started")
+
+			assert.NoError(t, stop(), "the stream stops with a call in flight")
+			<-called
+			assert.Eventually(t, func() bool { return !processRunning(pid) }, 5*time.Second, 20*time.Millisecond,
+				"docker is still running")
+		})
+	}
+}
