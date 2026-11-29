@@ -316,3 +316,24 @@ func TestPageFragmentsShareTheirLoad(t *testing.T) {
 		}
 	}
 }
+
+// TestFragmentHTML_SharesLoads checks that the fragments of a page render
+// that share a Load run it once, as those of an event do.
+func TestFragmentHTML_SharesLoads(t *testing.T) {
+	ts := newTestServer(t)
+	loads := 0
+	for _, name := range []string{"count", "same"} {
+		f := ts.srv.reg.fragments[name]
+		f.Share = "x"
+		f.Load = func(*View) error { loads++; return nil }
+		ts.srv.reg.fragments[name] = f
+	}
+	v := ts.srv.newView(Params{})
+	for _, name := range []string{"count", "same", "count"} {
+		_, err := ts.srv.fragmentHTML(name, v)
+		require.NoError(t, err)
+	}
+	assert.Equal(t, 1, loads)
+	_, err := ts.srv.fragmentHTML("one-run", v)
+	require.NoError(t, err, "a fragment of no Share loads on its own")
+}

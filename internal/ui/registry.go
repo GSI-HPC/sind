@@ -91,6 +91,9 @@ type View struct {
 	reg *Registry
 	// env is the Env of that server, which Env reads.
 	env *Env
+	// loads are the Loads of the shared fragments that a page render has
+	// run, so that the fragments of a Share run their Load once.
+	loads map[string]fragmentLoad
 }
 
 // Env returns what a service put under key in the Env of the server that

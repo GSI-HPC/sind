@@ -341,7 +341,12 @@ func (s *Server) fragmentHTML(name string, v *View) (template.HTML, error) {
 	if !ok {
 		return "", fmt.Errorf("unknown fragment %q", name)
 	}
-	html, err := s.renderFragment(f, v)
+	// The fragments of a page share the loads of their Share, as those of
+	// an event do.
+	if v.loads == nil {
+		v.loads = map[string]fragmentLoad{}
+	}
+	html, err := s.renderLoaded(f, loadFragment(f, v, v.loads))
 	return template.HTML(html), err //nolint:gosec // G203: the output of a template, escaped in context
 }
 
