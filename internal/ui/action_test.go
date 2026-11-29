@@ -1400,6 +1400,14 @@ func TestActPreview_NewClusterYAML(t *testing.T) {
 
 	body = f.post("/actions/create-cluster/preview", actForm("yaml_on", "1", "yaml", "kind: Cluster\nname: dev\n")).Body.String()
 	assert.Contains(t, body, `<span class="err" id="act-err-name" hx-swap-oob="innerHTML">realm sind has a cluster dev already;`, "a problem of the name shows at Name, which stays beside the YAML")
+
+	// The field says default, as the script reads no name of a flow
+	// mapping; the checks name the cluster of the YAML.
+	body = f.post("/actions/create-cluster/preview", actForm("yaml_on", "1", "yaml", "{kind: Cluster, name: dev}", "name", "default")).Body.String()
+	assert.NotContains(t, body, "is free in realm")
+	assert.Contains(t, body, `<span class="act-okl">Create dev</span>`)
+	body = f.post("/actions/create-cluster/preview", actForm("yaml_on", "1", "yaml", "{kind: Cluster, name: lab, storage: {dataStorage: {type: volume}}}", "name", "default")).Body.String()
+	assert.Contains(t, body, `Name <span class="mono tok">lab</span> is free in realm`)
 }
 
 func TestActPreview_NewClusterAfterCreate(t *testing.T) {

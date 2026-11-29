@@ -290,7 +290,7 @@ start, heads the plan and keeps the rest of it. */}}
 {{range .Lines}}{{.}}
 {{end}}{{end}}</pre></div>{{end}}
 <ul class="act-plist" aria-label="Checks">
-  {{with .NameOK}}<li><span class="pg-ck y" aria-hidden="true">✓</span><span>Name <span class="mono tok">{{$p.Form.Get "name"}}</span> is free in realm <span class="mono tok">{{$p.Realm}}</span>.</span></li>{{end}}
+  {{with .NameOK}}<li><span class="pg-ck y" aria-hidden="true">✓</span><span>Name <span class="mono tok">{{$p.NewName}}</span> is free in realm <span class="mono tok">{{$p.Realm}}</span>.</span></li>{{end}}
   {{$many := gt (len .Cmd.Images) 1}}{{range .Cmd.Images}}<li>{{if .Version}}<span class="pg-ck y" aria-hidden="true">✓</span><span>Image <span class="mono tok">{{$p.ImageShort .Image}}</span>{{if $many}} <small>({{.Of}})</small>{{end}} has Slurm {{.Version}}{{if .Checked}}, as a check found{{end}}.{{if .Moves}} Create pulls it first, so this can change.{{end}}</span>
     {{else}}<span class="pg-ck" aria-hidden="true">·</span><span>Image <span class="mono tok">{{$p.ImageShort .Image}}</span>{{if $many}} <small>({{.Of}})</small>{{end}}: {{$p.ImageLine .}}{{if .CanCheck}} <button type="button" class="btn sm" hx-post="/actions/create-cluster/check" hx-vals="{{$p.CheckVals .Image}}" hx-target="#act-preview" hx-swap="innerHTML" hx-disabled-elt="this">Check image</button>{{end}}</span>{{end}}</li>{{end}}
   {{range .NoteParts}}<li><span class="pg-ck" aria-hidden="true">·</span><span>{{range .}}{{if .Mono}}<span class="mono">{{template "pg-pieces" .Pieces}}</span>{{else}}{{.Text}}{{end}}{{end}}</span></li>{{end}}

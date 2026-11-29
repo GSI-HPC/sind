@@ -332,7 +332,7 @@ func (p actPreview) RealmNote() *actRealmNote {
 // NameOK says that the name of the new cluster is free, "" while it is
 // wrong or taken, or the realm is.
 func (p actPreview) NameOK() string {
-	name := strings.TrimSpace(p.Form.Get("name"))
+	name := p.NewName()
 	if name == "" || p.Cmd.Config == nil || p.ProblemOf("name") != "" || p.ProblemOf("realm") != "" {
 		return ""
 	}

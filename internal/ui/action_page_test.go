@@ -280,6 +280,8 @@ func TestActPlanParts(t *testing.T) {
 
 	assert.Equal(t, "Create", actPageOK(action.Form{"name": {"Bad"}}))
 	assert.Equal(t, "Create hpc", actPageOK(action.Form{"name": {" hpc "}}))
+	assert.Equal(t, "Create lab", actPageOK(action.Form{"name": {"default"}, "yaml_on": {"1"}, "yaml": {"{kind: Cluster, name: lab}"}}),
+		"in YAML mode the cluster of the YAML, which the field follows only for a name: line")
 	assert.Equal(t, "sind-node:latest", actPreview{}.ImageShort("ghcr.io/gsi-hpc/sind-node:latest"))
 }
 
