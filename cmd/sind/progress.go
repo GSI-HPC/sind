@@ -8,8 +8,10 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/signal"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/GSI-HPC/go-clikit/cobratree"
@@ -109,6 +111,21 @@ func withProgress(run func(*cobra.Command, []string) error) func(*cobra.Command,
 	return withProgressOn(nil, run)
 }
 
+// brokenPipe takes the SIGPIPE of a command that changes state.
+var brokenPipe = make(chan os.Signal, 1)
+
+// surviveBrokenPipe keeps the process alive when it writes to a pipe whose
+// reader is gone, for the rest of its run. Go ends a process that does not
+// handle SIGPIPE at its first write to such a pipe on stdout or stderr: a
+// Ctrl-C ends tee in `sind create cluster 2>&1 | tee log` at the same time
+// as it interrupts sind, and the first log line of the rollback would end
+// sind before it removed anything. With the handler, the write fails with
+// EPIPE, which the loggers drop, and the rollback runs to its end. The
+// commands that only read keep the default: `sind get clusters | head`
+// ends quietly. A handled signal goes back to its default action in a
+// child, so docker gets SIGPIPE as before.
+func surviveBrokenPipe() { signal.Notify(brokenPipe, syscall.SIGPIPE) }
+
 // commandTarget returns what a command works on, as its arguments name it:
 // a cluster, the clusters of its nodes or its containers; "" for what they
 // do not name.
@@ -122,6 +139,7 @@ type commandTarget func(cmd *cobra.Command, args []string) string
 // of a command span.
 func withProgressOn(target commandTarget, run func(*cobra.Command, []string) error) func(*cobra.Command, []string) error {
 	return func(cmd *cobra.Command, args []string) (err error) {
+		surviveBrokenPipe()
 		interrupt := cmd.Context()
 		returned := false
 		p, startErr := startRun(interrupt, withActivityLog(interrupt, progressOptions(interrupt, cmd)))

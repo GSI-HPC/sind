@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -372,4 +373,40 @@ func TestRemovedStatusCommandPointsToGetCluster(t *testing.T) {
 	_, _, err := executeCommand("status")
 
 	require.ErrorContains(t, err, `(it is now "get cluster")`)
+}
+
+// TestRun_ChangeSurvivesABrokenPipe checks that a command that changes
+// state goes on when its stderr is a pipe without a reader, as after a
+// Ctrl-C ends the tee of `2>&1 | tee log`: Go ended it with SIGPIPE at
+// its first log line, before its rollback removed anything. A command
+// that only reads keeps the default and ends with SIGPIPE.
+func TestRun_ChangeSurvivesABrokenPipe(t *testing.T) {
+	for _, tc := range []struct {
+		args    []string
+		killed  bool
+		message string
+	}{
+		{[]string{"delete", "cluster", "default"}, false, "a change ends with its own status"},
+		{[]string{"get", "clusters"}, true, "a read ends with SIGPIPE"},
+	} {
+		cmd, _ := child(t, "main", tc.args...)
+		cmd.Env = append(cmd.Env, fakeDockerExitEnv+"=1")
+		r, w, err := os.Pipe()
+		require.NoError(t, err)
+		require.NoError(t, r.Close())
+		cmd.Stdout, cmd.Stderr = w, w
+		require.NoError(t, cmd.Start())
+		require.NoError(t, w.Close())
+		err = waitFor(t, cmd, 10*time.Second)
+		var exitErr *exec.ExitError
+		require.ErrorAs(t, err, &exitErr, tc.message)
+		status, ok := exitErr.Sys().(syscall.WaitStatus)
+		require.True(t, ok)
+		if tc.killed {
+			assert.Equal(t, syscall.SIGPIPE, status.Signal(), tc.message)
+		} else {
+			assert.False(t, status.Signaled(), tc.message)
+			assert.Equal(t, 1, status.ExitStatus(), tc.message)
+		}
+	}
 }
