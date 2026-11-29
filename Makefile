@@ -63,6 +63,7 @@ lint-docs: ## Lint documentation markdown files
 
 check-docs: ## Build the docs site into docs/public: a broken shortcode, template, page reference, link or anchor fails (requires Hugo)
 	hugo --source docs --destination public --cleanDestinationDir --panicOnWarning
+	python3 .github/scripts/check-doc-links_test.py
 	python3 .github/scripts/check-doc-links.py docs/public docs/hugo.toml
 
 docs-shots: build ## Take the sind ui screenshots of the docs into docs/static/ui-shots (needs Chromium)
