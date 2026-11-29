@@ -26,21 +26,26 @@
    - KnownFirst = FALSE: the DNS records and the known_hosts entries are
      removed each on its own, so the records can go while entries stay.
    - JournalLast = FALSE: the journal directory is removed before Alloy
-     is synced. *)
+     is synced.
+   - ByNodes = FALSE: a run that finds containers, but no node among them,
+     decides from them whether the cluster is monitored.  A helper
+     container that a killed create left (config, munge) is no node and
+     mounts no journal volume, so the run takes the cluster for one that
+     is not monitored. *)
 EXTENDS Naturals, FiniteSets
 
-CONSTANTS Nodes, MaxRuns, Traces, KnownFirst, JournalLast
+CONSTANTS Nodes, MaxRuns, Traces, KnownFirst, JournalLast, ByNodes
 
-VARIABLES ctr, net, vol, known, dns, stack, journal,  \* the world
+VARIABLES ctr, hlp, net, vol, known, dns, stack, journal,  \* the world
           pc, res, monitored, warned, failed, runs    \* one run of delete
 
-world == <<ctr, net, vol, known, dns, stack, journal>>
-vars  == <<ctr, net, vol, known, dns, stack, journal,
+world == <<ctr, hlp, net, vol, known, dns, stack, journal>>
+vars  == <<ctr, hlp, net, vol, known, dns, stack, journal,
            pc, res, monitored, warned, failed, runs>>
 
-Init == /\ ctr = Nodes /\ net = TRUE /\ vol = TRUE
+Init == /\ ctr = Nodes /\ hlp \in BOOLEAN /\ net = TRUE /\ vol = TRUE
         /\ known = Nodes /\ dns = Nodes /\ stack = Nodes /\ journal = TRUE
-        /\ pc = "idle" /\ res = [c |-> {}, n |-> FALSE, v |-> FALSE]
+        /\ pc = "idle" /\ res = [c |-> {}, h |-> FALSE, n |-> FALSE, v |-> FALSE]
         /\ monitored = FALSE /\ warned = FALSE /\ failed = FALSE /\ runs = 0
 
 \* The process is killed (SIGKILL, OOM): the run ends at once, and says
@@ -54,18 +59,22 @@ Start == /\ pc = "idle" /\ runs < MaxRuns
          /\ warned' = FALSE /\ failed' = FALSE
          /\ UNCHANGED <<world, res, monitored>>
 
-\* listClusterResources.  Without Traces, a cluster without containers,
-\* network and volumes has nothing to delete.
+\* listClusterResources: the node containers (c) and a helper (h).
+\* Without Traces, a cluster without containers, network and volumes has
+\* nothing to delete.
 List == /\ pc = "list"
-        /\ res' = [c |-> ctr, n |-> net, v |-> vol]
-        /\ pc' = IF ~Traces /\ ctr = {} /\ ~net /\ ~vol THEN "done" ELSE "mon"
+        /\ res' = [c |-> ctr, h |-> hlp, n |-> net, v |-> vol]
+        /\ pc' = IF ~Traces /\ ctr = {} /\ ~hlp /\ ~net /\ ~vol THEN "done" ELSE "mon"
         /\ UNCHANGED <<world, monitored, warned, failed, runs>>
 
-\* clusterMonitored, by the containers, or journalsLeft for a cluster
-\* without them, which can fail: a warning.
+\* clusterMonitored, by the node containers, or journalsLeft for a cluster
+\* without them, which can fail: a warning.  Without ByNodes, a helper
+\* alone is asked clusterMonitored, which finds no node.
 Mon == /\ pc = "mon"
        /\ IF res.c # {}
           THEN monitored' = TRUE /\ warned' = warned
+          ELSE IF res.h /\ ~ByNodes
+          THEN monitored' = FALSE /\ warned' = warned
           ELSE IF Traces
                THEN \/ monitored' = journal /\ warned' = warned
                     \/ monitored' = FALSE /\ warned' = TRUE
@@ -89,14 +98,15 @@ Dereg == /\ pc = "dereg"
                  \/ /\ ~KnownFirst
                     /\ known' = known /\ dns' = Without(dns) /\ warned' = TRUE
          /\ pc' = "ctrs"
-         /\ UNCHANGED <<ctr, net, vol, stack, journal, res, monitored, failed, runs>>
+         /\ UNCHANGED <<ctr, hlp, net, vol, stack, journal, res, monitored, failed, runs>>
 
 \* deleteContainers: every container is tried; some can fail, which ends
 \* the run with an error.
 Ctrs == /\ pc = "ctrs"
-        /\ \E gone \in SUBSET res.c :
+        /\ \E gone \in SUBSET res.c, hgone \in BOOLEAN :
              /\ ctr' = ctr \ gone
-             /\ pc' = IF res.c \subseteq gone THEN "net" ELSE "idle"
+             /\ hlp' = (hlp /\ ~(res.h /\ hgone))
+             /\ pc' = IF res.c \subseteq gone /\ (res.h => hgone) THEN "net" ELSE "idle"
         /\ UNCHANGED <<net, vol, known, dns, stack, journal, res, monitored, warned, failed, runs>>
 
 \* removeClusterNetwork.  A failure ends the run with an error, after the
@@ -104,14 +114,14 @@ Ctrs == /\ pc = "ctrs"
 Net == /\ pc = "net"
        /\ \/ net' = (net /\ ~res.n) /\ pc' = "vols" /\ failed' = failed
           \/ res.n /\ net' = net /\ pc' = "forget" /\ failed' = TRUE
-       /\ UNCHANGED <<ctr, vol, known, dns, stack, journal, res, monitored, warned, runs>>
+       /\ UNCHANGED <<ctr, hlp, vol, known, dns, stack, journal, res, monitored, warned, runs>>
 
 \* deleteVolumes, with the same failure.
 Vols == /\ pc = "vols"
         /\ \/ vol' = (vol /\ ~res.v) /\ failed' = failed
            \/ res.v /\ vol' = vol /\ failed' = TRUE
         /\ pc' = "forget"
-        /\ UNCHANGED <<ctr, net, known, dns, stack, journal, res, monitored, warned, runs>>
+        /\ UNCHANGED <<ctr, hlp, net, known, dns, stack, journal, res, monitored, warned, runs>>
 
 \* forgetMonitoredNodes: start the stack, sync Alloy with the containers
 \* that exist, remove the journal directory.  Failures are warnings.
@@ -124,7 +134,7 @@ Forget == /\ pc = "forget"
                      ELSE stack' = stack /\ journal' = FALSE /\ warned' = TRUE
              ELSE UNCHANGED <<stack, journal, warned>>
           /\ pc' = IF failed THEN "idle" ELSE "done"
-          /\ UNCHANGED <<ctr, net, vol, known, dns, res, monitored, failed, runs>>
+          /\ UNCHANGED <<ctr, hlp, net, vol, known, dns, res, monitored, failed, runs>>
 
 \* The user runs the delete again after a warning.
 Retry == /\ pc = "done" /\ warned /\ runs < MaxRuns
@@ -138,6 +148,6 @@ Spec == Init /\ [][Next]_vars
 \* A run that ends without error and without a warning leaves nothing of X.
 CleanAfterSuccess ==
   (pc = "done" /\ ~warned) =>
-     /\ ctr = {} /\ ~net /\ ~vol
+     /\ ctr = {} /\ ~hlp /\ ~net /\ ~vol
      /\ known = {} /\ dns = {} /\ stack = {} /\ ~journal
 ================================================================================

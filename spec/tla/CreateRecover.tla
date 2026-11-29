@@ -38,9 +38,9 @@ VARIABLES step,     \* the step of the create: "none" when no create runs
 cvars == <<step, todo, creates>>
 run   == <<pc, res, monitored, warned, failed, runs>>
 
-CInit == /\ ctr = {} /\ net = FALSE /\ vol = FALSE
+CInit == /\ ctr = {} /\ hlp = FALSE /\ net = FALSE /\ vol = FALSE
          /\ known = {} /\ dns = {} /\ stack = {} /\ journal = FALSE
-         /\ pc = "idle" /\ res = [c |-> {}, n |-> FALSE, v |-> FALSE]
+         /\ pc = "idle" /\ res = [c |-> {}, h |-> FALSE, n |-> FALSE, v |-> FALSE]
          /\ monitored = FALSE /\ warned = FALSE /\ failed = FALSE /\ runs = 0
          /\ step = "none" /\ todo = {} /\ creates = 0
 
@@ -49,27 +49,32 @@ CStart == /\ step = "none" /\ pc \in {"idle", "done"} /\ creates < MaxCreates
           /\ step' = "preflight" /\ creates' = creates + 1 /\ pc' = "idle"
           /\ UNCHANGED <<world, res, monitored, warned, failed, runs, todo>>
 
-\* preflightCheck: a container, a network or a volume of X is a conflict.
+\* preflightCheck: a container (a helper too), a network or a volume of X
+\* is a conflict.
 \* It does not look at the mesh or the monitoring stack.  A create that
 \* ends here made nothing, and rolls nothing back.
 Preflight == /\ step = "preflight"
              /\ \/ step' = "none"
-                \/ ctr = {} /\ ~net /\ ~vol /\ step' = "network"
+                \/ ctr = {} /\ ~hlp /\ ~net /\ ~vol /\ step' = "network"
              /\ UNCHANGED <<world, run, todo, creates>>
 
-\* createResources: the network, then at once the volumes and the journal
-\* directory of the cluster.
+\* createResources: the network, then at once the volumes, the journal
+\* directory of the cluster, and a helper container that writes the
+\* config volume and is removed when done ("config", then "config-rm").
 Network == /\ step = "network"
-           /\ net' = TRUE /\ step' = "resources" /\ todo' = {"volumes", "journal"}
-           /\ UNCHANGED <<ctr, vol, known, dns, stack, journal, run, creates>>
+           /\ net' = TRUE /\ step' = "resources" /\ todo' = {"volumes", "journal", "config"}
+           /\ UNCHANGED <<ctr, hlp, vol, known, dns, stack, journal, run, creates>>
 
 Resources == /\ step = "resources"
              /\ IF todo = {}
                 THEN step' = "nodes" /\ UNCHANGED <<world, todo>>
                 ELSE \E part \in todo :
-                       /\ todo' = todo \ {part}
+                       /\ todo' = (todo \ {part}) \cup (IF part = "config" THEN {"config-rm"} ELSE {})
                        /\ vol' = (vol \/ part = "volumes")
                        /\ journal' = (journal \/ part = "journal")
+                       /\ hlp' = CASE part = "config" -> TRUE
+                                    [] part = "config-rm" -> FALSE
+                                    [] OTHER -> hlp
                        /\ UNCHANGED <<ctr, net, known, dns, stack, step>>
              /\ UNCHANGED <<run, creates>>
 
@@ -80,7 +85,7 @@ Node == /\ step = "nodes"
                 /\ UNCHANGED ctr
            ELSE /\ \E n \in Nodes \ ctr : ctr' = ctr \cup {n}
                 /\ UNCHANGED <<step, todo>>
-        /\ UNCHANGED <<net, vol, known, dns, stack, journal, run, creates>>
+        /\ UNCHANGED <<hlp, net, vol, known, dns, stack, journal, run, creates>>
 
 \* registerNodes (the DNS records and the known_hosts entries) and
 \* ensureMonitoring (the sync of Alloy with the nodes), at once.
@@ -93,7 +98,7 @@ Register == /\ step = "register"
                       /\ dns' = IF part = "dns" THEN Nodes ELSE dns
                       /\ known' = IF part = "known" THEN Nodes ELSE known
                       /\ stack' = IF part = "stack" THEN stack \cup ctr ELSE stack
-                      /\ UNCHANGED <<ctr, net, vol, journal, step>>
+                      /\ UNCHANGED <<ctr, hlp, net, vol, journal, step>>
             /\ UNCHANGED <<run, creates>>
 
 \* A step fails, or the user ends the create (Ctrl-C): the parts that are

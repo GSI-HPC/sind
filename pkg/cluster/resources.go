@@ -8,6 +8,7 @@ import (
 	"path"
 	"strings"
 
+	"github.com/GSI-HPC/sind/internal/detach"
 	"github.com/GSI-HPC/sind/internal/slurm"
 	"github.com/GSI-HPC/sind/pkg/config"
 	"github.com/GSI-HPC/sind/pkg/docker"
@@ -220,6 +221,9 @@ func confPaths(names []string) []string {
 // of the cluster that is no node, so the create fails, and its rollback
 // removes the helper with the rest.
 func removeHelper(ctx context.Context, client *docker.Client, name docker.ContainerName, what string, err *error) {
+	// A cancelled context must not leave the helper behind.
+	ctx, cancel := detach.Context(ctx)
+	defer cancel()
 	if rmErr := client.RemoveContainer(ctx, name); rmErr != nil && *err == nil {
 		*err = fmt.Errorf("removing %s helper container: %w", what, rmErr)
 	}
