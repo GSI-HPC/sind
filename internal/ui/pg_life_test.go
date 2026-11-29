@@ -376,6 +376,34 @@ func TestPgPagesWhileACommandDeletesANode(t *testing.T) {
 	assert.Contains(t, body, `aria-label="Select worker-0" disabled title="sind deletes this node."`)
 }
 
+// A delete realm, or delete cluster --all, names no cluster: it deletes
+// each cluster that its step clusters names, with no node of its own.
+func TestPgWorkOfADeleteRealm(t *testing.T) {
+	for _, title := range []string{"delete realm", "delete cluster"} {
+		r := store.Run{ID: "d1", Title: title, Start: pgNow.Add(-time.Minute), Root: store.Span{
+			Kind: "command", Name: title, Started: pgNow.Add(-time.Minute), State: activity.StateRunning, Children: []store.Span{
+				lifeSpan(activity.KindStep, "clusters", -50*time.Second, 0,
+					lifeTarget("nightly", "", -50*time.Second, 0), lifeTarget("other", "", -50*time.Second, 0)),
+			},
+		}}
+		sn := lifeSnap(r)
+		sn.Tasks = nil
+		w := pgWorkOf(sn, "ci", "nightly", pgNow)
+		assert.True(t, w.Busy, title)
+		require.NotNil(t, w.Life, title)
+		assert.Equal(t, "deleting", w.Life.Text(), "%s: a cluster is no node of it", title)
+		c := pgClusterOf(sn, "ci", sn.Clusters["ci"][0], nil, pgNow)
+		assert.False(t, c.NeedsLook(), "%s: a node that stops as the delete goes on needs no look", title)
+		for _, n := range c.Nodes {
+			assert.True(t, n.Deleting, "%s: %s", title, n.Short)
+		}
+		assert.False(t, pgWorkOf(sn, "ci", "third", pgNow).Busy, "%s: a cluster that the step does not name", title)
+	}
+	named := store.Run{Title: "delete cluster dev", Root: store.Span{Name: "delete cluster", Node: "dev", Children: []store.Span{
+		lifeSpan(activity.KindStep, "clusters", 0, 0, lifeTarget("nightly", "", 0, 0)),
+	}}}
+	assert.False(t, pgDeletesAllOf(named, "nightly"), "a delete of one cluster deletes only that one")
+}
 
 // Only the targets of nodes are nodes: not the parts of the mesh that a
 // create announces, and not the removals of its rollback.

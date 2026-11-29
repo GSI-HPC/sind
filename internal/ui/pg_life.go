@@ -29,7 +29,10 @@ const (
 // ones own the whole cluster, the worker ones the nodes of their targets.
 var pgLifeRuns = []pgLifeRun{
 	{"create cluster ", pgCreating, true},
-	{"delete cluster ", pgDeleting, true},
+	// With a name, or without as delete cluster --all, which deletes
+	// every cluster of the realm as delete realm does.
+	{"delete cluster", pgDeleting, true},
+	{"delete realm", pgDeleting, true},
 	{"create worker ", pgCreating, false},
 	{"delete worker ", pgDeleting, false},
 }

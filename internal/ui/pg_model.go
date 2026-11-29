@@ -12,6 +12,7 @@ import (
 	"github.com/GSI-HPC/sind/internal/natsort"
 	"github.com/GSI-HPC/sind/internal/slurm"
 	"github.com/GSI-HPC/sind/internal/ui/action"
+	"github.com/GSI-HPC/sind/internal/ui/activity"
 	"github.com/GSI-HPC/sind/internal/ui/store"
 	"github.com/GSI-HPC/sind/pkg/cluster"
 	"github.com/GSI-HPC/sind/pkg/config"
@@ -838,7 +839,23 @@ func pgWorksOn(sn store.Snapshot, r store.Run, realm, name string) bool {
 	words := strings.Fields(r.Title)
 	return slices.Contains(strings.Split(r.Root.Node, ","), name) || len(words) > 2 && slices.ContainsFunc(words[2:], func(w string) bool {
 		return w == name || strings.HasSuffix(w, "."+name)
+	}) || pgDeletesAllOf(r, name)
+}
+
+// pgDeletesAllOf reports whether the run deletes every cluster of a realm,
+// as delete realm and delete cluster --all do, which name no cluster, and
+// the cluster name among them: a target of their step clusters.
+func pgDeletesAllOf(r store.Run, name string) bool {
+	if r.Root.Name != "delete realm" && (r.Root.Name != "delete cluster" || r.Root.Node != "") {
+		return false
+	}
+	found := false
+	activity.Walk(r.Root, func(s store.Span) {
+		if s.Kind == activity.KindStep && s.Name == "clusters" {
+			found = found || slices.ContainsFunc(s.Children, func(t store.Span) bool { return t.Node == name })
+		}
 	})
+	return found
 }
 
 // pgAgo says how long before now something happened that happened d ago,
