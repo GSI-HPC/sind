@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -403,6 +404,8 @@ func TestStart_RefusedOnceShutdownBegan(t *testing.T) {
 
 func TestShutdown_InterruptsAndWaits(t *testing.T) {
 	f := newFixture(t)
+	var said []string
+	f.r.cfg.Waiting = func(n int, grace time.Duration) { said = append(said, strconv.Itoa(n)+" "+grace.String()) }
 	id, _ := f.r.Start(spec)
 
 	go func() {
@@ -414,6 +417,10 @@ func TestShutdown_InterruptsAndWaits(t *testing.T) {
 	assert.Equal(t, []string{"interrupt"}, f.kill.got())
 	task, _ := f.st.Snapshot().Task(id)
 	assert.Equal(t, store.TaskCanceled, task.Status)
+	assert.Equal(t, []string{"1 5s"}, said, "sind ui says that it waits")
+
+	f.r.Shutdown(time.Second)
+	assert.Len(t, said, 1, "no child runs: nothing to wait for")
 }
 
 func TestShutdown_KillsAfterTheGrace(t *testing.T) {

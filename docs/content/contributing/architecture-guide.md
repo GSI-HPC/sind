@@ -161,6 +161,7 @@ cmd/sind
   → pkg/cluster pkg/cmdexec pkg/config pkg/docker pkg/log pkg/mesh pkg/state
   → internal/doctor internal/envvar internal/execopt internal/help internal/mcpconfig
   → internal/nodecmd internal/observability internal/ui internal/ui/collect
+  → internal/ui/store
 tools/images
   → pkg/mesh internal/observability
 pkg/cluster

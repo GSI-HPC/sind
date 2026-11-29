@@ -90,6 +90,9 @@ type Config struct {
 	// when Binary is no longer the release that built the command. It may
 	// be nil.
 	Check func() error
+	// Waiting is called when Shutdown begins with children that run: n of
+	// them get up to grace to roll back. It may be nil.
+	Waiting func(n int, grace time.Duration)
 }
 
 // Runner executes tasks as child processes.
@@ -304,7 +307,9 @@ func (r *Runner) Cancel(id string) error {
 // rolls back as it does for Ctrl-C, and kills those that have not ended
 // after grace.
 func (r *Runner) Shutdown(grace time.Duration) {
-	r.interruptAll()
+	if n := r.interruptAll(); n > 0 && r.cfg.Waiting != nil {
+		r.cfg.Waiting(n, grace)
+	}
 	done := make(chan struct{})
 	go func() { r.wg.Wait(); close(done) }()
 	select {
@@ -318,8 +323,9 @@ func (r *Runner) Shutdown(grace time.Duration) {
 }
 
 // interruptAll stops new tasks and sends SIGINT to the process group of
-// every running child that has not had one yet.
-func (r *Runner) interruptAll() {
+// every running child that has not had one yet. It returns how many
+// children run.
+func (r *Runner) interruptAll() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.closing = true
@@ -329,6 +335,7 @@ func (r *Runner) interruptAll() {
 			_ = r.cfg.Kill(c.pid, syscall.SIGINT)
 		}
 	}
+	return len(r.running)
 }
 
 // hex returns n random bytes as hexadecimal digits.

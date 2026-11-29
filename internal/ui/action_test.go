@@ -1177,6 +1177,13 @@ func TestActService_RunShutsTheRunnerDownWithTheServer(t *testing.T) {
 	assert.Len(t, starter.shutdown, 1)
 }
 
+func TestActWaiting(t *testing.T) {
+	var b strings.Builder
+	actWaiting(&b)(1, actGrace)
+	actWaiting(&b)(2, actGrace)
+	assert.Equal(t, "Waiting up to 1m0s for 1 command to roll back.\nWaiting up to 1m0s for 2 commands to roll back.\n", b.String())
+}
+
 func TestActMkdirAll(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sind", "hpc")
 

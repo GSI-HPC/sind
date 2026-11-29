@@ -12,12 +12,13 @@ import (
 
 	"github.com/GSI-HPC/go-clikit/cobratree"
 	"github.com/GSI-HPC/go-clikit/termtext"
+	"github.com/GSI-HPC/sind/internal/ui/store"
 	"github.com/GSI-HPC/sind/pkg/docker"
 	sindlog "github.com/GSI-HPC/sind/pkg/log"
 )
 
 func main() {
-	ctx, stop := interruptContext()
+	ctx, stop := interruptContext(uiChild())
 	code := run(ctx, os.Args[1:], os.Stderr)
 	stop()
 	os.Exit(code)
@@ -33,11 +34,20 @@ func main() {
 // context that is cancelled only after stop, rather than the signal
 // context itself, means nothing that waits on the context can see it end
 // while the handler would still swallow a second signal.
-func interruptContext() (context.Context, context.CancelFunc) {
+//
+// With keep, the handler stays and ignores the later signals: a command
+// that sind ui runs gets one SIGINT from Stop or from sind ui's shutdown,
+// and the kernel sends it SIGINT again when sind ui dies (Pdeathsig), at
+// times more than once in a millisecond as the dying threads hand it on.
+// A second signal must not end its rollback; sind ui kills its process
+// group after the grace instead.
+func interruptContext(keep bool) (context.Context, context.CancelFunc) {
 	sigCtx, stop := signal.NotifyContext(context.Background(), interruptSignals()...)
 	ctx, cancel := context.WithCancelCause(context.Background())
 	context.AfterFunc(sigCtx, func() {
-		stop()
+		if !keep {
+			stop()
+		}
 		cancel(context.Cause(sigCtx))
 	})
 	return ctx, func() {
@@ -45,6 +55,10 @@ func interruptContext() (context.Context, context.CancelFunc) {
 		cancel(nil)
 	}
 }
+
+// uiChild reports whether sind ui started this process: run.childEnv
+// marks its commands with the tracestate store.UITraceState.
+func uiChild() bool { return store.IsUITraceState(os.Getenv("TRACESTATE")) }
 
 // interruptSignals are the signals that interrupt a command: SIGINT,
 // SIGTERM, and SIGHUP, which a terminal or an SSH session that goes away
