@@ -382,7 +382,9 @@ func runLockHolder(rc runCtx) (*runLink, string) {
 // holder ("sind create cluster dev"), can be the command of the run: it
 // has the run's command words, and its words after them name the run's
 // cluster or nodes of it, or are values of flags, as the path of
-// --config.
+// --config. A bare word names a node of the default cluster only where the
+// command takes nodes, a power command or delete worker; else it names a
+// cluster.
 func runNamedBy(r store.Run, line string) bool {
 	words, name := strings.Fields(line), strings.Fields(r.Root.Name)
 	i := -1
@@ -396,10 +398,11 @@ func runNamedBy(r store.Run, line string) bool {
 		return false
 	}
 	rest := words[i+len(name):]
+	takesNodes := strings.HasPrefix(r.Root.Name, "power ") || r.Root.Name == "delete worker"
 	for j, w := range rest {
 		switch {
 		case strings.HasPrefix(w, "-"):
-		case w == r.Root.Node || strings.HasSuffix(w, "."+r.Root.Node), r.Root.Node == config.DefaultClusterName && !strings.Contains(w, "."):
+		case w == r.Root.Node || strings.HasSuffix(w, "."+r.Root.Node), takesNodes && r.Root.Node == config.DefaultClusterName && !strings.Contains(w, "."):
 			return true
 		case j == 0 || !strings.HasPrefix(rest[j-1], "-") || strings.Contains(rest[j-1], "="):
 			// An argument that is no value of a flag names another cluster.

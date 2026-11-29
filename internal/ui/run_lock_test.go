@@ -53,6 +53,12 @@ func TestRunHeadNamesTheHolderOfTheLock(t *testing.T) {
 	assert.True(t, runNamedBy(def, "sind power reboot worker-1"))
 	assert.False(t, runNamedBy(def, "sind power reboot worker-1.dev"))
 	assert.False(t, runNamedBy(store.Run{}, "sind"))
+	def.Root.Name = "delete worker"
+	assert.True(t, runNamedBy(def, "sind delete worker worker-1"))
+	def.Root.Name = "create cluster"
+	assert.False(t, runNamedBy(def, "sind create cluster dev"), "a cluster command names a cluster, not a node of default")
+	assert.True(t, runNamedBy(def, "sind create cluster default"))
+	assert.True(t, runNamedBy(def, "sind create cluster --config /home/me/c.yaml"))
 
 	// No run of sind ui holds it: what the log names.
 	snap.Runs = []store.Run{waiting, other, ended}
