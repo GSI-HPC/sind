@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 // A document in memory for the tests of the page scripts that draw
-// elements (make test-js): the elements, attributes, selectors and
-// events that web/static/js/gantt.js and logs.js use, and no more. It has no layout: an element
+// elements (make test-js): the elements, attributes, selectors, events
+// and focus that web/static/js/gantt.js, logs.js and app.js use, and no
+// more. It has no layout: an element
 // has the box that a test gives it, and no box otherwise. It is not a
 // browser; the UI Pages job opens the pages in one (make check-ui).
 'use strict';
@@ -26,6 +27,16 @@ function compound(text) {
   }
   return c;
 }
+
+// textOf is the text node of a string: an element of that text alone.
+function textOf(text) {
+  const t = new Element('#text');
+  t._text = text;
+  return t;
+}
+
+// focused is the element that has the focus (Element.focus).
+let focused = null;
 
 class Element {
   constructor(tag, svg) {
@@ -61,8 +72,19 @@ class Element {
   set className(v) { this._attrs.set('class', String(v)); }
   get classList() {
     const list = () => this.className.split(/\s+/).filter(Boolean);
-    return { contains: c => list().includes(c) };
+    const set = l => { this.className = l.join(' '); };
+    return {
+      contains: c => list().includes(c),
+      add: c => { if (!list().includes(c)) set(list().concat(c)); },
+      remove: c => set(list().filter(x => x !== c)),
+      toggle: (c, on) => {
+        const want = on === undefined ? !list().includes(c) : !!on;
+        set(list().filter(x => x !== c).concat(want ? [c] : []));
+        return want;
+      },
+    };
   }
+  get attributes() { return Array.from(this._attrs, ([name, value]) => ({ name, value })); }
   hasAttribute(k) { return this._attrs.has(k); }
   getAttribute(k) { return this._attrs.has(k) ? this._attrs.get(k) : null; }
   setAttribute(k, v) { this._attrs.set(k, String(v)); }
@@ -84,8 +106,14 @@ class Element {
   }
   addEventListener(type, fn) { this._on.set(type, (this._on.get(type) || []).concat(fn)); }
   // dispatch calls the listeners of an event of the element, with an
-  // event whose target is the element.
-  dispatch(type) { (this._on.get(type) || []).forEach(fn => fn({ type, target: this })); }
+  // event whose target is the element, or the fields of ev.
+  dispatch(type, ev) { (this._on.get(type) || []).forEach(fn => fn(Object.assign({ type, target: this }, ev))); }
+  contains(e) {
+    for (; e; e = e.parentNode) if (e === this) return true;
+    return false;
+  }
+  // focus makes an element in the document the active element.
+  focus() { if (this.isConnected) focused = this; }
   get lastChild() { return this.children[this.children.length - 1] || null; }
   get nextSibling() {
     if (!this.parentNode) return null;
@@ -108,7 +136,8 @@ class Element {
     return e;
   }
   appendChild(e) { return this.insertBefore(e, null); }
-  append(...list) { list.forEach(e => this.appendChild(e)); }
+  // A string is a text of its own, as in the DOM.
+  append(...list) { list.forEach(e => this.appendChild(typeof e === 'string' ? textOf(e) : e)); }
   prepend(...list) { const first = this.firstChild; list.forEach(e => this.insertBefore(e, first)); }
   replaceChild(e, old) { this.insertBefore(e, old); old.remove(); return old; }
   replaceChildren(...list) {
@@ -160,6 +189,12 @@ function install() {
   globalThis.window = globalThis;
   globalThis.document = {
     hidden: false,
+    body: page.body,
+    documentElement: new Element('html'),
+    // The active element is the body while no element in the document
+    // has the focus.
+    get activeElement() { return focused && focused.isConnected ? focused : page.body; },
+    dispatchEvent: ev => (listeners.get(ev.type) || []).forEach(fn => fn(ev)),
     createElement: tag => new Element(tag),
     createElementNS: (_, tag) => new Element(tag, true),
     querySelector: selector => page.body.querySelector(selector),
@@ -168,7 +203,7 @@ function install() {
     addEventListener: (type, fn) => listeners.set(type, (listeners.get(type) || []).concat(fn)),
   };
   globalThis.requestAnimationFrame = fn => { page.frames.push(fn); return page.frames.length; };
-  globalThis.matchMedia = () => ({ matches: page.reducedMotion });
+  globalThis.matchMedia = () => ({ matches: page.reducedMotion, addEventListener() {} });
   Object.defineProperty(globalThis, 'innerWidth', { get: () => page.width, configurable: true });
   page.dispatch = (type, ev) => (listeners.get(type) || []).forEach(fn => fn(ev));
   return page;

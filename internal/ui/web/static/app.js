@@ -264,12 +264,16 @@
 
   // A control's identity leaves out what live updates change, such as the
   // count of a link or the state in a name: a link stays the same link
-  // while its count goes up. Only a control with nothing stable to go by
-  // is known by its text.
+  // while its count goes up. The values of the data attributes in
+  // dataKeys name what a control is for, as the node of a checkbox or of a
+  // Copy ssh button in a row of the Nodes tab, so that the same control
+  // of another row is another control. Only a control with nothing stable
+  // to go by is known by its text.
   const keys = ['id', 'name', 'href', 'type', 'value', 'action', 'hx-get', 'hx-post', 'hx-delete', 'for'];
+  const dataKeys = ['data-pg-sel', 'data-pg-copy-text'];
 
   function ident(e) {
-    const parts = keys.map(k => e.getAttribute(k) || '');
+    const parts = keys.concat(dataKeys).map(k => e.getAttribute(k) || '');
     Array.from(e.attributes).forEach(at => { if (at.name.startsWith('data-')) parts.push(at.name); });
     const known = parts.some(p => p && p !== 'button' && p !== 'submit');
     return [e.tagName].concat(parts, known ? [] : [text(e).slice(0, 80)]).join('|');
