@@ -318,7 +318,8 @@ func jumpVerbItems(nodes []pgNode, clusters []pgCluster, ctx jumpContext, vq jum
 }
 
 // jumpSlurmCLI returns the command that drains or resumes nodes of a
-// cluster in a terminal, as the Power dialog runs it; a drain needs a
+// cluster in a terminal, as the Power dialog runs it, with the shell quotes
+// of the dialog (action.Quote); a drain needs a
 // reason, which WHY stands for. NODES and CLUSTER stand for what the user
 // picks next.
 func jumpSlurmCLI(realm, cluster, set string, op action.PowerOp) string {
@@ -326,7 +327,7 @@ func jumpSlurmCLI(realm, cluster, set string, op action.PowerOp) string {
 	if cluster != "" {
 		cl = pgClusterArg(cluster)
 	}
-	cli := pgSind(realm) + " exec" + cl + " -- scontrol update NodeName=" + set + " State=" + strings.ToUpper(op.ID)
+	cli := pgSind(realm) + " exec" + cl + " -- scontrol update " + action.Quote([]string{"NodeName=" + set}) + " State=" + strings.ToUpper(op.ID)
 	if op.ID == "drain" {
 		cli += " Reason=WHY"
 	}
@@ -356,7 +357,7 @@ func jumpNodeVerb(vq jumpVerbQuery, g []pgNode) []jumpItem {
 	if op, ok := vq.op(); ok {
 		it := jumpItem{Label: op.Heading(arg) + "…", Sub: "Opens Power with " + op.Label + " and " + set + " ticked",
 			Href: pgDialog("power", "realm", n.Realm, "cluster", n.Cluster, "nodes", set, "op", op.ID), Dialog: true,
-			CLI: sind + " power " + op.ID + " " + arg, Kind: "action"}
+			CLI: sind + " power " + op.ID + " " + action.Quote([]string{arg}), Kind: "action"}
 		if op.Slurm() {
 			it.CLI = jumpSlurmCLI(n.Realm, n.Cluster, set, op)
 		}
@@ -418,7 +419,7 @@ func jumpNodeVerb(vq jumpVerbQuery, g []pgNode) []jumpItem {
 			// does (buildDeleteWorker).
 			out = append(out, jumpItem{Label: "Delete " + pgArg(n.Cluster, ws) + "…", Sub: sub,
 				Href: pgDialog("delete-worker", "realm", n.Realm, "cluster", n.Cluster, "nodes", ws), Dialog: true,
-				CLI: sind + " delete worker " + ws + "." + n.Cluster, Kind: "action"})
+				CLI: sind + " delete worker " + action.Quote([]string{ws + "." + n.Cluster}), Kind: "action"})
 		}
 	case jumpVerbAdd:
 		out = append(out, jumpClusterVerb(vq, pgCluster{Realm: n.Realm, Name: n.Cluster})...)
