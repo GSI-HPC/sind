@@ -112,7 +112,9 @@
   // holds its actions and fills the banner #conn, which says how old the
   // page is. A request for the page tells whether sind ui is down or was
   // started again, which ends every session.
-  const conn = { since: 0, timer: 0, shown: false, restarted: false };
+  // slept is when the streams of a hidden tab went to sleep: what the page
+  // shows is from then, until a stream opens again.
+  const conn = { since: 0, timer: 0, shown: false, restarted: false, slept: 0 };
   const lostAfter = 1500;
 
   function app() { return document.querySelector('.app'); }
@@ -206,14 +208,14 @@
     // was started again.
     if (conn.shown) probe(false);
     if (conn.since) return;
-    conn.since = Date.now();
+    conn.since = conn.slept || Date.now();
     conn.timer = setTimeout(showLost, lostAfter);
   }
 
   function connBack() {
     setLive(true);
     clearTimeout(conn.timer);
-    conn.since = 0;
+    conn.since = conn.slept = 0;
     if (!conn.shown) return;
     conn.shown = false;
     const a = app();
@@ -435,6 +437,8 @@
       sleepTimer = 0;
       if (keepLive()) return;
       asleep = true;
+      // A stream that is lost already keeps the time it was lost.
+      if (!conn.since) conn.slept = Date.now();
       for (const s of sources) s.sleep();
       document.dispatchEvent(new Event('sind:sleep'));
     }, sleepAfter);

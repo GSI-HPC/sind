@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 // Tests of web/static/app.js (make test-js): where the focus goes when a
-// live update changes the part of the page that has it. The script runs on a page of the elements it reads in the
+// live update changes the part of the page that has it, and what the
+// banner of a lost connection says after the streams of a hidden tab
+// slept. The script runs on a page of the elements it reads in the
 // document of dom.js; fake streams stand for those of the server.
 'use strict';
 
@@ -91,4 +93,33 @@ test('a control that goes gives the focus to the heading, not to the control of 
   r1.querySelector('input').focus();
   morph(() => r1.remove());
   assert.equal(document.activeElement, h1);
+});
+
+test('the banner gives the time the streams of a hidden tab went to sleep', () => {
+  htmx.createEventSource('/live');
+  page.body.dispatch('htmx:sseOpen', { detail: {} });
+  document.hidden = true;
+  page.dispatch('visibilitychange');
+  mock.timers.tick(10000);
+  const slept = Date.now();
+  assert.equal(streams[streams.length - 1].readyState, EventSource.CLOSED, 'the stream sleeps');
+
+  // Two hours later the tab is shown, and sind ui does not answer.
+  mock.timers.tick(2 * 3600 * 1000);
+  document.hidden = false;
+  page.dispatch('visibilitychange');
+  page.body.dispatch('htmx:sseError', {});
+  mock.timers.tick(1500);
+  const at = new Date(slept).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  assert.match(conn.textContent, /^Connection lost\. What you see is from /);
+  assert.ok(conn.textContent.includes('from ' + at + '.'), conn.textContent);
+
+  // A stream that opens again ends it; a stream lost later gives the time
+  // it was lost.
+  page.body.dispatch('htmx:sseOpen', { detail: {} });
+  mock.timers.tick(60 * 1000);
+  const lost = Date.now();
+  page.body.dispatch('htmx:sseError', {});
+  mock.timers.tick(1500);
+  assert.ok(conn.textContent.includes('from ' + new Date(lost).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.'), conn.textContent);
 });
