@@ -157,7 +157,9 @@ jobs:
   # the commit that is built, so a release's images run the tests of that
   # release: a cluster through the CLI as the quickstart guide has it, a
   # cluster through the library, an MPI job, and accounting, which needs
-  # the image's MariaDB. An image that fails them stays untagged.
+  # the image's MariaDB. An image that fails them stays untagged: each leg
+  # that passes leaves a marker, and the merge job tags a target only when
+  # every platform of it left one, so the other targets get their tags.
   test:
     name: test (${{ matrix.target }}, ${{ matrix.platforms }})
     needs: [targets, build]
@@ -253,9 +255,27 @@ jobs:
             exit 1
           fi
 
+      - name: Mark the image as tested
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/passed"
+          touch "$RUNNER_TEMP/passed/$TARGET-$RUNNER_ARCH"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: passed-${{ matrix.target }}-${{ runner.arch }}
+          path: ${{ runner.temp }}/passed
+          if-no-files-found: error
+          retention-days: 1
+
+  # A target whose test failed on a platform fails its own merge leg; the
+  # others are tagged. Without the if, one failed test leg would skip every
+  # merge leg.
   merge:
     name: merge (${{ matrix.target }})
     needs: [targets, build, test]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -272,6 +292,27 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+
+      # The markers of the test legs that passed; none is there when every
+      # leg failed.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: passed-${{ matrix.target }}-*
+          path: ${{ runner.temp }}/passed
+          merge-multiple: true
+
+      - name: Check that the image passed its tests on every platform
+        env:
+          TARGET: ${{ matrix.target }}
+          PLATFORMS: ${{ needs.targets.outputs.platforms }}
+        run: |
+          want=$(jq length <<<"$PLATFORMS")
+          got=$(find "$RUNNER_TEMP/passed" -name "$TARGET-*" 2>/dev/null | wc -l)
+          if [[ "$got" -ne "$want" ]]; then
+            echo "::error::$TARGET passed its tests on $got of $want platforms; its tags stay on the last image that passed"
+            exit 1
+          fi
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
