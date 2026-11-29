@@ -71,9 +71,10 @@ func TestCheckTmpSize(t *testing.T) {
 	for _, s := range []string{"", "0", "256m", "1G", "1048576", "2t", "50%"} {
 		require.NoError(t, CheckTmpSize("tmpSize", s), s)
 	}
-	for _, s := range []string{"1.5g", "1gb", "256m,exec", "-1m", "m", "50%m"} {
+	// The kernel reads a leading zero as octal: 010m is 8 MiB, 08m no size.
+	for _, s := range []string{"1.5g", "1gb", "256m,exec", "-1m", "m", "50%m", "010m", "08m", "00"} {
 		assert.EqualError(t, CheckTmpSize("tmpSize", s),
-			`invalid tmpSize "`+s+`": want a whole number with an optional unit k, m, g, t, p or e, or a percentage, e.g. 256m`, s)
+			`invalid tmpSize "`+s+`": want a decimal number without a leading zero, with an optional unit k, m, g, t, p or e, or a percentage, e.g. 256m`, s)
 	}
 }
 

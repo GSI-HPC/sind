@@ -1522,7 +1522,7 @@ func TestWorkerAddOptions_Check(t *testing.T) {
 		{"valid", WorkerAddOptions{Image: "img:1", Pull: true, CPUs: 2, CapAdd: []string{"SYS_ADMIN"}, Devices: []string{"/dev/fuse"}}, "", ""},
 		{"negative cpus", WorkerAddOptions{CPUs: -1}, "CPUs", "WorkerAddOptions.CPUs must not be negative, got -1"},
 		{"memory", WorkerAddOptions{Memory: "bogus"}, "Memory", `invalid WorkerAddOptions.Memory "bogus": want a number with an optional unit b, k, m, g, t or p, e.g. 512m or 1.5g`},
-		{"tmp size", WorkerAddOptions{TmpSize: "1x"}, "TmpSize", `invalid WorkerAddOptions.TmpSize "1x": want a whole number with an optional unit k, m, g, t, p or e, or a percentage, e.g. 256m`},
+		{"tmp size", WorkerAddOptions{TmpSize: "1x"}, "TmpSize", `invalid WorkerAddOptions.TmpSize "1x": want a decimal number without a leading zero, with an optional unit k, m, g, t, p or e, or a percentage, e.g. 256m`},
 		{"pull without image", WorkerAddOptions{Pull: true}, "Pull", "WorkerAddOptions.Pull needs WorkerAddOptions.Image: without one, new workers run the image of the cluster's newest worker, by ID"},
 		{"cap-add", WorkerAddOptions{CapAdd: []string{"NOT_A_CAP"}}, "CapAdd", `unknown capability "NOT_A_CAP" in WorkerAddOptions.CapAdd`},
 		{"cap-drop", WorkerAddOptions{CapDrop: []string{"net_raw"}}, "CapDrop", `unknown capability "net_raw" in WorkerAddOptions.CapDrop`},
