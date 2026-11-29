@@ -58,7 +58,7 @@ for dir in $dirs; do
 done
 unset IFS
 if [ "$db" = 1 ]; then
-  echo "mariadb $(my_print_defaults --mysqld 2>/dev/null | grep -E -- '^--(skip-)?log[-_]error' | tail -n 1)"
+  echo "mariadb $(my_print_defaults --mysqld 2>/dev/null | grep -iE -- '^--((loose|skip|disable)[-_])*log[-_]error(=|$)' | tail -n 1)"
 fi`
 
 // ProbeRequest says what ProbeImage checks an image for.
@@ -128,9 +128,11 @@ var pluginFilePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+\.so$`)
 // printable characters without blanks or colons.
 var probePathPattern = regexp.MustCompile(`^/[A-Za-z0-9_./+@-]*$`)
 
-// mariadbOptionPattern is the form of a MariaDB log-error option: its
-// value, if any, has no blanks, control or format characters.
-var mariadbOptionPattern = regexp.MustCompile(`^--(skip-)?log[-_]error(=[^\s\p{C}]+)?$`)
+// mariadbOptionPattern is the form of a MariaDB log-error option, in each
+// spelling MariaDB takes: either case, - or _, and the prefixes loose,
+// skip and disable. Its value, if any, has no blanks, control or format
+// characters.
+var mariadbOptionPattern = regexp.MustCompile(`^--(?i:((loose|skip|disable)[-_])*log[-_]error)(=[^\s\p{C}]+)?$`)
 
 // parseProbe reads the output of probeScript. Every line must have one of
 // the forms the script prints, with words and paths of the expected shapes,
@@ -285,11 +287,26 @@ func (i *ImageInfo) monitoringProblems(req ProbeRequest) []string {
 // log-error option, read with req.MariaDB, must be --skip-log-error, or
 // there must be none.
 func (i *ImageInfo) MariaDBWarning() string {
-	opt := i.MariaDBLogError
-	if opt == "" || opt == "--skip-log-error" {
+	if opt := i.MariaDBLogError; opt == "" || skipsLogError(opt) {
 		return ""
 	}
 	return "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file"
+}
+
+// skipsLogError reports whether a log-error option that the probe read
+// turns the error log file off, as MariaDB reads its name: either case,
+// - and _ alike, loose- ignored, and disable- the same as skip-.
+func skipsLogError(opt string) bool {
+	name, _, _ := strings.Cut(strings.TrimPrefix(opt, "--"), "=")
+	name = strings.ReplaceAll(strings.ToLower(name), "_", "-")
+	for {
+		rest, ok := strings.CutPrefix(name, "loose-")
+		if !ok {
+			break
+		}
+		name = rest
+	}
+	return name == "skip-log-error" || name == "disable-log-error"
 }
 
 // VersionAtLeast reports whether a Slurm version (25.11.9, 26.05.0-0rc1) is

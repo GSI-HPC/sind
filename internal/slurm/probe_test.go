@@ -142,7 +142,8 @@ func TestParseProbe_Unloadable(t *testing.T) {
 }
 
 func TestParseProbe_MariaDBOptions(t *testing.T) {
-	for _, opt := range []string{"", "--skip-log-error", "--log_error", "--log-error=/var/log/mariadb/müll.log"} {
+	for _, opt := range []string{"", "--skip-log-error", "--log_error", "--log-error=/var/log/mariadb/müll.log",
+		"--skip_log_error", "--disable-log-error", "--loose-log-error=/x.log", "--Loose_Skip-Log_Error"} {
 		info, err := parseProbe("daemon slurmctld slurm 26.05.6\nmariadb "+opt+"\n", ProbeRequest{Daemons: []string{Slurmctld}, MariaDB: true})
 		require.NoError(t, err, opt)
 		assert.Equal(t, opt, info.MariaDBLogError)
@@ -222,8 +223,15 @@ func TestMariaDBWarning(t *testing.T) {
 	for opt, want := range map[string]string{
 		"":                 "",
 		"--skip-log-error": "",
+		// MariaDB takes - and _ alike, either case, loose- and disable-.
+		"--skip-log_error":                         "",
+		"--skip_log_error":                         "",
+		"--disable-log-error":                      "",
+		"--loose-skip-log-error":                   "",
+		"--LOOSE-loose_disable-log-error":          "",
+		"--loose-log-error=/x.log":                 "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file",
 		"--log-error=/var/log/mariadb/mariadb.log": "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file",
-		"--log_error": "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file",
+		"--log_error":                              "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file",
 	} {
 		assert.Equal(t, want, (&ImageInfo{MariaDBLogError: opt}).MariaDBWarning(), opt)
 	}

@@ -2081,7 +2081,7 @@ Slurm 26.05 and later serve HTTP on slurmctld's and slurmd's RPC ports, telling 
 | Plugin directory | `PluginDir` is set, `ldd` finds `libslurmfull`, or a usual directory exists | `cannot find Slurm's plugin directory; set PluginDir in slurm.main` |
 | HTTP parser, URL parser, TLS, HTTP authentication, data parser | a plugin of each type whose libraries resolve | `Slurm has no HTTP parser plugin in /usr/lib64/slurm; build it with --with-llhttp-parser`, or `Slurm's <plugin> in <dir> cannot load: a library it needs is missing` |
 | OpenMetrics (controllers' image only) | `metrics_openmetrics.so`, loadable | the same forms |
-| MariaDB error log (managed db image) | `--skip-log-error` is the last log-error option, or there is none | a warning only: `MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file` |
+| MariaDB error log (managed db image) | `--skip-log-error` is the last log-error option, or there is none; MariaDB's other spellings count too: either case, `-` or `_`, `loose-` before it and `disable-` for `skip-` | a warning only: `MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file` |
 
 `sind create worker` on a monitored cluster probes the image of new managed workers the same way, with slurmd, whether it comes from `--image` or from the newest worker; unmanaged workers are not probed.
 
