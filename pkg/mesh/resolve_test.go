@@ -316,15 +316,31 @@ func TestRevertHostDNS_Success(t *testing.T) {
 
 	var sys mock.Executor
 	sys.AddResult("", "", nil) // systemctl is-active
+	sys.AddResult("", "", nil) // pkcheck revert
 	sys.AddResult("", "", nil) // resolvectl revert
 
 	mgr, dockerMock := resolveTestManager(&sys)
 	dockerMock.AddResult(inspectNetworkJSON, "", nil) // InspectNetwork
 
 	mgr.revertHostDNS(t.Context())
-	require.Len(t, sys.Calls, 2)
-	assert.Equal(t, "resolvectl", sys.Calls[1].Name)
-	assert.Equal(t, []string{"revert", "br-abcdef012345"}, sys.Calls[1].Args)
+	require.Len(t, sys.Calls, 3)
+	assert.Equal(t, "pkcheck", sys.Calls[1].Name)
+	assert.Equal(t, "org.freedesktop.resolve1.revert", sys.Calls[1].Args[1])
+	assert.Equal(t, "resolvectl", sys.Calls[2].Name)
+	assert.Equal(t, []string{"revert", "br-abcdef012345"}, sys.Calls[2].Args)
+}
+
+// Without the polkit authorization, create skipped host DNS, so the delete
+// does not revert it: the revert would ask for an admin password.
+func TestRevertHostDNS_NotAuthorized(t *testing.T) {
+	var sys mock.Executor
+	sys.AddResult("", "", nil)                          // systemctl is-active
+	sys.AddResult("", "", fmt.Errorf("not authorized")) // pkcheck revert
+	mgr, dockerMock := resolveTestManager(&sys)
+
+	mgr.revertHostDNS(t.Context())
+	require.Len(t, sys.Calls, 2, "no resolvectl revert")
+	assert.Empty(t, dockerMock.Calls)
 }
 
 func TestRevertHostDNS_ResolvedNotActive(t *testing.T) {
@@ -339,11 +355,12 @@ func TestRevertHostDNS_ResolvedNotActive(t *testing.T) {
 func TestRevertHostDNS_InspectNetworkFails(t *testing.T) {
 	var sys mock.Executor
 	sys.AddResult("", "", nil) // systemctl ok
+	sys.AddResult("", "", nil) // pkcheck ok
 	mgr, dockerMock := resolveTestManager(&sys)
 	dockerMock.AddResult("", "Error\n", fmt.Errorf("not found"))
 
 	mgr.revertHostDNS(t.Context())
-	require.Len(t, sys.Calls, 1, "only the is-active check")
+	require.Len(t, sys.Calls, 2, "only the is-active and pkcheck checks")
 	assert.Len(t, dockerMock.Calls, 1)
 }
 
@@ -352,11 +369,12 @@ func TestRevertHostDNS_BridgeNotFound(t *testing.T) {
 
 	var sys mock.Executor
 	sys.AddResult("", "", nil) // systemctl ok
+	sys.AddResult("", "", nil) // pkcheck ok
 	mgr, dockerMock := resolveTestManager(&sys)
 	dockerMock.AddResult(inspectNetworkJSON, "", nil)
 
 	mgr.revertHostDNS(t.Context())
-	require.Len(t, sys.Calls, 1, "only the is-active check: no resolvectl revert without a bridge")
+	require.Len(t, sys.Calls, 2, "only the checks: no resolvectl revert without a bridge")
 }
 
 func TestRevertHostDNS_RevertError(t *testing.T) {
@@ -364,6 +382,7 @@ func TestRevertHostDNS_RevertError(t *testing.T) {
 
 	var sys mock.Executor
 	sys.AddResult("", "", nil)                         // systemctl ok
+	sys.AddResult("", "", nil)                         // pkcheck ok
 	sys.AddResult("", "", fmt.Errorf("revert failed")) // resolvectl revert fails
 
 	mgr, dockerMock := resolveTestManager(&sys)
@@ -372,8 +391,8 @@ func TestRevertHostDNS_RevertError(t *testing.T) {
 	var buf bytes.Buffer
 	ctx := sindlog.With(t.Context(), slog.New(slog.NewTextHandler(&buf, nil)))
 	mgr.revertHostDNS(ctx)
-	require.Len(t, sys.Calls, 2)
-	assert.Equal(t, []string{"revert", "br-abcdef012345"}, sys.Calls[1].Args)
+	require.Len(t, sys.Calls, 3)
+	assert.Equal(t, []string{"revert", "br-abcdef012345"}, sys.Calls[2].Args)
 	assert.Contains(t, buf.String(), `level=INFO msg="failed to revert host DNS" error=`)
 	assert.Contains(t, buf.String(), "revert failed")
 }
