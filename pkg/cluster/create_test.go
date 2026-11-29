@@ -912,6 +912,8 @@ func TestResolveMeshInfra_StartsStoppedMesh(t *testing.T) {
 			return mock.Result{}
 		case args[0] == "exec" && args[1] == "sind-ssh":
 			return mock.Result{Stdout: "ssh-ed25519 AAAA-key\n"}
+		case args[0] == "cp" && args[1] == "sind-dns:/Corefile":
+			return mock.Result{Stdout: testutil.TarArchive("Corefile", emptyCorefileContent())}
 		}
 		return mock.Result{Err: fmt.Errorf("unexpected call: %v", args)}
 	}

@@ -583,6 +583,8 @@ func TestEnsureMesh_DNSInspectAfterStartError(t *testing.T) {
 			return mock.Result{Stdout: dnsInspectExitedJSON()}
 		case joined == "start sind-dns":
 			return mock.Result{}
+		case joined == "cp sind-dns:/Corefile -":
+			return mock.Result{Stdout: testutil.TarArchive("Corefile", "")}
 		}
 		return failure()
 	}
@@ -1004,21 +1006,27 @@ func TestStartMesh_StaleRelay(t *testing.T) {
 // and has no Corefile, as an EnsureMesh killed between its docker create
 // and the copy leaves it: StartMesh writes the configuration before it
 // starts it, as CoreDNS would otherwise serve its default.
+// So does one that ran and was stopped without it, as a kill between the
+// stop and the start of a DNS edit leaves it (writeDNSEntries).
 func TestStartMesh_UnconfiguredDNS(t *testing.T) {
-	f, c, m := newFakeDocker(t)
-	f.withMesh(DefaultRealm, docker.StateExited)
-	dns := f.containers["sind-dns"]
-	dns.state = docker.StateCreated
-	dns.files = map[string]string{}
-	mgr := NewManager(c, DefaultRealm)
+	for _, state := range []docker.ContainerState{docker.StateCreated, docker.StateExited} {
+		t.Run(string(state), func(t *testing.T) {
+			f, c, m := newFakeDocker(t)
+			f.withMesh(DefaultRealm, docker.StateExited)
+			dns := f.containers["sind-dns"]
+			dns.state = state
+			dns.files = map[string]string{}
+			mgr := NewManager(c, DefaultRealm)
 
-	_, found, err := mgr.StartMesh(t.Context())
-	require.NoError(t, err)
-	assert.True(t, found)
-	assert.Equal(t, docker.StateRunning, dns.state)
-	assert.Contains(t, dns.files[corefilePath], "hosts {")
-	assert.Equal(t, zonefile, dns.files[zonefilePath])
-	assert.Equal(t, []string{"cp - sind-dns:/"}, calls(m, "cp -"))
+			_, found, err := mgr.StartMesh(t.Context())
+			require.NoError(t, err)
+			assert.True(t, found)
+			assert.Equal(t, docker.StateRunning, dns.state)
+			assert.Contains(t, dns.files[corefilePath], "hosts {")
+			assert.Equal(t, zonefile, dns.files[zonefilePath])
+			assert.Equal(t, []string{"cp - sind-dns:/"}, calls(m, "cp -"))
+		})
+	}
 }
 
 // TestStartMesh_ConfiguredCreatedDNS covers a DNS container that never
@@ -1165,7 +1173,7 @@ func TestEditDNSRecords(t *testing.T) {
 
 			require.NoError(t, tt.edit(NewManager(c, DefaultRealm)))
 			assert.Equal(t, tt.want, parseEntries(dns.files[corefilePath]))
-			assert.Equal(t, []string{"cp sind-dns:/Corefile -", "cp - sind-dns:/", "inspect sind-dns --type container", "kill -s USR1 sind-dns"},
+			assert.Equal(t, []string{"cp sind-dns:/Corefile -", "inspect sind-dns --type container", "cp - sind-dns:/", "kill -s USR1 sind-dns"},
 				calls(m, ""), "CoreDNS reloads in place")
 		})
 	}
@@ -1239,6 +1247,15 @@ func TestEditDNSRecords_NoCorefileStopError(t *testing.T) {
 
 	err := addRecords(DNSRecord{"worker-0.dev.sind.sind", "172.18.0.3"})(NewManager(c, DefaultRealm))
 	require.ErrorContains(t, err, "restarting DNS: connection refused")
+
+	// The Corefile is not written, so the next edit restarts it again.
+	_, ok := f.containers["sind-dns"].files[corefilePath]
+	assert.False(t, ok, "no Corefile before the restart")
+	delete(f.fail, "stop sind-dns")
+	require.NoError(t, addRecords(DNSRecord{"worker-0.dev.sind.sind", "172.18.0.3"})(NewManager(c, DefaultRealm)))
+	assert.Contains(t, f.containers["sind-dns"].files[corefilePath], "worker-0.dev.sind.sind")
+	assert.Equal(t, docker.StateRunning, f.containers["sind-dns"].state)
+	assert.Empty(t, f.containers["sind-dns"].signals)
 }
 
 func TestEditDNSRecords_Errors(t *testing.T) {

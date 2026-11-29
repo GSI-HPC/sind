@@ -706,19 +706,18 @@ func (m *Manager) createDNS(ctx context.Context, pinnedIP string) (*docker.Conta
 // running, and then returns its details again: the started container has a
 // new address on the mesh network.
 //
-// A container that never ran (docker.StateCreated) gets an empty
-// configuration first if it has no Corefile: an EnsureMesh killed, or
-// failed, between its docker create and the copy of its Corefile leaves
-// one, and CoreDNS started without a Corefile serves its default and never
-// loads one on SIGUSR1.
+// A container without a Corefile gets an empty configuration first: an
+// EnsureMesh killed, or failed, between its docker create and the copy of
+// its Corefile leaves one that never ran, and an edit that restarts a
+// CoreDNS without a Corefile (writeDNSEntries) one that it stopped. CoreDNS
+// started without a Corefile serves its default and never loads one on
+// SIGUSR1.
 func (m *Manager) startDNS(ctx context.Context, info *docker.ContainerInfo) (*docker.ContainerInfo, error) {
 	if info.Status == docker.StateRunning {
 		return info, nil
 	}
-	if info.Status == docker.StateCreated {
-		if err := m.writeMissingDNSConfig(ctx, info.Name); err != nil {
-			return nil, err
-		}
+	if err := m.writeMissingDNSConfig(ctx, info.Name); err != nil {
+		return nil, err
 	}
 	return m.bootDNS(ctx, info)
 }
@@ -992,7 +991,9 @@ func (m *Manager) readDNSEntries(ctx context.Context) (entries []string, found b
 // with a stopped relay (see StartMesh), as every node and the relay resolve
 // through it. With restart, a running DNS container is stopped and started
 // in the same way: CoreDNS started without a Corefile serves its default
-// and does not reload on SIGUSR1.
+// and does not reload on SIGUSR1. It is stopped before the copy, so that a
+// stop that fails, or a kill before the start, leaves it without a
+// Corefile, which the next edit finds and repairs again.
 //
 // The write and the reload ignore the cancellation and the deadline of
 // ctx, so that Ctrl+C cannot leave the DNS container stopped or with a
@@ -1002,11 +1003,6 @@ func (m *Manager) writeDNSEntries(ctx context.Context, entries []string, restart
 	ctx, cancel := detach.Context(ctx)
 	defer cancel()
 	name := m.DNSContainerName()
-	err := m.Docker.CopyToContainer(ctx, name, "/", dnsFiles(m.Realm, entries))
-	if err != nil {
-		return fmt.Errorf("writing DNS Corefile: %w", err)
-	}
-
 	info, err := m.Docker.InspectContainer(ctx, name)
 	if err != nil {
 		return fmt.Errorf("inspecting DNS container: %w", err)
@@ -1017,6 +1013,9 @@ func (m *Manager) writeDNSEntries(ctx context.Context, entries []string, restart
 			return fmt.Errorf("restarting DNS: %w", err)
 		}
 		info.Status = docker.StateExited
+	}
+	if err := m.Docker.CopyToContainer(ctx, name, "/", dnsFiles(m.Realm, entries)); err != nil {
+		return fmt.Errorf("writing DNS Corefile: %w", err)
 	}
 	if info.Status != docker.StateRunning {
 		if _, _, err := m.StartMesh(ctx); err != nil {
