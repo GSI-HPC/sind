@@ -42,9 +42,15 @@ type DaemonInfo struct {
 	NCPU     int   `json:"NCPU"`
 	// ClientVersion is the version of the docker CLI, e.g. "28.1.1", from
 	// the output's ClientInfo: the CLI parses the options of docker create
-	// itself, so an old one refuses some that the Engine knows.
+	// itself, so an old one refuses some that the Engine knows. A CLI
+	// before 24.0 writes ClientInfo without a version: its ClientVersion
+	// is OldClientVersion. Without ClientInfo it is empty.
 	ClientVersion string `json:"-"`
 }
+
+// OldClientVersion is the ClientVersion of a docker CLI before 24.0, whose
+// docker info has ClientInfo without a version.
+const OldClientVersion = "before 24.0"
 
 // Info runs `docker info` and returns what it says about the daemon.
 //
@@ -61,8 +67,8 @@ func (c *Client) Info(ctx context.Context) (*DaemonInfo, error) {
 	var out struct {
 		DaemonInfo
 		ServerErrors []string `json:"ServerErrors"`
-		ClientInfo   struct {
-			Version string `json:"Version"`
+		ClientInfo   *struct {
+			Version *string `json:"Version"`
 		} `json:"ClientInfo"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(stdout)), &out); err != nil {
@@ -79,7 +85,13 @@ func (c *Client) Info(ctx context.Context) (*DaemonInfo, error) {
 	if out.ServerVersion == "" {
 		return nil, errors.New("docker info reported no server version")
 	}
-	out.ClientVersion = out.ClientInfo.Version
+	switch {
+	case out.ClientInfo == nil:
+	case out.ClientInfo.Version == nil:
+		out.ClientVersion = OldClientVersion
+	default:
+		out.ClientVersion = *out.ClientInfo.Version
+	}
 	return &out.DaemonInfo, nil
 }
 

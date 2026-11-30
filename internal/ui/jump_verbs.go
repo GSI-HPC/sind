@@ -11,6 +11,7 @@ import (
 	"github.com/GSI-HPC/go-nodeset"
 	"github.com/GSI-HPC/sind/internal/probe"
 	"github.com/GSI-HPC/sind/internal/ui/action"
+	"github.com/GSI-HPC/sind/internal/ui/nodefold"
 )
 
 // The jump box reads a query that starts with a verb as a command, as a
@@ -167,11 +168,18 @@ func jumpTargetOf(nodes []pgNode, clusters []pgCluster, ctx jumpContext, words [
 	}
 	var picked []pgNode
 	// sets are the parts of the node set, as typed: the groups and the
-	// clusters keep that order. A part is never expanded: the names of the
-	// snapshot are looked up in it, so a typed range of a million hosts
-	// costs no more than one of three.
+	// clusters keep that order. go-nodeset expands each range as it parses
+	// it, so the parts share one budget of jumpMaxHosts hosts, which
+	// nodefold.Bound checks before the parse: a part that does not fit, or
+	// that does not parse, names nothing.
 	var sets []*nodeset.NodeSet
-	for _, part := range jumpSetParts(strings.Join(words, ",")) {
+	budget := jumpMaxHosts
+	for _, part := range nodefold.Parts(strings.Join(words, ",")) {
+		n, ok := nodefold.Bound(part, budget)
+		if !ok {
+			continue
+		}
+		budget -= n
 		if set, err := nodeset.Parse(part); err == nil {
 			sets = append(sets, set)
 		}
@@ -247,24 +255,9 @@ func jumpTargetOf(nodes []pgNode, clusters []pgCluster, ctx jumpContext, words [
 	return t
 }
 
-// jumpSetParts splits a node set at its commas outside of brackets, into
-// the parts as typed: "worker-[0-1].a,worker-2.b" is two parts.
-func jumpSetParts(s string) []string {
-	var parts []string
-	depth, from := 0, 0
-	for i, r := range s {
-		switch {
-		case r == '[':
-			depth++
-		case r == ']' && depth > 0:
-			depth--
-		case r == ',' && depth == 0:
-			parts = append(parts, s[from:i])
-			from = i + 1
-		}
-	}
-	return append(parts, s[from:])
-}
+// jumpMaxHosts is the most hosts that the node set of a jump box query
+// names in all, far more than the nodes of any realm.
+const jumpMaxHosts = 1 << 16
 
 // jumpGroupActions is the group of the entries that act.
 const jumpGroupActions = "Actions"
@@ -318,7 +311,8 @@ func jumpVerbItems(nodes []pgNode, clusters []pgCluster, ctx jumpContext, vq jum
 }
 
 // jumpSlurmCLI returns the command that drains or resumes nodes of a
-// cluster in a terminal, as the Power dialog runs it; a drain needs a
+// cluster in a terminal, as the Power dialog runs it, with the shell quotes
+// of the dialog (action.Quote); a drain needs a
 // reason, which WHY stands for. NODES and CLUSTER stand for what the user
 // picks next.
 func jumpSlurmCLI(realm, cluster, set string, op action.PowerOp) string {
@@ -326,7 +320,7 @@ func jumpSlurmCLI(realm, cluster, set string, op action.PowerOp) string {
 	if cluster != "" {
 		cl = pgClusterArg(cluster)
 	}
-	cli := pgSind(realm) + " exec" + cl + " -- scontrol update NodeName=" + set + " State=" + strings.ToUpper(op.ID)
+	cli := pgSind(realm) + " exec" + cl + " -- scontrol update " + action.Quote([]string{"NodeName=" + set}) + " State=" + strings.ToUpper(op.ID)
 	if op.ID == "drain" {
 		cli += " Reason=WHY"
 	}
@@ -355,8 +349,8 @@ func jumpNodeVerb(vq jumpVerbQuery, g []pgNode) []jumpItem {
 	var out []jumpItem
 	if op, ok := vq.op(); ok {
 		it := jumpItem{Label: op.Heading(arg) + "…", Sub: "Opens Power with " + op.Label + " and " + set + " ticked",
-			Href: pgDialog("power", "realm", n.Realm, "cluster", n.Cluster, "nodes", strings.Join(shorts, ","), "op", op.ID), Dialog: true,
-			CLI: sind + " power " + op.ID + " " + arg, Kind: "action"}
+			Href: pgDialog("power", "realm", n.Realm, "cluster", n.Cluster, "nodes", set, "op", op.ID), Dialog: true,
+			CLI: sind + " power " + op.ID + " " + action.Quote([]string{arg}), Kind: "action"}
 		if op.Slurm() {
 			it.CLI = jumpSlurmCLI(n.Realm, n.Cluster, set, op)
 		}
@@ -382,14 +376,15 @@ func jumpNodeVerb(vq jumpVerbQuery, g []pgNode) []jumpItem {
 				unit = vq.Unit
 			}
 			first := unit != ""
-			unit = cmp.Or(unit, pgServiceOf(n.Role))
-			a := n.RestartAction(unit, "")
-			it := jumpItem{Label: a.Name, Sub: "Restarts one service; the container goes on", Href: a.URL, Dialog: true,
-				CLI: sind + " ssh " + n.Arg + " -- systemctl restart " + unit, Kind: "action"}
-			if first {
-				out = append([]jumpItem{it}, out...)
-			} else {
-				out = append(out, it)
+			if unit = cmp.Or(unit, n.SlurmUnit()); unit != "" {
+				a := n.RestartAction(unit, "")
+				it := jumpItem{Label: a.Name, Sub: "Restarts one service; the container goes on", Href: a.URL, Dialog: true,
+					CLI: sind + " ssh " + n.Arg + " -- systemctl restart " + unit, Kind: "action"}
+				if first {
+					out = append([]jumpItem{it}, out...)
+				} else {
+					out = append(out, it)
+				}
 			}
 		}
 	case jumpVerbLogs:
@@ -416,8 +411,8 @@ func jumpNodeVerb(vq jumpVerbQuery, g []pgNode) []jumpItem {
 			// The command names the default cluster too, as the dialog's
 			// does (buildDeleteWorker).
 			out = append(out, jumpItem{Label: "Delete " + pgArg(n.Cluster, ws) + "…", Sub: sub,
-				Href: pgDialog("delete-worker", "realm", n.Realm, "cluster", n.Cluster, "nodes", strings.Join(workers, ",")), Dialog: true,
-				CLI: sind + " delete worker " + ws + "." + n.Cluster, Kind: "action"})
+				Href: pgDialog("delete-worker", "realm", n.Realm, "cluster", n.Cluster, "nodes", ws), Dialog: true,
+				CLI: sind + " delete worker " + action.Quote([]string{ws + "." + n.Cluster}), Kind: "action"})
 		}
 	case jumpVerbAdd:
 		out = append(out, jumpClusterVerb(vq, pgCluster{Realm: n.Realm, Name: n.Cluster})...)

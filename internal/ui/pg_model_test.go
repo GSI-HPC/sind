@@ -387,6 +387,10 @@ func TestPgRealmNames(t *testing.T) {
 	// clusters of the realm.
 	assert.Equal(t, "/clusters", pgRealmNext(&View{Page: "overview", Nav: "overview"}))
 	assert.Equal(t, "/clusters", pgRealmNext(&View{Page: "run-activity", Nav: "activity"}))
+	// The rail that /events sends has the lit entry, but no page.
+	for nav, want := range map[string]string{"mesh": "/mesh", "monitoring": "/monitoring", "topology": "/topology", "nodes": "/nodes", "clusters": "/clusters", "overview": "/clusters", "": "/clusters"} {
+		assert.Equal(t, want, pgRealmNext(&View{Nav: nav}), nav)
+	}
 }
 
 func TestPgClusterTopics(t *testing.T) {
@@ -406,7 +410,8 @@ func TestPgClusterTopics(t *testing.T) {
 	assert.True(t, has("network", store.NetworksTopic("r")))
 	assert.True(t, has("network", store.VolumesTopic("r")))
 	assert.True(t, has("connect", store.MonitoringTopic("r")))
-	assert.False(t, has("connect", store.StatusTopic("r", "c")))
+	assert.True(t, has("connect", store.StatusTopic("r", "c")), "the status says where the files are")
+	assert.False(t, has("connect", store.TopicRuns))
 	assert.Empty(t, pgClusterTopics(p, "logs"), "a render of the logs tab would end its stream")
 }
 
@@ -447,4 +452,14 @@ func TestPgFragmentsDependOnWhatTheyShow(t *testing.T) {
 		assert.True(t, dep("pg-cluster-body", Params{"realm": {"r"}, "cluster": {"c"}, "tab": {tab}}, store.TopicRuns), tab)
 	}
 	assert.False(t, dep("pg-cluster-body", Params{"realm": {"r"}, "cluster": {"c"}, "tab": {"logs"}}, store.TopicRuns))
+	// The heads show the note of Docker, and that of the cluster the chip
+	// of the realm's monitoring stack.
+	assert.True(t, dep("pg-cluster-head", p, store.TopicDocker))
+	assert.True(t, dep("pg-cluster-head", p, store.MonitoringTopic("r")))
+	assert.False(t, dep("pg-cluster-head", p, store.MonitoringTopic("other")))
+	assert.True(t, dep("pg-node-head", p, store.TopicDocker))
+	// The node page shows the commands of sind ui that run on the node.
+	assert.True(t, dep("pg-node-head", p, store.TopicTasks))
+	assert.True(t, dep("pg-node-body", p, store.TopicTasks))
+	assert.False(t, dep("pg-node-body", Params{"realm": {"r"}, "cluster": {"c"}, "node": {"n"}, "tab": {"logs"}}, store.TopicTasks))
 }

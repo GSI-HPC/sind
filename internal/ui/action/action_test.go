@@ -195,6 +195,11 @@ func TestSindArgv(t *testing.T) {
 	assert.Equal(t, []string{"sind", "--realm", "ci", "x"}, SindArgv("ci", "x"))
 }
 
+func TestNamedRealmArgv(t *testing.T) {
+	assert.Equal(t, []string{"sind", "--realm", "sind", "x"}, NamedRealmArgv("", "x"), "the default realm by its name")
+	assert.Equal(t, []string{"sind", "--realm", "ci", "x"}, NamedRealmArgv("ci", "x"))
+}
+
 func TestNumber(t *testing.T) {
 	n, err := number(form("n", " 7 "), "n", "Label", 1, 9, -1)
 	require.NoError(t, err)
@@ -358,7 +363,7 @@ func TestBuildDeleteCluster(t *testing.T) {
 
 	cmd, err := a.Build(form("cluster", "dev"), st.ctx())
 	require.NoError(t, err)
-	assert.Equal(t, "sind delete cluster dev", cmd.Display)
+	assert.Equal(t, "sind --realm sind delete cluster dev", cmd.Display, "a copy names the realm, against SIND_REALM")
 	assert.Equal(t, "Delete cluster dev", cmd.OK)
 	assert.Equal(t, []string{
 		"the data volume sind-dev-data: every file in /data",
@@ -387,7 +392,7 @@ func TestBuildDeleteCluster(t *testing.T) {
 	// SIND_CLUSTER.
 	cmd, err = build(t, "delete-cluster", form("cluster", "default"))
 	require.NoError(t, err)
-	assert.Equal(t, "sind delete cluster default", cmd.Display)
+	assert.Equal(t, "sind --realm sind delete cluster default", cmd.Display)
 }
 
 // lossStore is a store whose realm sind has three clusters: default with
@@ -415,11 +420,11 @@ func lossStore() *testStoreT {
 func TestBuildDeleteClusters(t *testing.T) {
 	cmd, err := build(t, "delete-clusters", form("clusters", "sind/dev,ci/ci1", "clusters", "sind/default sind/dev"))
 	require.NoError(t, err)
-	assert.Equal(t, "sind --realm ci delete cluster ci1\nsind delete cluster default\nsind delete cluster dev", cmd.Display)
+	assert.Equal(t, "sind --realm ci delete cluster ci1\nsind --realm sind delete cluster default\nsind --realm sind delete cluster dev", cmd.Display)
 	assert.Empty(t, cmd.Argv)
 	require.Len(t, cmd.Parts, 3)
 	assert.Equal(t, Part{Action: "delete-cluster", Realm: "ci", Cluster: "ci1", Argv: []string{"sind", "--realm", "ci", "delete", "cluster", "ci1"}, Display: "sind --realm ci delete cluster ci1"}, cmd.Parts[0])
-	assert.Equal(t, []string{"sind", "delete", "cluster", "default"}, cmd.Parts[1].Argv)
+	assert.Equal(t, []string{"sind", "--realm", "sind", "delete", "cluster", "default"}, cmd.Parts[1].Argv)
 	assert.Equal(t, "Delete 3 clusters", cmd.OK)
 	assert.Equal(t, []string{"sind ui runs one command for each cluster. The commands of one realm run one after the other, as each waits for the lock of the realm."}, cmd.Notes)
 	// A row for each cluster, and one for each realm that goes with its
@@ -530,8 +535,8 @@ func TestLossAck(t *testing.T) {
 func TestBuildDeleteWorker(t *testing.T) {
 	cmd, err := build(t, "delete-worker", form("cluster", "dev", "nodes", "worker-3, worker-2", "nodes", "worker-2"))
 	require.NoError(t, err)
-	assert.Equal(t, []string{"sind", "delete", "worker", "worker-[2-3].dev"}, cmd.Argv)
-	assert.Equal(t, "sind delete worker 'worker-[2-3].dev'", cmd.Display)
+	assert.Equal(t, []string{"sind", "--realm", "sind", "delete", "worker", "worker-[2-3].dev"}, cmd.Argv)
+	assert.Equal(t, "sind --realm sind delete worker 'worker-[2-3].dev'", cmd.Display)
 	assert.Equal(t, "Delete 2 workers", cmd.OK)
 	assert.Equal(t, []string{"the containers of worker-[2-3] and their DNS records", "their Slurm nodes: jobs on them fail"}, cmd.Goes)
 	assert.Equal(t, []string{"dev with 2 workers (worker-[0-1]), its controller and its data"}, cmd.Stays)
@@ -540,7 +545,7 @@ func TestBuildDeleteWorker(t *testing.T) {
 	require.NoError(t, err)
 	// The default cluster is named too, for a copy in a shell with
 	// SIND_CLUSTER.
-	assert.Equal(t, "sind delete worker worker-0.default", cmd.Display)
+	assert.Equal(t, "sind --realm sind delete worker worker-0.default", cmd.Display)
 	assert.Equal(t, "Delete worker-0", cmd.OK)
 	assert.Equal(t, []string{"the container sind-default-worker-0 and its DNS record", "its Slurm node: jobs on it fail"}, cmd.Goes)
 	assert.Equal(t, []string{"default with no worker, its controller and its data: jobs wait until you add workers"}, cmd.Stays)
@@ -633,8 +638,12 @@ func TestBuildPower(t *testing.T) {
 	} {
 		cmd, err := build(t, "power", form("cluster", "dev", "op", tc.op, "nodes", "worker-0,worker-1,worker-2"))
 		require.NoError(t, err, tc.op)
-		assert.Equal(t, "sind power "+tc.sub+" 'worker-[0-2].dev'", cmd.Display)
 		danger := tc.sub == "cut" || tc.sub == "cycle"
+		if danger {
+			assert.Equal(t, "sind --realm sind power "+tc.sub+" 'worker-[0-2].dev'", cmd.Display, "a copy that loses data names the realm")
+		} else {
+			assert.Equal(t, "sind power "+tc.sub+" 'worker-[0-2].dev'", cmd.Display)
+		}
 		assert.Equal(t, danger, len(cmd.Warns) == 1, tc.op)
 		op, _ := PowerOpOf(tc.sub)
 		assert.Equal(t, op.Heading("3 workers"), cmd.OK, "the button names the workers")
@@ -989,6 +998,11 @@ func TestNodeSet(t *testing.T) {
 func TestNodeNames(t *testing.T) {
 	assert.Equal(t, []string{"a", "b", "c"}, NodeNames(form("nodes", "a, b", "nodes", "b\tc\n")))
 	assert.Empty(t, NodeNames(form()))
+	// A node set, as a link names many nodes.
+	assert.Equal(t, []string{"worker-0", "worker-1", "worker-3", "db"}, NodeNames(form("nodes", "worker-[0-1,3],db,worker-1")))
+	assert.Len(t, NodeNames(form("nodes", "worker-[0-29]")), 30)
+	assert.Equal(t, []string{"worker-[0-3", "worker-[0-999999]"}, NodeNames(form("nodes", "worker-[0-3 worker-[0-999999]")), "a set that does not parse or is too large stays one name")
+	assert.Equal(t, []string{"worker-0", "worker-[0-32767]"}, NodeNames(form("nodes", "worker-0,worker-[0-32767]")), "the limit counts all the names")
 	assert.True(t, strings.HasPrefix(ShortName(node("dev", "worker-0", config.RoleWorker)), "worker-0"))
 }
 

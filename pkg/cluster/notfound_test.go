@@ -98,3 +98,31 @@ func TestOtherRealms(t *testing.T) {
 	_, err = otherRealms(t.Context(), docker.NewClient(&m), "ci-42", "dev")
 	require.ErrorContains(t, err, "listing containers: docker daemon not running")
 }
+
+// TestGetters_OtherRealmsNetwork checks that the network of another realm's
+// cluster with the same name, realm ci-42 with cluster dev for realm ci
+// with cluster 42-dev, does not make the getters report a cluster that
+// does not exist.
+func TestGetters_OtherRealmsNetwork(t *testing.T) {
+	c := docker.NewClient(&mock.Executor{OnCall: func(args []string, _ string) mock.Result {
+		switch {
+		case args[0] == "ps":
+			return mock.Result{}
+		case args[0] == "network" && args[1] == "inspect":
+			return mock.Result{Stdout: `[{"Id":"n1","Name":"ci-42-dev-net","Labels":{"sind.realm":"ci-42","sind.cluster":"dev"}}]`}
+		}
+		return mock.Result{Err: fmt.Errorf("unexpected call: %v", args)}
+	}})
+	ctx := t.Context()
+	const want = `cluster "42-dev" not found in realm "ci"`
+
+	_, err := GetStatus(ctx, c, "ci", "42-dev")
+	require.EqualError(t, err, want)
+	assert.ErrorIs(t, err, ErrClusterNotFound)
+	_, err = GetNodes(ctx, c, "ci", "42-dev")
+	require.EqualError(t, err, want)
+	_, err = GetAuthKey(ctx, c, "ci", "42-dev", AuthMunge)
+	require.EqualError(t, err, want)
+	_, err = GetSlurmInfo(ctx, c, "ci", "42-dev")
+	require.EqualError(t, err, want)
+}

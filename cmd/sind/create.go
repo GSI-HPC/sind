@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -156,8 +157,9 @@ func newCreateClusterCommand() *cobra.Command {
 // configuration is read from *configFile: the cluster that NAME names, else
 // the one SIND_CLUSTER names, else the one the configuration file names,
 // else the default one when the configuration is the default one. A
-// configuration from stdin is read only once, as the command runs, which
-// names the cluster then.
+// configuration from stdin, or from a path that is no regular file, such
+// as a pipe of the shell's <(...), is read only once, as the command runs,
+// which names the cluster then.
 func createClusterTarget(configFile *string) commandTarget {
 	return func(cmd *cobra.Command, args []string) string {
 		if _, ok := envvar.Lookup(envvar.Cluster); ok || len(args) > 0 {
@@ -171,6 +173,9 @@ func createClusterTarget(configFile *string) commandTarget {
 				return ""
 			}
 			return config.DefaultClusterName
+		}
+		if fi, err := os.Stat(*configFile); err != nil || !fi.Mode().IsRegular() {
+			return "" // the command fails on it, or reads it once
 		}
 		data, err := os.ReadFile(*configFile)
 		if err != nil {
@@ -203,7 +208,7 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 	if configFile == configStdin {
 		resume = progress.Suspend(cmd.Context())
 	}
-	cfg, source, err := loadConfig(cmd.InOrStdin(), cmd.ErrOrStderr(), configFile)
+	cfg, source, err := loadConfig(cmd.Context(), cmd.InOrStdin(), cmd.ErrOrStderr(), configFile)
 	resume()
 	if err != nil {
 		return err
@@ -339,6 +344,32 @@ const configStdin = "-"
 const stdinDeprecation = "Warning: reading the cluster configuration from stdin without --config - is deprecated; " +
 	"pass --config - to read it, or redirect stdin from /dev/null for the default cluster"
 
+// stdinTerminalHint is the line printed before sind reads the
+// configuration from a terminal with --config -.
+const stdinTerminalHint = "Reading the cluster configuration from the terminal; end it with Ctrl-D."
+
+// readAllContext reads r to its end, as io.ReadAll does, but returns the
+// error of ctx once ctx ends: a read of a terminal does not see an
+// interrupt, which only cancels ctx. The read goes on in the background
+// then, until sind exits.
+func readAllContext(ctx context.Context, r io.Reader) ([]byte, error) {
+	type result struct {
+		data []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		data, err := io.ReadAll(r)
+		done <- result{data, err}
+	}()
+	select {
+	case res := <-done:
+		return res.data, res.err
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
+	}
+}
+
 // stdinSource names stdin as the source of the configuration.
 const stdinSource = "<stdin>"
 
@@ -354,12 +385,22 @@ const stdinSource = "<stdin>"
 // waits for the end of the input, and takes empty input for the default
 // configuration. An inherited pipe, as with ssh HOST sind create cluster,
 // or a read loop's input, would otherwise hang sind or be taken for the
-// configuration. With --config -, empty input is an error.
-func loadConfig(stdin io.Reader, stderr io.Writer, path string) (*config.Cluster, string, error) {
+// configuration. With --config -, empty input is an error; on a terminal,
+// a line on stderr says how to end it.
+//
+// A read of stdin ends with ctx, as on Ctrl-C at the terminal, with the
+// error of ctx.
+func loadConfig(ctx context.Context, stdin io.Reader, stderr io.Writer, path string) (*config.Cluster, string, error) {
 	switch path {
 	case "":
 	case configStdin:
-		data, err := io.ReadAll(stdin)
+		if isTerminal(stdin) {
+			_, _ = fmt.Fprintln(stderr, stdinTerminalHint)
+		}
+		data, err := readAllContext(ctx, stdin)
+		if ctx.Err() != nil {
+			return nil, stdinSource, err
+		}
 		return parseConfig(stdinSource, data, err)
 	default:
 		data, err := os.ReadFile(path)
@@ -368,7 +409,10 @@ func loadConfig(stdin io.Reader, stderr io.Writer, path string) (*config.Cluster
 
 	if stdinHasData(stdin) {
 		_, _ = fmt.Fprintln(stderr, stdinDeprecation)
-		data, err := io.ReadAll(stdin)
+		data, err := readAllContext(ctx, stdin)
+		if ctx.Err() != nil {
+			return nil, stdinSource, err
+		}
 		if err != nil || len(bytes.TrimSpace(data)) > 0 {
 			return parseConfig(stdinSource, data, err)
 		}

@@ -161,6 +161,7 @@ cmd/sind
   → pkg/cluster pkg/cmdexec pkg/config pkg/docker pkg/log pkg/mesh pkg/state
   → internal/doctor internal/envvar internal/execopt internal/help internal/mcpconfig
   → internal/nodecmd internal/observability internal/ui internal/ui/collect
+  → internal/ui/store
 tools/images
   → pkg/mesh internal/observability
 pkg/cluster
@@ -221,7 +222,7 @@ internal/ui/action
   → pkg/cluster pkg/config pkg/mesh internal/doctor internal/natsort internal/probe
   → internal/slurm internal/ui/nodefold internal/ui/store
 internal/ui/activity
-  → internal/ui/nodefold internal/ui/store
+  → pkg/cluster internal/ui/nodefold internal/ui/store
 internal/ui/collect
   → pkg/cluster pkg/config pkg/docker pkg/mesh pkg/state internal/doctor
   → internal/envvar internal/execopt internal/ui/store
@@ -290,7 +291,7 @@ type Executor interface {
 
 `pkg/docker` uses an executor for Docker CLI calls. `pkg/mesh` uses a separate executor for system commands (resolvectl, systemctl, pkcheck). `mesh.NewHostManager`, the manager of the CLI and `sind ui`, wraps it in a `LoggingExecutor` to emit TRACE-level logs for system commands, and turns on host DNS; `mesh.NewManager`, a library caller's, does neither.
 
-One is `dockerExec` in `cmd/sind/ssh.go`, used by `ssh`, `enter`, `exec` and `logs`. It runs `docker` through `os/exec` with the terminal's stdin, stdout and stderr attached, because `Executor` only captures output, and unlike the calls through `docker.Client` it logs no TRACE line. Its unit tests cannot use `mock.Executor`: they put the test binary first on `PATH` as a fake `docker`, controlled by the `SIND_TEST_DOCKER_*` variables in `cmd/sind/main_test.go`.
+One is `dockerExec` in `cmd/sind/ssh.go`, used by `ssh`, `enter`, `exec` and `logs`. It runs `docker` through `os/exec` with the terminal's stdin, stdout and stderr attached; `dockerExecTied`, for `logs SERVICE --follow`, gives docker a pipe as stdin instead, which keeps the tied `journalctl` (`docker.TiedExecArgs`) alive until docker ends, because `Executor` only captures output, and unlike the calls through `docker.Client` it logs no TRACE line. Its unit tests cannot use `mock.Executor`: they put the test binary first on `PATH` as a fake `docker`, controlled by the `SIND_TEST_DOCKER_*` variables in `cmd/sind/main_test.go`.
 
 The other is the browser that `sind ui --open` opens: go-clikit's `localweb/launch` starts the desktop's opener (`xdg-open`, `open`) with `launch.Detached`, in a session of its own and bound to no context, so that stopping `sind ui` does not take the browser with it. Its unit tests replace it through the `start` field of `internal/ui`'s `Options`.
 

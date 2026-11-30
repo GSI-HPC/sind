@@ -350,6 +350,17 @@ func SindArgv(realm string, words ...string) []string {
 	return append(argv, words...)
 }
 
+// NamedRealmArgv is SindArgv with --realm for every realm, the default
+// one too. A command that can lose data names its realm, so that a copy
+// of it changes this realm and not the one SIND_REALM names in another
+// shell.
+func NamedRealmArgv(realm string, words ...string) []string {
+	if realm == "" {
+		realm = mesh.DefaultRealm
+	}
+	return append([]string{"sind", "--realm", realm}, words...)
+}
+
 // SplitRealm reads a sind command line, argv[0] being sind: the realm
 // that --realm R or --realm=R names before the first word, else the
 // default realm, and the words after it.

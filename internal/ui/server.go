@@ -82,6 +82,10 @@ type Server struct {
 	coalesce, keepAlive time.Duration
 	// logsStreams counts the open log streams (logs_stream.go).
 	logsStreams atomic.Int32
+	// token is the launch token; landings are the sessions that its
+	// exchange started (signin_landing.go).
+	token    string
+	landings landings
 }
 
 // serverConfig configures a Server.
@@ -122,7 +126,7 @@ func newServer(ctx context.Context, c serverConfig) (*Server, error) {
 		env: c.Env, reg: reg, hosts: c.Bound.Answers, assets: a, vendor: vendor,
 		styles: a.URLs("css/*.css"), scripts: a.URLs("js/*.js"),
 		log: c.Env.Log, ctx: ctx, now: c.Now, still: c.Still, mux: http.NewServeMux(),
-		keepAlive: sse.DefaultKeepAlive,
+		keepAlive: sse.DefaultKeepAlive, token: c.Token,
 	}
 	if s.sessions, err = session.New(session.Options{
 		Token: c.Token, CookiePrefix: cookiePrefix, CSRFHeader: csrfHeader, MaxBody: maxBody, Refuse: s.refuse,
@@ -194,7 +198,7 @@ func (s *Server) routes() {
 func (s *Server) Handler() http.Handler {
 	open := http.NewServeMux()
 	open.Handle("GET /static/", s.assets)
-	open.Handle("/", s.sessions.Middleware(s.mux))
+	open.Handle("/", s.landOnSignIn(s.sessions.Middleware(s.mux)))
 	h := localweb.SameOrigin(localweb.OriginPolicy{Navigate: true, Refuse: s.refuse})(open)
 	return localweb.Headers(contentSecurityPolicy)(localweb.NoStore(localweb.Hosts(s.hosts, localweb.HostsOptions{Refuse: s.refuse})(h)))
 }
@@ -268,7 +272,7 @@ func (s *Server) View(r *http.Request, keys ...string) (*View, error) {
 	}
 	v := s.newView(p)
 	v.CSRF = session.CSRF(r.Context())
-	v.Scope = pgScopeOf(r, v.Snap)
+	v.Scope = s.pgScopeOf(r, v.Snap)
 	return v, nil
 }
 
@@ -337,7 +341,12 @@ func (s *Server) fragmentHTML(name string, v *View) (template.HTML, error) {
 	if !ok {
 		return "", fmt.Errorf("unknown fragment %q", name)
 	}
-	html, err := s.renderFragment(f, v)
+	// The fragments of a page share the loads of their Share, as those of
+	// an event do.
+	if v.loads == nil {
+		v.loads = map[string]fragmentLoad{}
+	}
+	html, err := s.renderLoaded(f, loadFragment(f, v, v.loads))
 	return template.HTML(html), err //nolint:gosec // G203: the output of a template, escaped in context
 }
 
@@ -432,7 +441,7 @@ func (s *Server) notFound(w http.ResponseWriter, r *http.Request) {
 // of r and shows what m says.
 func (s *Server) errorPage(w http.ResponseWriter, r *http.Request, status int, m *Miss) {
 	v := s.newView(Params{})
-	v.CSRF, v.Scope = session.CSRF(r.Context()), pgScopeOf(r, v.Snap)
+	v.CSRF, v.Scope = session.CSRF(r.Context()), s.pgScopeOf(r, v.Snap)
 	v.Title, v.Content = "Not found", "page-notfound"
 	if status != http.StatusNotFound {
 		v.Title = "Bad address"

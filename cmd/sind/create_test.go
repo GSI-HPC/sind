@@ -39,7 +39,7 @@ func noStdin(t *testing.T) *os.File {
 
 func TestLoadConfig_FromReader(t *testing.T) {
 	// A reader set with cmd.SetIn is read as piped input.
-	cfg, _, err := loadConfig(strings.NewReader("kind: Cluster\nname: from-reader\n"), io.Discard, "")
+	cfg, _, err := loadConfig(t.Context(), strings.NewReader("kind: Cluster\nname: from-reader\n"), io.Discard, "")
 	require.NoError(t, err)
 	assert.Equal(t, "from-reader", cfg.Name)
 }
@@ -47,7 +47,7 @@ func TestLoadConfig_FromReader(t *testing.T) {
 func TestLoadConfig_FromCommandInput(t *testing.T) {
 	cmd := NewRootCommand()
 	cmd.SetIn(strings.NewReader("kind: Cluster\nname: from-cmd\n"))
-	cfg, _, err := loadConfig(cmd.InOrStdin(), io.Discard, "")
+	cfg, _, err := loadConfig(t.Context(), cmd.InOrStdin(), io.Discard, "")
 	require.NoError(t, err)
 	assert.Equal(t, "from-cmd", cfg.Name)
 }
@@ -60,7 +60,7 @@ func TestStdinHasData_ClosedFile(t *testing.T) {
 }
 
 func TestLoadConfig_Default(t *testing.T) {
-	cfg, source, err := loadConfig(noStdin(t), io.Discard, "")
+	cfg, source, err := loadConfig(t.Context(), noStdin(t), io.Discard, "")
 	require.NoError(t, err)
 	assert.Empty(t, source)
 	assert.Equal(t, "Cluster", cfg.Kind)
@@ -73,14 +73,14 @@ func TestLoadConfig_FromFile(t *testing.T) {
 	data := []byte("kind: Cluster\nname: test\n")
 	require.NoError(t, os.WriteFile(path, data, 0o644))
 
-	cfg, source, err := loadConfig(noStdin(t), io.Discard, path)
+	cfg, source, err := loadConfig(t.Context(), noStdin(t), io.Discard, path)
 	require.NoError(t, err)
 	assert.Equal(t, "test", cfg.Name)
 	assert.Equal(t, path, source)
 }
 
 func TestLoadConfig_FileNotFound(t *testing.T) {
-	_, _, err := loadConfig(noStdin(t), io.Discard, "/nonexistent/config.yaml")
+	_, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, "/nonexistent/config.yaml")
 	require.EqualError(t, err, "config /nonexistent/config.yaml: no such file or directory")
 }
 
@@ -89,7 +89,7 @@ func TestLoadConfig_InvalidYAML(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 	require.NoError(t, os.WriteFile(path, []byte("not: valid: yaml: ["), 0o644))
 
-	_, _, err := loadConfig(noStdin(t), io.Discard, path)
+	_, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, path)
 	require.EqualError(t, err, "config "+path+": line 1: mapping values are not allowed in this context")
 }
 
@@ -99,7 +99,7 @@ func TestLoadConfig_EmptyFile(t *testing.T) {
 	path := filepath.Join(dir, "config.yaml")
 	for _, data := range []string{"", "\n\n", "# nothing\n", "---\n", "null\n"} {
 		require.NoError(t, os.WriteFile(path, []byte(data), 0o644))
-		_, _, err := loadConfig(noStdin(t), io.Discard, path)
+		_, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, path)
 		require.EqualError(t, err, "config "+path+": empty configuration", "%q", data)
 	}
 }
@@ -112,10 +112,27 @@ func TestLoadConfig_FromStdin(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, w.Close())
 
-	cfg, source, err := loadConfig(r, io.Discard, "")
+	cfg, source, err := loadConfig(t.Context(), r, io.Discard, "")
 	require.NoError(t, err)
 	assert.Equal(t, "from-stdin", cfg.Name)
 	assert.Equal(t, "<stdin>", source)
+}
+
+// TestLoadConfig_StdinInterrupted checks that an interrupt ends the read
+// of --config -, which a read of a terminal does not see, and that the
+// deprecated read of stdin ends the same way.
+func TestLoadConfig_StdinInterrupted(t *testing.T) {
+	for _, path := range []string{configStdin, ""} {
+		r, w, err := os.Pipe()
+		require.NoError(t, err)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		_, _, err = loadConfig(ctx, r, io.Discard, path)
+		require.ErrorIs(t, err, context.Canceled, path)
+		require.NoError(t, w.Close()) // ends the read in the background
+		require.NoError(t, r.Close())
+	}
 }
 
 // pipeWith returns the read end of a pipe holding data, as a shell gives
@@ -133,7 +150,7 @@ func pipeWith(t *testing.T, data string) *os.File {
 
 func TestLoadConfig_ImplicitStdinWarns(t *testing.T) {
 	var stderr bytes.Buffer
-	cfg, _, err := loadConfig(pipeWith(t, "kind: Cluster\nname: piped\n"), &stderr, "")
+	cfg, _, err := loadConfig(t.Context(), pipeWith(t, "kind: Cluster\nname: piped\n"), &stderr, "")
 	require.NoError(t, err)
 	assert.Equal(t, "piped", cfg.Name)
 	assert.Equal(t, stdinDeprecation+"\n", stderr.String())
@@ -145,7 +162,7 @@ func TestLoadConfig_ImplicitEmptyStdinIsDefault(t *testing.T) {
 	// creates the default cluster instead of failing.
 	for _, input := range []string{"", " \n\t\n"} {
 		var stderr bytes.Buffer
-		cfg, _, err := loadConfig(pipeWith(t, input), &stderr, "")
+		cfg, _, err := loadConfig(t.Context(), pipeWith(t, input), &stderr, "")
 		require.NoError(t, err)
 		assert.Equal(t, "default", cfg.Name)
 		assert.Equal(t, stdinDeprecation+"\n", stderr.String())
@@ -154,7 +171,7 @@ func TestLoadConfig_ImplicitEmptyStdinIsDefault(t *testing.T) {
 
 func TestLoadConfig_TerminalStdinDoesNotWarn(t *testing.T) {
 	var stderr bytes.Buffer
-	cfg, _, err := loadConfig(noStdin(t), &stderr, "")
+	cfg, _, err := loadConfig(t.Context(), noStdin(t), &stderr, "")
 	require.NoError(t, err)
 	assert.Equal(t, "default", cfg.Name)
 	assert.Empty(t, stderr.String())
@@ -162,21 +179,21 @@ func TestLoadConfig_TerminalStdinDoesNotWarn(t *testing.T) {
 
 func TestLoadConfig_ExplicitStdin(t *testing.T) {
 	var stderr bytes.Buffer
-	cfg, source, err := loadConfig(pipeWith(t, "kind: Cluster\nname: explicit\n"), &stderr, "-")
+	cfg, source, err := loadConfig(t.Context(), pipeWith(t, "kind: Cluster\nname: explicit\n"), &stderr, "-")
 	require.NoError(t, err)
 	assert.Equal(t, "<stdin>", source)
 	assert.Equal(t, "explicit", cfg.Name)
 	assert.Empty(t, stderr.String())
 
 	// --config - reads stdin whatever it is.
-	cfg, _, err = loadConfig(strings.NewReader("kind: Cluster\nname: reader\n"), &stderr, "-")
+	cfg, _, err = loadConfig(t.Context(), strings.NewReader("kind: Cluster\nname: reader\n"), &stderr, "-")
 	require.NoError(t, err)
 	assert.Equal(t, "reader", cfg.Name)
 }
 
 func TestLoadConfig_ExplicitEmptyStdin(t *testing.T) {
 	for _, input := range []string{"", "\n  \n", "# nothing\n"} {
-		_, _, err := loadConfig(pipeWith(t, input), io.Discard, "-")
+		_, _, err := loadConfig(t.Context(), pipeWith(t, input), io.Discard, "-")
 		require.EqualError(t, err, "config <stdin>: empty configuration")
 	}
 }
@@ -188,7 +205,7 @@ func (failingReader) Read([]byte) (int, error) { return 0, errors.New("read fail
 
 func TestLoadConfig_StdinReadError(t *testing.T) {
 	for _, path := range []string{"", "-"} {
-		_, _, err := loadConfig(failingReader{}, io.Discard, path)
+		_, _, err := loadConfig(t.Context(), failingReader{}, io.Discard, path)
 		require.EqualError(t, err, "config <stdin>: read failed")
 	}
 }
@@ -200,7 +217,7 @@ func TestLoadConfig_StdinInvalidYAML(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, w.Close())
 
-	_, _, err = loadConfig(r, io.Discard, "")
+	_, _, err = loadConfig(t.Context(), r, io.Discard, "")
 	require.EqualError(t, err, "config <stdin>: line 1: mapping values are not allowed in this context")
 }
 
@@ -301,7 +318,7 @@ func TestCreate_InvalidWaitAndPullFromEnv(t *testing.T) {
 }
 
 func TestApplyDataFlag_HostPath(t *testing.T) {
-	cfg, _, err := loadConfig(noStdin(t), io.Discard, "")
+	cfg, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, "")
 	require.NoError(t, err)
 
 	require.NoError(t, applyDataFlag(cfg, "/tmp/my-project"))
@@ -311,7 +328,7 @@ func TestApplyDataFlag_HostPath(t *testing.T) {
 }
 
 func TestApplyDataFlag_RelativePath(t *testing.T) {
-	cfg, _, err := loadConfig(noStdin(t), io.Discard, "")
+	cfg, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, "")
 	require.NoError(t, err)
 
 	require.NoError(t, applyDataFlag(cfg, "."))
@@ -321,7 +338,7 @@ func TestApplyDataFlag_RelativePath(t *testing.T) {
 }
 
 func TestApplyDataFlag_Empty(t *testing.T) {
-	cfg, _, err := loadConfig(noStdin(t), io.Discard, "")
+	cfg, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, "")
 	require.NoError(t, err)
 
 	err = applyDataFlag(cfg, "")
@@ -332,7 +349,7 @@ func TestApplyDataFlag_Empty(t *testing.T) {
 }
 
 func TestApplyDataFlag_Volume(t *testing.T) {
-	cfg, _, err := loadConfig(noStdin(t), io.Discard, "")
+	cfg, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, "")
 	require.NoError(t, err)
 
 	require.NoError(t, applyDataFlag(cfg, "volume"))
@@ -502,7 +519,7 @@ func TestLoadConfig_PreservesName(t *testing.T) {
 	data := []byte("kind: Cluster\nname: from-file\n")
 	require.NoError(t, os.WriteFile(path, data, 0o644))
 
-	cfg, _, err := loadConfig(noStdin(t), io.Discard, path)
+	cfg, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, path)
 	require.NoError(t, err)
 	assert.Equal(t, "from-file", cfg.Name)
 }

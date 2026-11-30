@@ -95,7 +95,15 @@ check() {
     done < <(grep -E "^${1//./\\.}\.[0-9.]+$" <<<"$released" | sort -rV)
   }
 
+  if [[ $# -eq 0 ]]; then
+    echo "image-updates: no pinned version of $component" >&2
+    return 1
+  fi
   for pinned in "$@"; do
+    if [[ -z "$pinned" ]]; then
+      echo "image-updates: an empty pinned version of $component" >&2
+      return 1
+    fi
     prefix=""
     bare=$pinned
     if [[ "$pinned" == v* ]]; then
@@ -131,22 +139,37 @@ pins() {
   echo "$out"
 }
 
-# The Slurm versions are the version lines inside the SLURM_RELEASES block.
-mapfile -t slurm < <(
-  pins docker-bake.hcl '/^variable "SLURM_RELEASES"/,/^}/ s/^ *version *= *"([0-9.]+)".*/\1/p'
-)
-check slurm SchedMD/slurm slurm 2 yes "${slurm[@]}"
+# Every pin is read into a variable before the first check, so that a pin
+# that cannot be read fails the script before it prints a row: the status
+# of a command substitution in an argument is lost, and the pin would be
+# checked as an empty version, which every release is newer than.
 
-arg() { pins Dockerfile "s/^ARG $1_VERSION=([0-9.]+)\$/\\1/p" | head -n1; }
-check ucx openucx/ucx v 1 yes "$(arg UCX)"
-check pmix openpmix/openpmix v 1 yes "$(arg PMIX)"
-check prrte openpmix/prrte v 1 yes "$(arg PRRTE)"
-check ompi open-mpi/ompi v 2 yes "$(arg OMPI)"
-check libjwt benmcollins/libjwt v 1 no "$(arg LIBJWT)"
+# The Slurm versions are the version lines inside the SLURM_RELEASES block.
+slurm_pins=$(pins docker-bake.hcl '/^variable "SLURM_RELEASES"/,/^}/ s/^ *version *= *"([0-9.]+)".*/\1/p')
+mapfile -t slurm <<<"$slurm_pins"
+
+arg() { pins Dockerfile "/^ARG $1_VERSION=([0-9.]+)\$/{s//\\1/p;q}"; }
+ucx=$(arg UCX)
+pmix=$(arg PMIX)
+prrte=$(arg PRRTE)
+ompi=$(arg OMPI)
+libjwt=$(arg LIBJWT)
 
 image() { pins "$1" "s|^[[:space:]]*$2 += \"$3:([^\"]+)\"\$|\\1|p"; }
-check coredns coredns/coredns v 1 yes "$(image pkg/mesh/mesh.go 'const dnsImage' coredns/coredns)"
-check alloy grafana/alloy v 1 yes "$(image internal/observability/observability.go AlloyImage grafana/alloy)"
-check prometheus prometheus/prometheus v 1 yes "$(image internal/observability/observability.go PrometheusImage prom/prometheus)"
-check loki grafana/loki v 1 yes "$(image internal/observability/observability.go LokiImage grafana/loki)"
-check grafana grafana/grafana v 1 yes "$(image internal/observability/observability.go GrafanaImage grafana/grafana)"
+coredns=$(image pkg/mesh/mesh.go 'const dnsImage' coredns/coredns)
+alloy=$(image internal/observability/observability.go AlloyImage grafana/alloy)
+prometheus=$(image internal/observability/observability.go PrometheusImage prom/prometheus)
+loki=$(image internal/observability/observability.go LokiImage grafana/loki)
+grafana=$(image internal/observability/observability.go GrafanaImage grafana/grafana)
+
+check slurm SchedMD/slurm slurm 2 yes "${slurm[@]}"
+check ucx openucx/ucx v 1 yes "$ucx"
+check pmix openpmix/openpmix v 1 yes "$pmix"
+check prrte openpmix/prrte v 1 yes "$prrte"
+check ompi open-mpi/ompi v 2 yes "$ompi"
+check libjwt benmcollins/libjwt v 1 no "$libjwt"
+check coredns coredns/coredns v 1 yes "$coredns"
+check alloy grafana/alloy v 1 yes "$alloy"
+check prometheus prometheus/prometheus v 1 yes "$prometheus"
+check loki grafana/loki v 1 yes "$loki"
+check grafana grafana/grafana v 1 yes "$grafana"

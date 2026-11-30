@@ -43,11 +43,7 @@ func (m *Manager) Query(ctx context.Context, expr string) ([]Sample, error) {
 	if err != nil {
 		return nil, fmt.Errorf("querying Prometheus: %w", err)
 	}
-	// curl writes the status after the body, on a line of its own.
-	body, status := out, ""
-	if i := strings.LastIndexByte(out, '\n'); i >= 0 {
-		body, status = out[:i], out[i+1:]
-	}
+	body, status := httpAnswer(out)
 	var a queryAnswer
 	if err := json.Unmarshal([]byte(body), &a); err != nil {
 		if status != "" && !strings.HasPrefix(status, "2") {

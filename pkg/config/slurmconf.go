@@ -24,7 +24,8 @@ var lineKeys = []string{"DownNodes", "FrontendName", "NodeName", "NodeSet", "Par
 // order, as Slurm's parser reads them: a "#" that no backslash escapes
 // starts a comment, a backslash escapes the next character (\# is #, \\
 // is \), a line may hold several pairs, and a value may be quoted. A line
-// continued with a trailing backslash is not joined to the next.
+// continued with a trailing backslash is not joined to the next: read
+// the lines of LogicalLines.
 func LinePairs(line string) [][2]string {
 	line = unescape(StripComment(line))
 	var pairs [][2]string
@@ -53,6 +54,67 @@ func StripComment(line string) string {
 		backslashes = 0
 	}
 	return line
+}
+
+// continued reports whether Slurm joins the next line to line: whether
+// it ends, after its comment and trailing blanks, in an odd number of
+// backslashes. It returns the line without that backslash and the rest.
+func continued(line string) (string, bool) {
+	code := strings.TrimRight(StripComment(line), " \t\r\n")
+	n := len(code) - len(strings.TrimRight(code, `\`))
+	if n%2 == 0 {
+		return line, false
+	}
+	return code[:len(code)-1], true
+}
+
+// LogicalLines returns the lines of the content of one file as Slurm's
+// parser reads them: a line that ends in an odd number of backslashes,
+// after its comment, loses that backslash and the comment, and the next
+// line is joined to it. A continued last line ends the file.
+func LogicalLines(content string) iter.Seq[string] {
+	return func(yield func(string) bool) {
+		for _, line := range Statements(content) {
+			if !yield(line) {
+				return
+			}
+		}
+	}
+}
+
+// Statements returns the lines of the content of one file with their text:
+// the text of each is the lines of the file that make it up, as they are,
+// and the line is the logical line of LogicalLines. An edit that changes
+// some lines can so keep the others, continued ones too, as they were.
+func Statements(content string) iter.Seq2[string, string] {
+	return func(yield func(string, string) bool) {
+		var text, joined string
+		for line := range strings.Lines(content) {
+			text += line
+			if head, ok := continued(line); ok {
+				joined += head
+				continue
+			}
+			if !yield(text, joined+line) {
+				return
+			}
+			text, joined = "", ""
+		}
+		if text != "" {
+			yield(text, joined+"\n")
+		}
+	}
+}
+
+// endsContinued reports whether the last line of content ends in a
+// continuation, which would join it to the line after the file.
+func endsContinued(content string) bool {
+	var last string
+	for line := range strings.Lines(content) {
+		last = line
+	}
+	_, ok := continued(last)
+	return ok
 }
 
 // unescape removes the backslash before each escaped character of a
@@ -91,16 +153,24 @@ func LineParameter(line, key string) (string, bool) {
 	return value, found
 }
 
+// contents returns the string form and the fragments by name, in the
+// order sind writes them.
+func (s Section) contents() []string {
+	contents := []string{s.Content}
+	for _, name := range s.FragmentNames() {
+		contents = append(contents, s.Fragments[name])
+	}
+	return contents
+}
+
 // Lines returns the lines of the section in the order sind writes them:
-// the string form, then the fragments by name.
+// the string form, then the fragments by name. Slurm reads each as a file
+// of its own, so a continued line joins the next line of its own part
+// only (LogicalLines).
 func (s Section) Lines() iter.Seq[string] {
 	return func(yield func(string) bool) {
-		contents := []string{s.Content}
-		for _, name := range s.FragmentNames() {
-			contents = append(contents, s.Fragments[name])
-		}
-		for _, content := range contents {
-			for line := range strings.Lines(content) {
+		for _, content := range s.contents() {
+			for line := range LogicalLines(content) {
 				if !yield(line) {
 					return
 				}
@@ -208,6 +278,9 @@ func (c *Cluster) SlurmWarnings() []string {
 		if s.name == "plugstack" {
 			// Its lines are SPANK plugins, no Key=Value pairs.
 			continue
+		}
+		if slices.ContainsFunc(s.section.contents(), endsContinued) {
+			warns = append(warns, fmt.Sprintf("The last line of %s ends in a backslash, which joins it to the line that comes after it.", s.file))
 		}
 		if line := pairlessLine(s.section); line != "" {
 			warns = append(warns, fmt.Sprintf("The lines of %s have %q, which is no Key=Value pair. Slurm may refuse it and not start.", s.file, line))

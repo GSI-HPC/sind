@@ -236,6 +236,10 @@ type nodeResult struct {
 // error. Then it runs Create, whose rollback removes the mesh as well when
 // this call made it and no other cluster uses it.
 //
+// It applies the config's defaults and checks the config and the realm as
+// Create does before the mesh, so that a config that Create refuses sets
+// up nothing.
+//
 // The caller checks the daemon with CheckDaemon, so that an unsupported
 // one fails before anything is pulled, and holds the realm lock
 // (state.LockRealm, with client as LockOptions.Client) until
@@ -243,6 +247,9 @@ type nodeResult struct {
 // and the lock is what keeps two commands from changing the realm's mesh
 // at once.
 func CreateInRealm(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager, cfg *config.Cluster, opts CreateOptions) error {
+	if err := checkCreate(cfg, meshMgr.Realm); err != nil {
+		return err
+	}
 	if err := meshMgr.EnsureMesh(ctx); err != nil {
 		err = fmt.Errorf("setting up mesh: %w", err)
 		if !meshMgr.Created() {
@@ -258,6 +265,23 @@ func CreateInRealm(ctx context.Context, client *docker.Client, meshMgr *mesh.Man
 		return err
 	}
 	return Create(ctx, client, meshMgr, cfg, opts)
+}
+
+// checkCreate applies the defaults of cfg and refuses a config that is not
+// valid, a realm, the one the cluster is created in, that config.CheckName
+// refuses, and a config realm other than it.
+func checkCreate(cfg *config.Cluster, realm string) error {
+	cfg.ApplyDefaults()
+	if err := cfg.Validate(); err != nil {
+		return fmt.Errorf("invalid cluster config: %w", err)
+	}
+	if err := config.CheckName("realm", realm); err != nil {
+		return err
+	}
+	if cfg.Realm != "" && cfg.Realm != realm {
+		return fmt.Errorf("config realm %q differs from the mesh manager's realm %q", cfg.Realm, realm)
+	}
+	return nil
 }
 
 // Create orchestrates the full cluster creation flow, in a realm whose
@@ -377,15 +401,8 @@ func Create(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager, c
 		}
 	}()
 
-	cfg.ApplyDefaults()
-	if err := cfg.Validate(); err != nil {
-		return fmt.Errorf("invalid cluster config: %w", err)
-	}
-	if err := config.CheckName("realm", realm); err != nil {
+	if err := checkCreate(cfg, realm); err != nil {
 		return err
-	}
-	if cfg.Realm != "" && cfg.Realm != realm {
-		return fmt.Errorf("config realm %q differs from the mesh manager's realm %q", cfg.Realm, realm)
 	}
 
 	var dnsIP, sshPubKey, slurmVersion string

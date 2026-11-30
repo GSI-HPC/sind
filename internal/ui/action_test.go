@@ -923,7 +923,7 @@ func TestActRun_RefusesWithoutTheTypedName(t *testing.T) {
 
 	w := f.postHTMX("/actions/delete-cluster/run", form+"&shown="+shown+"&confirm=dev")
 	assert.Contains(t, w.Header().Get("HX-Trigger"), `"/tasks/task1"`)
-	assert.Equal(t, "sind delete cluster dev", f.starter.specs[0].Display)
+	assert.Equal(t, "sind --realm sind delete cluster dev", f.starter.specs[0].Display)
 }
 
 func TestActRun_RefusesACommandThatChanged(t *testing.T) {
@@ -1177,6 +1177,13 @@ func TestActService_RunShutsTheRunnerDownWithTheServer(t *testing.T) {
 	assert.Len(t, starter.shutdown, 1)
 }
 
+func TestActWaiting(t *testing.T) {
+	var b strings.Builder
+	actWaiting(&b)(1, actGrace)
+	actWaiting(&b)(2, actGrace)
+	assert.Equal(t, "Waiting up to 1m0s for 1 command to roll back.\nWaiting up to 1m0s for 2 commands to roll back.\n", b.String())
+}
+
 func TestActMkdirAll(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "sind", "hpc")
 
@@ -1380,9 +1387,9 @@ func TestActPreview_NewClusterYAML(t *testing.T) {
 	assert.Contains(t, body, `<button type="button" class="btn sm" data-act-fold="act-yamlv" aria-expanded="false" aria-controls="act-yamlv">Show YAML</button>`)
 	assert.Contains(t, body, `<button type="button" class="btn sm" data-act-yaml-edit>Edit YAML</button><button type="button" class="btn sm" data-pg-copy-text="kind: Cluster`+"\nname: hpc\n")
 
-	body = f.post("/actions/create-cluster/preview", actForm("yaml_on", "1", "yaml", "kind: Cluster\nname: lab # mine\n", "name", "hpc")).Body.String()
+	body = f.post("/actions/create-cluster/preview", actForm("yaml_on", "1", "yaml", "kind: Cluster\nname: lab # mine\nstorage: {dataStorage: {type: volume}}\n", "name", "hpc")).Body.String()
 	assert.NotContains(t, body, "data-act-yaml-edit")
-	assert.Contains(t, body, `</span><button type="button" class="btn sm" data-pg-copy-text="kind: Cluster`+"\nname: lab # mine\n"+`">Copy YAML</button></div>`)
+	assert.Contains(t, body, `</span><button type="button" class="btn sm" data-pg-copy-text="kind: Cluster`+"\nname: lab # mine\nstorage: {dataStorage: {type: volume}}\n"+`">Copy YAML</button></div>`)
 	assert.Contains(t, body, "The YAML that you edit, as it is.")
 	assert.Contains(t, body, `<span class="act-rl act-rlsub"><span class="tok">--config</span> <span class="tok">/</span><span class="tok">state/</span><span class="tok">sind/</span><span class="tok">ui/</span><span class="tok">configs/</span><span class="tok">sind/</span><span class="tok">lab.yaml</span></span>`)
 	assert.Contains(t, body, `<span class="pill ok">Ready</span>`)
@@ -1393,6 +1400,14 @@ func TestActPreview_NewClusterYAML(t *testing.T) {
 
 	body = f.post("/actions/create-cluster/preview", actForm("yaml_on", "1", "yaml", "kind: Cluster\nname: dev\n")).Body.String()
 	assert.Contains(t, body, `<span class="err" id="act-err-name" hx-swap-oob="innerHTML">realm sind has a cluster dev already;`, "a problem of the name shows at Name, which stays beside the YAML")
+
+	// The field says default, as the script reads no name of a flow
+	// mapping; the checks name the cluster of the YAML.
+	body = f.post("/actions/create-cluster/preview", actForm("yaml_on", "1", "yaml", "{kind: Cluster, name: dev}", "name", "default")).Body.String()
+	assert.NotContains(t, body, "is free in realm")
+	assert.Contains(t, body, `<span class="act-okl">Create dev</span>`)
+	body = f.post("/actions/create-cluster/preview", actForm("yaml_on", "1", "yaml", "{kind: Cluster, name: lab, storage: {dataStorage: {type: volume}}}", "name", "default")).Body.String()
+	assert.Contains(t, body, `Name <span class="mono tok">lab</span> is free in realm`)
 }
 
 func TestActPreview_NewClusterAfterCreate(t *testing.T) {
@@ -1474,8 +1489,26 @@ func TestActRetry_Errors(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, f.post("/tasks/bare/retry", "").Code)
 	assert.Equal(t, http.StatusConflict, f.post("/tasks/run/retry", "").Code)
 	assert.Equal(t, http.StatusBadRequest, f.post("/tasks/"+strings.Repeat("x", maxParamLen+1)+"/retry", "").Code)
-	f.starter.startErr = errors.New("no fork")
-	assert.Equal(t, http.StatusInternalServerError, f.post("/tasks/t0/retry", "").Code)
+	f.starter.startErr = errors.New("restart sind ui to run <commands>")
+	w := f.post("/tasks/t0/retry", "")
+	assert.Equal(t, http.StatusServiceUnavailable, w.Code)
+	assert.Equal(t, "sind ui could not start the command: restart sind ui to run <commands>\n", w.Body.String(), "the error, not the text of a 500")
+	w = f.postHTMX("/tasks/t0/retry", "")
+	assert.Equal(t, http.StatusOK, w.Code, "htmx shows the answer beside the button")
+	assert.Equal(t, "sind ui could not start the command: restart sind ui to run &lt;commands&gt;", w.Body.String())
+	f.starter.startErr = nil
+	assert.Equal(t, "/tasks/task1", f.postHTMX("/tasks/t0/retry", "").Header().Get("HX-Redirect"), "a failed start does not count as tried")
+}
+
+// A second Try again of a task, as from a double click or another tab,
+// follows the task that the first one started.
+func TestActRetry_OnceATask(t *testing.T) {
+	f := newActFixture(t)
+	f.actEndedTask("t0", "power", "sind power reboot worker-0.dev", "realm", "sind", "cluster", "dev", "op", "reboot", "nodes", "worker-0")
+
+	assert.Equal(t, "/tasks/task1", f.postHTMX("/tasks/t0/retry", "").Header().Get("HX-Redirect"))
+	assert.Equal(t, "/tasks/task1", f.postHTMX("/tasks/t0/retry", "").Header().Get("HX-Redirect"))
+	assert.Len(t, f.starter.specs, 1, "the command ran once")
 }
 
 func TestActDialog_FillsInTheFormOfATask(t *testing.T) {

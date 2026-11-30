@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -177,4 +178,34 @@ func TestActCheck(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, f.post("/actions/create-cluster/check", actForm("check", "own:dev")).Code)
 	f.srv.env.values.Delete(actKey{})
 	assert.Equal(t, http.StatusInternalServerError, f.post("/actions/create-cluster/check", "").Code)
+}
+
+// deadlineRecorder is a ResponseRecorder that keeps the write deadline that
+// a handler sets.
+type deadlineRecorder struct {
+	*httptest.ResponseRecorder
+	deadline time.Time
+}
+
+func (d *deadlineRecorder) SetWriteDeadline(t time.Time) error {
+	d.deadline = t
+	return nil
+}
+
+// A check can pull an image for minutes: its answer outlives the server's
+// write deadline.
+func TestActCheck_MovesTheWriteDeadline(t *testing.T) {
+	f := newActFixture(t)
+	_, images, _ := newFakeImages()
+	f.state.images = images
+	r := request("POST", "/actions/create-cluster/check")
+	r.Body = nopCloser(actForm("name", "hpc", "image", "own:dev", "check", "own:dev"))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Origin", "http://127.0.0.1:7878")
+	r.Header.Set(csrfHeader, f.csrf)
+	r.AddCookie(f.cookie)
+	w := &deadlineRecorder{ResponseRecorder: httptest.NewRecorder()}
+	f.h.ServeHTTP(w, r)
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.WithinDuration(t, time.Now().Add(actCheckTimeout+time.Minute), w.deadline, time.Minute)
 }

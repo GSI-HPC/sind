@@ -29,6 +29,7 @@ func TestGrafanaProvisioning(t *testing.T) {
 	assert.Contains(t, string(files["dashboards/sind.yaml"]), "path: "+DashboardsDir+"\n")
 	assert.Contains(t, grafanaEnv, "GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/etc/grafana/provisioning/dashboards/sind/slurm-cluster.json")
 	assert.Contains(t, grafanaEnv, "GF_DASHBOARDS_MIN_REFRESH_INTERVAL=15s")
+	assert.Contains(t, grafanaEnv, "GF_UNIFIED_ALERTING_ENABLED=false", "an Editor adds no contact point")
 }
 
 func TestServiceFiles(t *testing.T) {

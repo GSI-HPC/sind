@@ -319,7 +319,12 @@ func TestRunHeadWithoutTask(t *testing.T) {
 	snap.Clusters = map[string][]cluster.Summary{"sind": {{Name: "bench"}}}
 	assert.Equal(t, "sind create worker bench", runHeadOf(runCtx{Run: grow, Snap: snap}).Command.Text, "the default realm needs no flag")
 	power := run
-	power.Title, power.Command, power.Root.Name = "power reboot worker-[0-1].bench", "power reboot bench", "power reboot"
+	power.Title, power.Command, power.Root.Name = "power reboot bench", "power reboot bench", "power reboot"
+	assert.Nil(t, runHeadOf(runCtx{Run: power, Snap: snap}).Command, "the log names no node yet, only the cluster")
+	power.Title = "power reboot worker-[0-1].bench"
+	power.Root.Children = []store.Span{runSp("step", "rebooting", runKids(
+		runSp("target", "worker-0.bench", runWith(func(s *store.Span) { s.Node, s.Role = "worker-0.bench", "worker" })),
+		runSp("target", "worker-1.bench", runWith(func(s *store.Span) { s.Node, s.Role = "worker-1.bench", "worker" }))))}
 	h = runHeadOf(runCtx{Run: power, Snap: snap})
 	assert.Equal(t, "sind power reboot 'worker-[0-1].bench'", h.Command.Text, "the nodes, as the title names them")
 	assert.Equal(t, "# The event log keeps no flags of this command; add the ones it had.\nsind power reboot 'worker-[0-1].bench'", h.CopyNote)

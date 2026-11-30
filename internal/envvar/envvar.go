@@ -49,9 +49,10 @@ const (
 
 // CommandLine lists the variables that stand in for a flag or an argument.
 // sind ui runs its commands without the values its own environment gives
-// them, so that a run does what its command line says, and sets two of
-// them itself: SIND_PROGRESS to none and SIND_PROGRESS_LOG to the activity
-// log that it reads.
+// them, so that a run does what its command line says, and sets one of
+// them itself, SIND_PROGRESS to none. It leaves SIND_PROGRESS_LOG unset,
+// so that its children write the default activity log, which it reads,
+// and move it aside at 8 MiB.
 var CommandLine = []string{Realm, Cluster, Output, Verbose, Wait, Pull, Progress, ProgressLog}
 
 // All lists every variable that sind reads.

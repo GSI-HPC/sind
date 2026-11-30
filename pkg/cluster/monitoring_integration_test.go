@@ -220,6 +220,12 @@ func TestMonitoring(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "403", out, req[len(req)-1])
 	}
+	// Alerting is off: Grafana has no route to test or add a contact point.
+	out, err = stackGet(ctx, c, realm, "-o", "/dev/null", "-w", "%{http_code}", "-X", "POST", "-H", "Content-Type: application/json",
+		"-d", `{"receivers":[{"name":"x","grafana_managed_receiver_configs":[{"type":"webhook","settings":{"url":"http://example.invalid"}}]}]}`,
+		"http://localhost:3000/api/alertmanager/grafana/config/api/v1/receivers/test")
+	require.NoError(t, err)
+	assert.Equal(t, "404", out, "alerting is off")
 	out, err = stackGet(ctx, c, realm, "http://localhost:3000/api/search?tag="+url.QueryEscape("sind"))
 	require.NoError(t, err)
 	assert.Contains(t, out, `"uid":"sind-slurm-cluster"`)

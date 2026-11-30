@@ -65,9 +65,10 @@ func CheckDaemon(ctx context.Context, client *docker.Client) error {
 // need cgroup v2; on cgroup v1 the node never becomes ready. Docker
 // Engines before 28.0 know neither writable-cgroups nor the gw-priority of
 // the nodes' network endpoints, and refuse every node at `docker create`;
-// so does a docker CLI before 28.0, which parses the gw-priority itself. A
-// version that does not parse, or a CLI version that docker info lacks,
-// passes, as `sind doctor` reports it.
+// so does a docker CLI before 28.0, which parses the gw-priority itself,
+// and one before 24.0, whose docker info has no version
+// (docker.OldClientVersion). A version that does not parse, or a docker
+// info without ClientInfo, passes, as `sind doctor` reports it.
 func DaemonSupport(info *docker.DaemonInfo) error {
 	const need = "sind needs a rootful Docker daemon without userns-remap, because Docker refuses the writable cgroups of sind's nodes otherwise"
 	switch {
@@ -81,7 +82,7 @@ func DaemonSupport(info *docker.DaemonInfo) error {
 	if major, _, err := doctor.ParseVersion(info.ServerVersion); err == nil && major < doctor.MinDockerMajor {
 		return fmt.Errorf("%w: %s; sind requires Docker Engine %d.0 or later, for the writable cgroups and network options of its nodes", ErrDockerTooOld, info.ServerVersion, doctor.MinDockerMajor)
 	}
-	if major, _, err := doctor.ParseVersion(info.ClientVersion); err == nil && major < doctor.MinDockerMajor {
+	if doctor.CLITooOld(info.ClientVersion) {
 		return fmt.Errorf("%w: %s; sind requires a docker CLI %d.0 or later, which knows the network options of its nodes", ErrDockerCLITooOld, info.ClientVersion, doctor.MinDockerMajor)
 	}
 	return nil

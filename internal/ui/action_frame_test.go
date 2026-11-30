@@ -3,6 +3,7 @@
 package ui
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -351,4 +352,24 @@ func TestActDialog_PowerPickerShowsSlurm(t *testing.T) {
 	// A short confirmation names the node with its state.
 	body = f.get("/dialogs/power?cluster=dev&op=resume&nodes=worker-1").Body.String()
 	assert.Contains(t, body, `<li><b class="mono">worker-1</b> <span class="chip ">worker</span> <span class="pill warn" title="Slurm state">drained</span> <span class="faint act-why2">memory errors</span></li>`)
+}
+
+// A link names many nodes as one node set, as the selection bar and the
+// jump box send them: their names would pass the limit of a value of a
+// link.
+func TestActDialog_NodesOfALink(t *testing.T) {
+	f := newActFixture(t)
+	f.st.SetClusters("sind", []cluster.Summary{{Name: "big", State: cluster.StateRunning}})
+	f.st.SetNodes("sind", pgNodes("sind", "big", map[config.Role]int{config.RoleController: 1, config.RoleWorker: 30}, nil))
+	var names []string
+	for i := range 30 {
+		names = append(names, fmt.Sprintf("worker-%d", i))
+	}
+	assert.Equal(t, http.StatusBadRequest, f.get("/dialogs/power?cluster=big&op=reboot&nodes="+strings.Join(names, ",")).Code, "the names pass the limit")
+	w := f.get("/dialogs/power?cluster=big&op=reboot&nodes=" + url.QueryEscape(action.NodeSet(names)))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Equal(t, 30, strings.Count(w.Body.String(), `" checked></td>`), "every node of the set is ticked")
+	w = f.get("/dialogs/delete-worker?cluster=big&nodes=" + url.QueryEscape("worker-[0-29]"))
+	require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+	assert.Contains(t, w.Body.String(), "Delete 30 workers of big")
 }

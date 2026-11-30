@@ -236,6 +236,20 @@
     document.dispatchEvent(new CustomEvent('sind:say', { detail: why.textContent }));
   });
 
+  // A request of the plan that got no answer, such as a Check image whose
+  // connection broke, says so in place of the plan it would have shown.
+  document.addEventListener('htmx:sendError', ev => {
+    const preview = (ev.detail || {}).target;
+    if (!(preview instanceof Element) || preview.id !== 'act-preview') return;
+    const why = document.createElement('div');
+    why.className = 'callout bad';
+    why.textContent = 'sind ui did not answer. Change a field to show the plan again.';
+    preview.replaceChildren(why);
+    const ok = document.getElementById('act-ok');
+    if (ok) ok.disabled = true;
+    document.dispatchEvent(new CustomEvent('sind:say', { detail: why.textContent }));
+  });
+
   // close closes the dialog. One with changes asks first, unless force.
   function close(force) {
     const d = dialog();

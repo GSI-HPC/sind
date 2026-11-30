@@ -266,13 +266,16 @@ func TestCleanupRealm(t *testing.T) {
 func TestDelete_Monitored(t *testing.T) {
 	f := newStackFake(t).withStack()
 	f.nodes = []docker.ContainerListEntry{monitoredNode("dev", "controller", "controller")}
-	base := deleteOnCall(t, testutil.ExitCode1(t), "dev", deleteOnCallOpts{
-		containers:    []testutil.PsEntry{{ID: "a", Names: "sind-dev-controller", State: "running", Image: "img"}},
-		networkExists: true,
-		volumes:       []string{"config", "munge", "data"},
-		otherClusters: true,
-	})
-	m := &mock.Executor{OnCall: stackFirst(f, base)}
+	// Each delete lists the cluster's containers anew.
+	newBase := func() func([]string, string) mock.Result {
+		return deleteOnCall(t, testutil.ExitCode1(t), "dev", deleteOnCallOpts{
+			containers:    []testutil.PsEntry{{ID: "a", Names: "sind-dev-controller", State: "running", Image: "img", Labels: "sind.realm=sind,sind.cluster=dev,sind.role=controller"}},
+			networkExists: true,
+			volumes:       []string{"config", "munge", "data"},
+			otherClusters: true,
+		})
+	}
+	m := &mock.Executor{OnCall: stackFirst(f, newBase())}
 	client := docker.NewClient(m)
 
 	require.NoError(t, Delete(t.Context(), client, mesh.NewManager(client, mesh.DefaultRealm), "dev"))
@@ -283,7 +286,7 @@ func TestDelete_Monitored(t *testing.T) {
 
 	// A delete that fails after the containers are gone still takes the
 	// cluster out of the stack: a retry finds no containers to tell it by.
-	m = &mock.Executor{OnCall: failNth(t, "volume rm sind-dev-config", 1, stackFirst(f, base))}
+	m = &mock.Executor{OnCall: failNth(t, "volume rm sind-dev-config", 1, stackFirst(f, newBase()))}
 	client = docker.NewClient(m)
 	require.ErrorContains(t, Delete(t.Context(), client, mesh.NewManager(client, mesh.DefaultRealm), "dev"), "removing volume sind-dev-config")
 	last = m.Calls[len(m.Calls)-1].Args
@@ -293,7 +296,7 @@ func TestDelete_Monitored(t *testing.T) {
 	// A failed listing of the monitored nodes changes nothing, the mesh
 	// included.
 	f.fail["ps -a --no-trunc --format json --filter label=sind.realm=sind --filter label=sind.role --filter volume="] = mock.Result{Err: testutil.ExitCode1(t)}
-	m = &mock.Executor{OnCall: stackFirst(f, base)}
+	m = &mock.Executor{OnCall: stackFirst(f, newBase())}
 	client = docker.NewClient(m)
 	require.ErrorContains(t, Delete(t.Context(), client, mesh.NewManager(client, mesh.DefaultRealm), "dev"), "listing monitored nodes")
 	assert.Empty(t, meshUpdates(m))
@@ -333,7 +336,8 @@ func TestGetNetworkHealth_UnknownService(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, health.Alloy)
 	assert.False(t, *health.Alloy)
-	assert.Equal(t, []*bool{nil, health.Grafana, health.Prometheus, health.Loki, health.Alloy}, health.StackHealth())
+	assert.Equal(t, map[string]bool{"grafana": true, "prometheus": true, "loki": true, "alloy": false}, health.StackHealth(),
+		"a service without a field is left out")
 }
 
 func TestGetNetworkHealth_MonitoringStack(t *testing.T) {
@@ -348,7 +352,8 @@ func TestGetNetworkHealth_MonitoringStack(t *testing.T) {
 	assert.True(t, ready(health.Prometheus))
 	assert.True(t, ready(health.Loki))
 	assert.False(t, ready(health.Alloy))
-	assert.Equal(t, []*bool{health.Grafana, health.Prometheus, health.Loki, health.Alloy}, health.StackHealth())
+	assert.Equal(t, map[string]bool{"grafana": true, "prometheus": true, "loki": true, "alloy": false}, health.StackHealth())
+	assert.Empty(t, (&NetworkHealth{}).StackHealth(), "no stack")
 
 	b, err := json.Marshal(health)
 	require.NoError(t, err)

@@ -90,11 +90,17 @@ func checkClusterExists(ctx context.Context, client *docker.Client, realm, clust
 	if len(containers) > 0 {
 		return nil
 	}
-	if _, err := client.InspectNetwork(ctx, NetworkName(realm, clusterName)); err != nil {
-		if docker.IsNotFound(err) {
-			return clusterNotFound(ctx, client, realm, clusterName)
-		}
+	info, err := client.InspectNetwork(ctx, NetworkName(realm, clusterName))
+	if docker.IsNotFound(err) {
+		return clusterNotFound(ctx, client, realm, clusterName)
+	}
+	if err != nil {
 		return fmt.Errorf("checking cluster network: %w", err)
+	}
+	// Another realm's cluster can have the same network name: realm ci
+	// with cluster 42-dev, and realm ci-42 with cluster dev.
+	if !ownedBy(info.Labels, realm, clusterName) {
+		return clusterNotFound(ctx, client, realm, clusterName)
 	}
 	return nil
 }

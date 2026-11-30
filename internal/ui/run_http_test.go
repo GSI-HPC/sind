@@ -140,7 +140,8 @@ func TestRunPageNotFound(t *testing.T) {
 	w := ts.get("/runs/nope")
 	assert.Equal(t, http.StatusNotFound, w.Code)
 	body := w.Body.String()
-	assert.Contains(t, body, "The activity log holds no run nope.")
+	assert.Contains(t, body, "sind ui shows no run nope.")
+	assert.Contains(t, body, "sind ui keeps the newest 200 runs of the activity log, which Activity lists; the log can hold older ones.")
 	assert.Contains(t, body, `<a class="btn primary" href="/activity">Activity</a>`)
 	assert.NotContains(t, body, "may have been deleted")
 	// A task of that id is the closest match.

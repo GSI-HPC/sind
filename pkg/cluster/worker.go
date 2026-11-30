@@ -608,18 +608,57 @@ var settingLabels = []string{LabelDataHostPath, LabelDataMountPath, LabelCVMFS, 
 // labels into its containers', and sind before v0.11.0 left out the labels
 // it had nothing to record, so on its nodes an image's label shows
 // through. A label that is not empty and has the image's value can be the
-// image's.
+// image's, unless the controller's mounts, which an image cannot set,
+// agree with it (settingMounted): an image made from a sind node with
+// docker commit has the node's own labels, which current sind sets too.
 func checkSettingLabels(ctx context.Context, client *docker.Client, controller *docker.ContainerInfo) error {
 	image, _, err := client.InspectImage(ctx, controller.Image)
 	if err != nil {
 		return fmt.Errorf("reading the labels of the controller's image: %w", err)
 	}
 	for _, key := range settingLabels {
-		if v := controller.Labels[key]; v != "" && image.Labels[key] == v {
-			return fmt.Errorf("controller label %s=%q can come from its image %s, not from sind: refusing to give it to new workers", key, v, controller.Image)
+		if v := controller.Labels[key]; v != "" && image.Labels[key] == v && !settingMounted(controller, key, v) {
+			return fmt.Errorf("controller label %s=%q can come from its image %s, not from sind, and the controller's mounts do not match it: "+
+				"refusing to give it to new workers; create the cluster again with this sind", key, v, controller.Image)
 		}
 	}
 	return nil
+}
+
+// settingMounted reports whether the mounts of the controller agree with
+// its setting label key=v, as sind would have mounted it (see
+// nodeCreateArgs): the data directory or volume at the data mount path,
+// CVMFS at /cvmfs, the home volume for users and groups, and the munge
+// volume for every identity mode but clientIds.
+func settingMounted(controller *docker.ContainerInfo, key, v string) bool {
+	realm, name := controller.Labels[LabelRealm], controller.Labels[LabelCluster]
+	has := func(match func(m docker.Mount) bool) bool { return slices.ContainsFunc(controller.Mounts, match) }
+	volumeAt := func(vol docker.VolumeName, dest string) func(docker.Mount) bool {
+		return func(m docker.Mount) bool {
+			return m.Type == docker.MountVolume && m.Name == vol && m.Destination == dest
+		}
+	}
+	switch key {
+	case LabelDataHostPath:
+		mountPath := dataMountPath(controller.Labels)
+		return has(func(m docker.Mount) bool {
+			return m.Type == docker.MountBind && m.Source == v && m.Destination == mountPath
+		})
+	case LabelDataMountPath:
+		return has(func(m docker.Mount) bool { return m.Destination == v })
+	case LabelCVMFS:
+		if config.StorageType(v) == config.StorageVolume {
+			return has(volumeAt(cvmfsVolume, CVMFSPath))
+		}
+		return has(func(m docker.Mount) bool {
+			return m.Type == docker.MountBind && m.Source == CVMFSPath && m.Destination == CVMFSPath
+		})
+	case LabelUsers, LabelGroups:
+		return has(volumeAt(VolumeName(realm, name, VolumeHome), HomeMountPath))
+	default: // LabelIdentity
+		munged := has(volumeAt(VolumeName(realm, name, VolumeMunge), slurm.MungeDir))
+		return munged == (config.IdentityMode(v) != config.IdentityClientIDs)
+	}
 }
 
 // updateNodesConf adds the new node definitions to the sind-nodes.conf

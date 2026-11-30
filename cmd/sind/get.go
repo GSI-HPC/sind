@@ -498,10 +498,10 @@ func printStatus(cmd *cobra.Command, status *cluster.Status, realm string) error
 	t = newTable("NAME", "CONTAINER", "STATUS")
 	t.Add("dns", cell(net.DNSName), checkmark(net.DNS))
 	t.Add("ssh", cell(net.SSHName), checkmark(net.SSH))
-	for i, ready := range net.StackHealth() {
-		if ready != nil {
-			s := observability.Services[i]
-			t.Add(string(s), string(observability.ContainerName(realm, s)), checkmark(*ready))
+	stack := net.StackHealth()
+	for _, s := range observability.Services {
+		if ready, ok := stack[string(s)]; ok {
+			t.Add(string(s), string(observability.ContainerName(realm, s)), checkmark(ready))
 		}
 	}
 	if err := writeTable(out, t); err != nil {

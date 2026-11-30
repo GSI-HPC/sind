@@ -90,6 +90,9 @@ type Config struct {
 	// when Binary is no longer the release that built the command. It may
 	// be nil.
 	Check func() error
+	// Waiting is called when Shutdown begins with children that run: n of
+	// them get up to grace to roll back. It may be nil.
+	Waiting func(n int, grace time.Duration)
 }
 
 // Runner executes tasks as child processes.
@@ -304,7 +307,9 @@ func (r *Runner) Cancel(id string) error {
 // rolls back as it does for Ctrl-C, and kills those that have not ended
 // after grace.
 func (r *Runner) Shutdown(grace time.Duration) {
-	r.interruptAll()
+	if n := r.interruptAll(); n > 0 && r.cfg.Waiting != nil {
+		r.cfg.Waiting(n, grace)
+	}
 	done := make(chan struct{})
 	go func() { r.wg.Wait(); close(done) }()
 	select {
@@ -318,8 +323,9 @@ func (r *Runner) Shutdown(grace time.Duration) {
 }
 
 // interruptAll stops new tasks and sends SIGINT to the process group of
-// every running child that has not had one yet.
-func (r *Runner) interruptAll() {
+// every running child that has not had one yet. It returns how many
+// children run.
+func (r *Runner) interruptAll() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.closing = true
@@ -329,6 +335,7 @@ func (r *Runner) interruptAll() {
 			_ = r.cfg.Kill(c.pid, syscall.SIGINT)
 		}
 	}
+	return len(r.running)
 }
 
 // hex returns n random bytes as hexadecimal digits.
@@ -347,14 +354,20 @@ func (r *Runner) hex(n int) string {
 // sind ui says. The environment does not change the command line, so what
 // the dialog showed still holds. SIND_PROGRESS_LOG is one of them too, so
 // the child writes the default activity log, which sind ui reads, and moves
-// it aside at 8 MiB as a command in a terminal does.
+// it aside at 8 MiB as a command in a terminal does. The child writes no
+// colour (NO_COLOR, without CLICOLOR_FORCE), as sind ui reads the log lines
+// of its standard error to say why it failed.
 func childEnv(env []string, traceparent string) []string {
-	out := make([]string, 0, len(env)+3)
+	out := make([]string, 0, len(env)+4)
 	for _, kv := range env {
 		name, _, _ := strings.Cut(kv, "=")
-		if !slices.Contains(envvar.CommandLine, name) && name != "TRACEPARENT" && name != "TRACESTATE" {
+		if !slices.Contains(envvar.CommandLine, name) && !slices.Contains(childSets, name) {
 			out = append(out, kv)
 		}
 	}
-	return append(out, envvar.Progress+"=none", "TRACEPARENT="+traceparent, "TRACESTATE="+store.UITraceState)
+	return append(out, "NO_COLOR=1", envvar.Progress+"=none", "TRACEPARENT="+traceparent, "TRACESTATE="+store.UITraceState)
 }
+
+// childSets are the variables of the environment of sind ui that childEnv
+// drops, as it sets them for the child or they would colour its output.
+var childSets = []string{"TRACEPARENT", "TRACESTATE", "NO_COLOR", "CLICOLOR_FORCE"}

@@ -51,9 +51,10 @@ lint: ## Run golangci-lint, on the unit and on the integration build
 	golangci-lint run
 	golangci-lint run --build-tags integration
 
-lint-ci: ## Lint the workflows (actionlint) and the shell scripts (shellcheck)
+lint-ci: ## Lint the workflows (actionlint) and the shell scripts (shellcheck), and test image-updates.sh
 	actionlint
 	git ls-files -z '*.sh' | xargs -0 shellcheck
+	.github/scripts/image-updates_test.sh
 
 audit-ci: ## Audit the workflows and the Dependabot config for security defects (zizmor)
 	zizmor .
@@ -63,6 +64,7 @@ lint-docs: ## Lint documentation markdown files
 
 check-docs: ## Build the docs site into docs/public: a broken shortcode, template, page reference, link or anchor fails (requires Hugo)
 	hugo --source docs --destination public --cleanDestinationDir --panicOnWarning
+	python3 .github/scripts/check-doc-links_test.py
 	python3 .github/scripts/check-doc-links.py docs/public docs/hugo.toml
 
 docs-shots: build ## Take the sind ui screenshots of the docs into docs/static/ui-shots (needs Chromium)

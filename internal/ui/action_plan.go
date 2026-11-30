@@ -108,7 +108,7 @@ func (p actPreview) HostWarns() []actHostWarn {
 	with := "the new workers"
 	if p.ID == "create-cluster" {
 		with = "the new cluster"
-		if name := strings.TrimSpace(p.Form.Get("name")); name != "" && p.ProblemOf("name") == "" {
+		if name := p.NewName(); name != "" && p.ProblemOf("name") == "" {
 			with = name
 		}
 	}
@@ -232,11 +232,22 @@ func (p actPreview) ConfLines() []actConfLine {
 // ImageShort is the last part of the name of an image.
 func (p actPreview) ImageShort(image string) string { return actImageShort(image) }
 
+// actNewName is the name of the cluster that the New cluster page
+// creates: in YAML mode the name of the YAML, else the field "name".
+func actNewName(f action.Form) string {
+	a, _ := action.Lookup("create-cluster")
+	_, name := a.Target(f)
+	return name
+}
+
+// NewName is the name of the cluster that the plan creates.
+func (p actPreview) NewName() string { return actNewName(p.Form) }
+
 // actPageOK is the label of the button of the page of a new cluster:
 // Create and the name, once the name is right. A long name ends in … on
 // the button, which keeps its place beside Cancel (act-okl).
 func actPageOK(f action.Form) string {
-	if name := strings.TrimSpace(f.Get("name")); name != "" && config.CheckName("cluster", name) == nil {
+	if name := actNewName(f); name != "" && config.CheckName("cluster", name) == nil {
 		return "Create " + name
 	}
 	return "Create"

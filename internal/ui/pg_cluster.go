@@ -5,7 +5,6 @@ package ui
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/GSI-HPC/sind/internal/slurm"
@@ -59,7 +58,8 @@ func pgClusterTopics(p Params, tab string) []store.Topic {
 	case "network":
 		return append(topics, store.NetworksTopic(realm), store.VolumesTopic(realm), store.MeshTopic(realm))
 	case "connect":
-		return append(topics[:2], store.MonitoringTopic(realm))
+		// The status says where the files are.
+		return append(topics[:3], store.MonitoringTopic(realm))
 	}
 	return nil
 }
@@ -68,12 +68,19 @@ func pgClusterTopics(p Params, tab string) []store.Topic {
 // those of the cluster, its nodes, its status and the runs.
 func pgClusterWatch(p Params) []store.Topic { return pgClusterTopics(p, "nodes") }
 
+// pgClusterHeadWatch returns the topics of the head of a cluster page: those
+// of pgClusterWatch, Docker for its note and the monitoring stack of the
+// realm for its chip.
+func pgClusterHeadWatch(p Params) []store.Topic {
+	return append(pgClusterWatch(p), store.TopicDocker, store.MonitoringTopic(p.Get("realm")))
+}
+
 func pgClusterFragments() []Fragment {
 	params := []string{"realm", "cluster", "tab"}
 	load := func(v *View) (err error) { v.Data, err = pgLoadCluster(v); return }
 	return []Fragment{
 		{
-			Name: "pg-cluster-head", Params: params, Watch: pgClusterWatch, Load: load, Share: "pg-cluster",
+			Name: "pg-cluster-head", Params: params, Watch: pgClusterHeadWatch, Load: load, Share: "pg-cluster",
 		},
 		{
 			// The Logs tab reads its own keys too, so that the body that a
@@ -368,9 +375,12 @@ func pgNetworkTab(d *pgClusterView, sn store.Snapshot) {
 		}
 		return
 	}
-	prefix := cluster.ContainerPrefix(d.Realm, d.Name)
+	// The volumes of the cluster by their names, not by a prefix, which the
+	// volumes of dev-gpu share with those of dev.
 	for _, vol := range sn.Volumes[d.Realm] {
-		if strings.HasPrefix(vol.Name, prefix) {
+		if slices.ContainsFunc(cluster.AllVolumeTypes, func(t cluster.VolumeType) bool {
+			return vol.Name == string(cluster.VolumeName(d.Realm, d.Name, t))
+		}) {
 			d.Volumes = append(d.Volumes, vol)
 		}
 	}

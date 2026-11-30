@@ -225,6 +225,7 @@
     }
 
     function reselect() {
+      asleep = false;
       clear();
       showCommand();
       keepInAddress();
@@ -245,7 +246,19 @@
     linesSel.addEventListener('change', reselect);
     qInp.addEventListener('input', refilter);
     errChk.addEventListener('change', refilter);
-    followBtn.addEventListener('click', () => { following = true; setPaused(false); });
+    followBtn.addEventListener('click', () => {
+      following = true;
+      if (asleep) {
+        // A paused panel kept its lines while the tab was hidden: Follow
+        // starts anew with the last lines of the stream.
+        asleep = false;
+        paused = false;
+        clear();
+        start();
+        return;
+      }
+      setPaused(false);
+    });
     pauseBtn.addEventListener('click', () => setPaused(true));
     $('[data-logs-clear]').addEventListener('click', clear);
     $('[data-logs-copy]').addEventListener('click', ev => {
@@ -281,8 +294,10 @@
     window.addEventListener('pagehide', stop);
     // A tab that is hidden for a moment lets its streams go (app.js). The
     // stream sends its last lines again when it opens, so the panel starts
-    // anew with them when the tab is shown.
+    // anew with them when the tab is shown. A paused panel keeps the lines
+    // it shows instead, and stays closed until Follow (asleep).
     let slept = false;
+    let asleep = false;
     document.addEventListener('sind:sleep', () => {
       if (!es || !root.isConnected) return;
       stop();
@@ -292,6 +307,11 @@
     document.addEventListener('sind:wake', () => {
       if (!slept || !root.isConnected) return;
       slept = false;
+      if (paused) {
+        asleep = true;
+        setState('Paused. Follow shows the last lines again.');
+        return;
+      }
       clear();
       start();
     });

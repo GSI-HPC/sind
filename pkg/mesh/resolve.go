@@ -138,10 +138,13 @@ func (m *Manager) configureHostDNS(ctx context.Context) (bool, error) {
 	return true, nil
 }
 
-// revertHostDNS reverts host DNS configuration for the mesh bridge. Best-effort.
+// revertHostDNS reverts host DNS configuration for the mesh bridge. Best-effort,
+// and skipped without the polkit authorization of the revert, as
+// configureHostDNS is: the revert would then ask for an admin password,
+// for a link that sind did not configure.
 func (m *Manager) revertHostDNS(ctx context.Context) {
 	log := sindlog.From(ctx)
-	if !m.ResolvedActive(ctx) {
+	if !m.ResolvedActive(ctx) || !m.polkitAuthorized(ctx, "org.freedesktop.resolve1.revert") {
 		return
 	}
 

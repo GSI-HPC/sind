@@ -421,10 +421,30 @@ func parseLabels(s string) Labels {
 	return labels
 }
 
-// Exec runs a command inside a container and returns its stdout.
+// Exec runs a command inside a container and returns its stdout. When the
+// runtime could not start the command, the error holds the daemon's
+// message (see execNotStarted).
 func (c *Client) Exec(ctx context.Context, container ContainerName, command ...string) (string, error) {
 	args := append([]string{"exec", string(container)}, command...)
-	return c.output(ctx, args...)
+	stdout, stderr, err := c.run(ctx, args...)
+	if err != nil {
+		return "", execError(err, stdout, stderr)
+	}
+	return stdout, nil
+}
+
+// execError returns the error of a docker exec that failed, given its
+// stdout and stderr: with the daemon's message in Stderr when the runtime
+// could not start the command (see execNotStarted), and err otherwise.
+func execError(err error, stdout, stderr string) error {
+	exitErr, ok := errors.AsType[*cmdexec.ExitError](err)
+	if !ok {
+		return err
+	}
+	if msg, ok := execNotStarted(exitErr.ExitCode(), stdout, stderr); ok {
+		return &cmdexec.ExitError{Code: exitErr.Code, Stderr: msg, Err: exitErr.Err}
+	}
+	return err
 }
 
 // ExecAllowNonZero is like Exec but returns stdout even when the inner
@@ -443,8 +463,8 @@ func (c *Client) ExecAllowNonZero(ctx context.Context, container ContainerName, 
 	if !ok || exitErr.ExitCode() < 0 || ctx.Err() != nil || errors.Is(err, ErrUnreachable) || execFailed(stderr) {
 		return stdout, err
 	}
-	if msg, ok := execNotStarted(exitErr.ExitCode(), stdout); ok {
-		return "", &cmdexec.ExitError{Code: exitErr.Code, Stderr: msg, Err: exitErr.Err}
+	if _, ok := execNotStarted(exitErr.ExitCode(), stdout, stderr); ok {
+		return "", execError(err, stdout, stderr)
 	}
 	return stdout, nil
 }
@@ -461,23 +481,32 @@ func execFailed(stderr string) bool {
 
 // execNotStarted returns the message with which the daemon reports that
 // the runtime could not start the command of an exec (it is missing in the
-// container, or a cgroup refuses it), given the docker CLI's exit code and
-// stdout, and whether there is one. The daemon writes that message to the
-// exec's standard output, and the docker CLI exits 126 or 127 with nothing
-// on stderr.
-func execNotStarted(code int, stdout string) (string, bool) {
-	stdout = strings.TrimSpace(stdout)
-	if (code == 126 || code == 127) && strings.HasPrefix(stdout, "OCI runtime exec failed:") {
-		return stdout, true
+// container, or a cgroup refuses it), given the docker CLI's exit code,
+// stdout and stderr, and whether there is one. The docker CLI exits 126
+// or 127. The daemons released so far write that message to the exec's
+// standard output, with nothing on stderr; later ones write it to stderr.
+func execNotStarted(code int, stdout, stderr string) (string, bool) {
+	if code != 126 && code != 127 {
+		return "", false
+	}
+	for _, out := range []string{stdout, stderr} {
+		if out = strings.TrimSpace(out); strings.HasPrefix(out, "OCI runtime exec failed:") {
+			return out, true
+		}
 	}
 	return "", false
 }
 
 // ExecWithStdin runs a command inside a container, piping stdin to it.
+// When the runtime could not start the command, the error holds the
+// daemon's message, as Exec's does.
 func (c *Client) ExecWithStdin(ctx context.Context, container ContainerName, stdin io.Reader, command ...string) error {
 	args := append([]string{"exec", "-i", string(container)}, command...)
-	_, _, err := c.runWithStdin(ctx, stdin, args...)
-	return err
+	stdout, stderr, err := c.runWithStdin(ctx, stdin, args...)
+	if err != nil {
+		return execError(err, stdout, stderr)
+	}
+	return nil
 }
 
 // ReadFile reads a file from a running container via docker exec.

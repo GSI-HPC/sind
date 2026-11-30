@@ -87,6 +87,32 @@ func TestPgNodeEffect(t *testing.T) {
 	} {
 		assert.Equal(t, want, pgNodeEffect(pgNode{Role: role}, nil), role)
 	}
+
+	// sshd down alone stops no job, on any role; with the Slurm of the
+	// node down too, the node says what that means.
+	const ssh = "sind ssh and sind enter cannot log in to it. Its jobs are not affected."
+	for _, role := range []config.Role{config.RoleController, config.RoleDB, config.RoleAPI, config.RoleSubmitter, config.RoleWorker} {
+		n := pgNode{Cluster: "dev", Short: string(role), Role: role, State: cluster.StateRunning, Services: []pgSvc{{"munge", true}, {"sshd", false}, {pgServiceOf(role), true}}}
+		assert.Equal(t, ssh, pgNodeEffect(n, []pgNode{n}), role)
+		n.Services[2].OK = false
+		assert.NotEqual(t, ssh, pgNodeEffect(n, []pgNode{n}), role)
+	}
+	db := pgNode{Role: config.RoleDB, State: cluster.StateRunning, Services: []pgSvc{{"sshd", false}, {"mariadb", false}}}
+	assert.Equal(t, "Jobs run, but sacct does not record them.", pgNodeEffect(db, nil), "MariaDB is down too")
+	drained := pgNode{Cluster: "dev", Short: "worker-0", Role: config.RoleWorker, State: cluster.StateRunning, Services: []pgSvc{{"sshd", false}}, Slurm: &cluster.SlurmNode{State: "drained"}}
+	assert.Equal(t, "Takes no jobs. No worker of dev takes jobs.", pgNodeEffect(drained, []pgNode{drained}))
+	stopped := pgNode{Role: config.RoleAPI, State: cluster.StateStopped, Services: []pgSvc{{"sshd", false}}}
+	assert.Equal(t, "slurmrestd does not answer.", pgNodeEffect(stopped, nil))
+
+	// sind does not say what a node of an unmanaged cluster means for its
+	// jobs, as it counts none of its workers.
+	const unknown = "sind does not manage Slurm on it, so it cannot say what this means for the jobs."
+	uctl := pgNode{Cluster: "lab", Short: "controller", Role: config.RoleController, State: cluster.StateRunning, Known: true}
+	uw := pgNode{Cluster: "lab", Short: "worker-0", Role: config.RoleWorker, State: cluster.StateStopped, Known: true}
+	assert.Equal(t, unknown, pgNodeEffect(uw, []pgNode{uctl, uw}))
+	uw.Managed = true
+	assert.Equal(t, unknown, pgNodeEffect(uw, []pgNode{uctl, uw}), "its controller is unmanaged")
+	assert.Equal(t, unknown, pgNodeEffect(unmanaged, nodes), "an unmanaged worker of a managed cluster")
 }
 
 func TestPgFailures(t *testing.T) {
@@ -127,6 +153,18 @@ func TestPgFailures(t *testing.T) {
 	require.Len(t, f, 1)
 	require.NotNil(t, f[0].Fixed)
 	assert.Equal(t, "w2", f[0].Fixed.ID)
+	// A power command or delete worker on other nodes of the cluster fixes
+	// nothing: its command names only the cluster.
+	for _, name := range []string{"power reboot", "delete worker"} {
+		bad := store.Run{ID: "p1", Title: name + " worker-1.dev", Command: name + " dev", Root: store.Span{Name: name}, End: end(time.Hour), Status: store.StatusFailed}
+		other := store.Run{ID: "p2", Title: name + " worker-2.dev", Command: name + " dev", Root: store.Span{Name: name}, End: end(10 * time.Second), Status: store.StatusOK}
+		f = pgFailures(store.Snapshot{Runs: []store.Run{other, bad}}, pgNow)
+		require.Len(t, f, 1, name)
+		assert.Nil(t, f[0].Fixed, name)
+		other.Title = bad.Title
+		f = pgFailures(store.Snapshot{Runs: []store.Run{other, bad}}, pgNow)
+		require.NotNil(t, f[0].Fixed, "%s: on the same nodes", name)
+	}
 	// A dismissed one.
 	sn.Runs = []store.Run{failed}
 	sn.Dismissed = map[string]bool{"f": true}

@@ -34,8 +34,13 @@ func inLockedRealm(cmd *cobra.Command, op func(ctx context.Context, client *dock
 }
 
 // updateSSHExport brings the SSH config export of the mesh manager's realm
-// up to date after a change to its clusters; a failure is a warning.
+// up to date after a change to its clusters; a failure is a warning. After
+// an interrupt it does nothing, as its docker calls would fail at once:
+// the next command that changes the realm brings it up to date.
 func updateSSHExport(cmd *cobra.Command, client *docker.Client, meshMgr *mesh.Manager) {
+	if cmd.Context().Err() != nil {
+		return
+	}
 	if err := cluster.ExportSSHConfig(cmd.Context(), client, fsFrom(cmd.Context()), meshMgr.Realm); err != nil {
 		cmd.PrintErrln("Warning: could not update SSH config:", termtext.EscapeLines(err.Error()))
 	}

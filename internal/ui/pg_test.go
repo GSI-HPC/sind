@@ -646,6 +646,9 @@ func TestPgClusterNetworkTab(t *testing.T) {
 	assert.Contains(t, body, `<tr><td class="mono">sind-dev-config</td><td class="mono">local</td></tr>`)
 	assert.NotContains(t, body, "sind-hpc-munge")
 	assert.NotContains(t, body, "Jobs write to")
+	// The volumes of dev by their names: dev-gpu shares their prefix.
+	ts.st.SetVolumes("sind", []cluster.VolumeSummary{{Name: "sind-dev-config", Driver: "local"}, {Name: "sind-dev-gpu-config", Driver: "local"}})
+	assert.NotContains(t, pgBody(t, ts, "/clusters/sind/dev?tab=network", 200), "sind-dev-gpu-config")
 	// Each node's address and DNS name, with Copy; the names and keys.
 	assert.Contains(t, body, `<tr><td class="mono"><a href="/nodes/sind/dev/worker-0"><b>worker-0</b></a></td><td class="mono">172.20.0.7 <button type="button" class="btn sm ghost pg-copy" data-pg-copy-text="172.20.0.7" aria-label="Copy 172.20.0.7">Copy</button></td><td class="mono">worker-0.dev.sind.sind <button type="button" class="btn sm ghost pg-copy" data-pg-copy-text="worker-0.dev.sind.sind" aria-label="Copy worker-0.dev.sind.sind">Copy</button></td></tr>`)
 	assert.Contains(t, body, `<dt>DNS zone</dt><dd><span class="mono">sind.sind</span> <button`)

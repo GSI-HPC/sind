@@ -10,7 +10,7 @@ import (
 )
 
 func TestBuildCreateCluster_YAMLImages(t *testing.T) {
-	cmd, err := build(t, "create-cluster", yamlForm("kind: Cluster\nname: lab\ndefaults:\n  image: Own/Node\nnodes:\n  - role: controller\n    image: Own/Node\n  - role: worker\n    image: \"own/node:\"\n"))
+	cmd, err := build(t, "create-cluster", yamlForm(volume+"kind: Cluster\nname: lab\ndefaults:\n  image: Own/Node\nnodes:\n  - role: controller\n    image: Own/Node\n  - role: worker\n    image: \"own/node:\"\n"))
 	require.NoError(t, err)
 	assert.Equal(t, []Problem{
 		{Field: "yaml", Label: "Config", Text: "image Own/Node: use lowercase letters, such as own/node"},
@@ -30,7 +30,7 @@ func TestBuildCreateCluster_QOS(t *testing.T) {
 	assert.Contains(t, cmd.Config.Content, "MaxJobs: \"4\"", "the other limits stay")
 	assert.NotContains(t, cmd.Config.Content, "high")
 
-	cmd, err = build(t, "create-cluster", yamlForm("kind: Cluster\nname: lab\nnodes:\n  - role: controller\n  - role: db\n  - role: worker\naccounts:\n  - name: physics\n    limits:\n      DefaultQOS: high\n"))
+	cmd, err = build(t, "create-cluster", yamlForm(volume+"kind: Cluster\nname: lab\nnodes:\n  - role: controller\n  - role: db\n  - role: worker\naccounts:\n  - name: physics\n    limits:\n      DefaultQOS: high\n"))
 	require.NoError(t, err)
 	assert.Equal(t, []Problem{{Field: "yaml", Label: "Config", Text: `account "physics": DefaultQOS=high names the QOS high, but a new cluster has only the QOS normal, and sind creates no QOS; remove the limit, or create the QOS after the cluster`}}, cmd.Problems)
 }
@@ -46,7 +46,7 @@ func TestBuildCreateCluster_SlurmWarnings(t *testing.T) {
 // of the Slurm config while the config has errors too, and lists each QOS
 // problem of the YAML.
 func TestBuildCreateCluster_SlurmWarningsWithErrors(t *testing.T) {
-	cmd, err := build(t, "create-cluster", yamlForm("kind: Cluster\nname: lab\nnodes:\n  - role: controller\n  - role: db\n  - role: worker\n"+
+	cmd, err := build(t, "create-cluster", yamlForm(volume+"kind: Cluster\nname: lab\nnodes:\n  - role: controller\n  - role: db\n  - role: worker\n"+
 		"slurm:\n  main: |\n    ClusterName=prod\n"+
 		"accounts:\n  - name: physics\n    limits:\n      QOS: high\n  - name: theory\n    limits:\n      DefaultQOS: low\n"))
 	require.NoError(t, err)

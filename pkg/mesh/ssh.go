@@ -198,16 +198,20 @@ func (m *Manager) GetSSHKnownHosts(ctx context.Context) (string, error) {
 }
 
 // readSSHFile reads the file at path, which holds what, from the SSH
-// container.
+// container, with docker cp, which reads a stopped container too: the
+// relay stays stopped after a host reboot until a command starts the mesh.
 func (m *Manager) readSSHFile(ctx context.Context, path, what string) (string, error) {
 	if err := m.requireMeshContainer(ctx, m.SSHContainerName()); err != nil {
 		return "", err
 	}
-	content, err := m.Docker.ReadFile(ctx, m.SSHContainerName(), path)
+	content, err := m.Docker.CopyFromContainer(ctx, m.SSHContainerName(), path)
+	if docker.IsFileNotFound(err) {
+		return "", fmt.Errorf("reading %s: the SSH volume of realm %q has no %s", what, m.Realm, path)
+	}
 	if err != nil {
 		return "", fmt.Errorf("reading %s: %w", what, err)
 	}
-	return content, nil
+	return string(content), nil
 }
 
 // KnownHostEntry holds a hostname and its SSH host key for batch registration.

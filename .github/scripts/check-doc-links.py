@@ -15,6 +15,7 @@ Hugo fails the build for a relref to a page that does not exist. It does
 not check the fragment of a relref, a link that is written as a path, or a
 link of a template or a shortcode. This script does.
 """
+import os
 import pathlib
 import sys
 import tomllib
@@ -65,6 +66,9 @@ def main(site_dir, config):
             file = site / path[len(root):]
         else:
             file = page_path.parent / path
+        # The keys of pages have no "..": a path with one would not be
+        # found there, and its fragment not checked.
+        file = pathlib.Path(os.path.normpath(file))
         return file / "index.html" if file.is_dir() else file
 
     broken = []

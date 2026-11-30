@@ -299,7 +299,7 @@ func TestValidate_DataStorage(t *testing.T) {
 		{name: "hostPath type without path", ds: DataStorage{Type: StorageHostPath}, wantErr: "storage.dataStorage.hostPath is required"},
 		{name: "relative mountPath", ds: DataStorage{MountPath: "data"}, wantErr: "storage.dataStorage.mountPath must be absolute"},
 		{name: "mountPath with a comma", ds: DataStorage{MountPath: "/data,2"}, wantErr: "storage.dataStorage.mountPath must not contain a comma"},
-		{name: "mountPath with a colon", ds: DataStorage{MountPath: "/da:ta"}, wantErr: `storage.dataStorage.mountPath must not contain a colon, got "/da:ta"`},
+		{name: "mountPath with a colon", ds: DataStorage{MountPath: "/da:ta"}},
 		{name: "mountPath /", ds: DataStorage{MountPath: "/"}, wantErr: `storage.dataStorage.mountPath must not be /, got "/"`},
 		{name: "mountPath // ", ds: DataStorage{Type: StorageHostPath, HostPath: "/srv", MountPath: "//."}, wantErr: `storage.dataStorage.mountPath must not be /, got "//."`},
 	}
@@ -1585,6 +1585,20 @@ func TestValidateAll(t *testing.T) {
 	assert.Contains(t, texts[3], "exactly one controller required")
 	assert.Contains(t, texts[4], "FLY")
 	assert.Equal(t, errs[0], cfg.Validate(), "Validate returns the first error")
+}
+
+// A wrong entry of defaults, which ApplyDefaults gives each node group,
+// is one error, not one for each group.
+func TestValidateAll_DefaultsListOnce(t *testing.T) {
+	cfg := &Cluster{Name: "dev", Nodes: []Node{{Role: RoleController}, {Role: RoleWorker}, {Role: RoleSubmitter}}}
+	cfg.Defaults.CapAdd = []string{"FLY"}
+	cfg.Defaults.Devices = []string{"dev/fuse"}
+	cfg.ApplyDefaults()
+
+	errs := cfg.ValidateAll()
+	require.Len(t, errs, 2, "%q", errs)
+	assert.ErrorContains(t, errs[0], "FLY")
+	assert.ErrorContains(t, errs[1], "dev/fuse")
 }
 
 func TestValidateAll_Valid(t *testing.T) {

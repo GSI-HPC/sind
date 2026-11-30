@@ -53,7 +53,7 @@ sind --realm ci-42 delete cluster dev
 
 When a command does not find a cluster in its realm, the error names the clusters the realm does hold and the other realms that hold a cluster of that name, for example `cluster "dev" not found in realm "sind" (existing clusters: default; it exists in realm "ci-42")`. `sind get cluster`, `get nodes`, `get node`, `get auth-key`, `enter`, `exec`, `ssh`, `logs`, `power`, `create worker` and `delete worker` all report it this way, and exit `1`.
 
-A realm name must be a single DNS label: lowercase ASCII letters, digits and `-`, 1 to 63 characters, not beginning or ending with `-` (for example `ci-42`, not `CI-42`, `ci_42` or `ci.42`). sind rejects an invalid realm from any source. An invalid `--realm` fails every command with exit status 2, even one that does not use a realm such as `sind version`; `SIND_REALM` is only checked when it is the realm in effect. [Environment Variables]({{< relref "/usage/environment" >}}) lists the other `SIND_*` variables.
+A realm name must be a single DNS label: lowercase ASCII letters, digits and `-`, 1 to 63 characters, not beginning or ending with `-` (for example `ci-42`, not `CI-42`, `ci_42` or `ci.42`). sind rejects an invalid realm from any source. An invalid `--realm` fails every command with exit status 2, even one that does not use a realm such as `sind version` (`--help` and `sind --version` print their text without checking it); `SIND_REALM` is only checked when it is the realm in effect. [Environment Variables]({{< relref "/usage/environment" >}}) lists the other `SIND_*` variables.
 
 ## Resource naming
 
@@ -109,7 +109,7 @@ Warning: the realm lock is still held by sind create cluster dev (pid 4242 on bu
 
 Locks are per-realm — operations in different realms run concurrently without contention, making realm-based CI isolation safe for parallel jobs. Clients that share a realm are safe from each other, but not isolated: `sind delete cluster --all` deletes the other client's clusters too, and cluster names must differ. Give independent jobs a realm each.
 
-Go programs that use sind as a library take the same lock with `state.LockRealm` from `github.com/GSI-HPC/sind/pkg/state` around `cluster.Create`, `cluster.Delete`, `cluster.DeleteAll`, `cluster.WorkerAdd`, `cluster.WorkerRemove`, `cluster.Connect`, `cluster.Disconnect`, `cluster.PowerOn`, `cluster.PowerReboot` and `cluster.PowerCycle`, which do not lock themselves. They pass their Docker client as `LockOptions.Client`; without it, only the file lock is taken, which does not serialize other clients of the daemon.
+Go programs that use sind as a library take the same lock with `state.LockRealm` from `github.com/GSI-HPC/sind/pkg/state` around `cluster.CreateInRealm`, `cluster.Create`, `cluster.Delete`, `cluster.DeleteAll`, `cluster.WorkerAdd`, `cluster.WorkerRemove`, `cluster.Connect`, `cluster.Disconnect`, `cluster.PowerOn`, `cluster.PowerReboot` and `cluster.PowerCycle`, which do not lock themselves. They pass their Docker client as `LockOptions.Client`; without it, only the file lock is taken, which does not serialize other clients of the daemon. To create a cluster, a program calls `cluster.CheckDaemon`, then takes the lock, then calls `cluster.CreateInRealm`, which sets up the realm's mesh and runs `cluster.Create`, and holds the lock until it returns; `cluster.Create` alone needs a mesh that is already set up. The example of `CreateInRealm` in the package documentation shows the whole sequence.
 
 ## Example
 

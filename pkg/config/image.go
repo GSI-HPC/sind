@@ -13,12 +13,15 @@ import (
 
 // The grammar of an image reference, as Docker takes it: an optional
 // registry with a port, a lowercase repository path, a tag and a digest.
+// The digest is sha256 with 64 lowercase hex digits: Docker checks the
+// digest's algorithm and length too (go-digest), and the docs name sha256
+// only.
 const (
 	refPath   = `[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*`
 	refDomain = `(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9])(?:\.(?:[a-zA-Z0-9]|[a-zA-Z0-9][a-zA-Z0-9-]*[a-zA-Z0-9]))*`
 	refHost   = `(?:` + refDomain + `|\[[a-fA-F0-9:]+\])(?::[0-9]+)?`
 	refTag    = `[\w][\w.-]{0,127}`
-	refDigest = `[A-Za-z][A-Za-z0-9]*(?:[-_+.][A-Za-z][A-Za-z0-9]*)*:[0-9a-fA-F]{32,}`
+	refDigest = `sha256:[0-9a-f]{64}`
 )
 
 var (
@@ -55,8 +58,10 @@ func CheckImage(ref string) error {
 		return errors.New("use no spaces, such as " + exampleImage)
 	case ref != lower && imageReference.MatchString(lower):
 		return fmt.Errorf("use lowercase letters, such as %s", lower)
+	case hasDigest && !imageDigest.MatchString(digest) && imageDigest.MatchString(strings.ToLower(digest)):
+		return errors.New("write the hex digits of the digest in lowercase")
 	case hasDigest && !imageDigest.MatchString(digest):
-		return errors.New("write the digest after @ as sha256: and its 64 hex digits")
+		return errors.New("write the digest after @ as sha256: and its 64 lowercase hex digits")
 	case tagAt >= 0 && !imageTag.MatchString(name[tagAt+1:]):
 		return errors.New("write the tag after : with at most 128 letters, digits, _, . and -, such as 26.05")
 	case len(repo) > maxImageName:

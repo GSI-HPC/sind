@@ -211,7 +211,8 @@ func readConfFile(read func(path string) (string, error), path string, b *string
 	if err != nil {
 		return fmt.Errorf("reading %s: %w", path, err)
 	}
-	for line := range strings.Lines(content) {
+	// Slurm joins a continued line within its file only.
+	for line := range config.LogicalLines(content) {
 		if inc, ok := includePath(line, *clusterName); ok {
 			if inc == NodesConfPath || strings.Contains(inc, "*") {
 				continue

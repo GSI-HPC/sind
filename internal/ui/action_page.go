@@ -252,21 +252,6 @@ func (d *actDialog) CopyNames() string {
 	return text
 }
 
-// CopyCard reports whether the form of the preview has the card of Copy a
-// cluster, whose foot the preview then updates: the form does not try a
-// run again, and there is a cluster to copy.
-func (p actPreview) CopyCard() bool {
-	if actRetryOf(p.Snap, p.Form.Get("from")) != nil {
-		return false
-	}
-	for _, realm := range pgRealmNames(p.Snap, "") {
-		if len(p.Snap.Clusters[realm]) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
 // CopyFoot is the foot of the card of Copy a cluster: the cluster that the
 // form copies, or what to do.
 func (d *actDialog) CopyFoot() string { return actCopyFoot(d.Snap, d.Form) }
@@ -332,7 +317,7 @@ func (p actPreview) RealmNote() *actRealmNote {
 // NameOK says that the name of the new cluster is free, "" while it is
 // wrong or taken, or the realm is.
 func (p actPreview) NameOK() string {
-	name := strings.TrimSpace(p.Form.Get("name"))
+	name := p.NewName()
 	if name == "" || p.Cmd.Config == nil || p.ProblemOf("name") != "" || p.ProblemOf("realm") != "" {
 		return ""
 	}

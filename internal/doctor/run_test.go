@@ -107,6 +107,17 @@ func TestRun_DockerCLITooOld(t *testing.T) {
 		Detail: "docker CLI 27.5.1 (requires >= 28.0)", Remediation: dockerCLIRemediation}, checks[0])
 }
 
+// TestRun_DockerCLIBefore24 checks that a docker CLI before 24.0, whose
+// docker info has ClientInfo without a version, fails the check.
+func TestRun_DockerCLIBefore24(t *testing.T) {
+	var m mock.Executor
+	m.AddResult(`{"ServerVersion":"28.1.1","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Context":"default","Debug":false,"Plugins":[]}}`, "", nil)
+
+	checks := Run(context.Background(), hermeticDeps(t, &m, nil, validCgroupMounts))
+	assert.Equal(t, clidoctor.Check{Name: "Docker Engine", Status: clidoctor.StatusFailed,
+		Detail: "docker CLI before 24.0 (requires >= 28.0)", Remediation: dockerCLIRemediation}, checks[0])
+}
+
 func TestRun_DockerCLIVersion(t *testing.T) {
 	for _, version := range []string{"28.0.0", "29.1.0", "dev", ""} {
 		t.Run(version, func(t *testing.T) {

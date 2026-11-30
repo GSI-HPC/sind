@@ -66,7 +66,7 @@ func uiActionForms() map[string][]action.Form {
 		"create-cluster": {
 			uiForm("name", "hpc", "w0-count", "2", "dir", "/scratch/hpc"),
 			uiForm("realm", "ci", "name", "hpc", "w0-count", "2", "dir", "/scratch/hpc", "pull", "on", "wait", "10m"),
-			uiForm("yaml_on", "1", "yaml", "kind: Cluster\nname: lab\n", "wait", "0"),
+			uiForm("yaml_on", "1", "yaml", "kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    type: volume\n", "wait", "0"),
 		},
 		"create-worker": {
 			uiForm("cluster", "dev", "count", "2"),

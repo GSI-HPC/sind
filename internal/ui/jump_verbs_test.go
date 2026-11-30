@@ -4,6 +4,7 @@ package ui
 
 import (
 	"net/http"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -45,7 +46,7 @@ func TestJumpVerbs(t *testing.T) {
 		not  []string
 	}{
 		{name: "a power op on a node set", q: "reboot worker-[1-2].dev", want: []string{
-			"Actions | Reboot worker-[1-2].dev… | Opens Power with Reboot and worker-[1-2] ticked | sind power reboot worker-[1-2].dev | /dialogs/power?cluster=dev&nodes=worker-1%2Cworker-2&op=reboot&realm=sind |   | ",
+			"Actions | Reboot worker-[1-2].dev… | Opens Power with Reboot and worker-[1-2] ticked | sind power reboot 'worker-[1-2].dev' | /dialogs/power?cluster=dev&nodes=worker-%5B1-2%5D&op=reboot&realm=sind |   | ",
 			"Actions | Reboot other nodes… | Pick a cluster, then tick the nodes | sind power reboot NODES |  | power reboot | ",
 			"Nodes | worker-1.dev | running |  | /nodes/sind/dev/worker-1 |   | ",
 		}},
@@ -55,6 +56,9 @@ func TestJumpVerbs(t *testing.T) {
 			"Actions | Drain other nodes… | Pick a cluster, then tick the nodes | sind exec CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY |  | power drain | ",
 			"More for worker-1.dev | Reboot worker-1.dev… | Stops, then starts the container. Running jobs on it fail. | sind power reboot worker-1.dev | /dialogs/power?cluster=dev&nodes=worker-1&op=reboot&realm=sind |   | ",
 		}, not: []string{"More for worker-1.dev | Restart slurmd"}},
+		{name: "a Slurm op on a node set quotes it", q: "resume worker-[0-1].hpc", want: []string{
+			"Actions | Resume worker-[0-1].hpc… | Opens Power with Resume and worker-[0-1] ticked | sind exec hpc -- scontrol update 'NodeName=worker-[0-1]' State=RESUME |",
+		}},
 		{name: "a Slurm op on a cluster", q: "resume hpc", want: []string{
 			"Actions | Resume nodes of hpc… | Opens Power with Resume; tick the nodes | sind exec hpc -- scontrol update NodeName=NODES State=RESUME | /dialogs/power?cluster=hpc&op=resume&realm=sind |   | ",
 		}},
@@ -108,7 +112,7 @@ func TestJumpVerbs(t *testing.T) {
 			"Actions | Copy the ssh command of worker-0.hpc | Logs in to the node | sind ssh worker-0.hpc |  |   | sind ssh worker-0.hpc",
 		}},
 		{name: "delete workers, not a controller", q: "delete worker-[0-1].dev controller.dev", want: []string{
-			"Actions | Delete worker-[0-1].dev… | Removes the worker containers. Jobs on them fail | sind delete worker worker-[0-1].dev | /dialogs/delete-worker?cluster=dev&nodes=worker-0%2Cworker-1&realm=sind |   | ",
+			"Actions | Delete worker-[0-1].dev… | Removes the worker containers. Jobs on them fail | sind delete worker 'worker-[0-1].dev' | /dialogs/delete-worker?cluster=dev&nodes=worker-%5B0-1%5D&realm=sind |   | ",
 			"Nodes | controller.dev | running |  | /nodes/sind/dev/controller |   | ",
 		}},
 		{name: "delete one worker", q: "delete worker-0.dev", want: []string{
@@ -148,7 +152,7 @@ func TestJumpVerbs(t *testing.T) {
 		{name: "a prefix names the nodes it starts", q: "reboot wor", want: []string{
 			"Actions | Unfreeze worker-0… | The first fix to try | sind --realm ci power unfreeze worker-0 | /dialogs/power?cluster=default&nodes=worker-0&op=unpause&realm=ci |   | ",
 			"Actions | Reboot worker-0… | worker-0 is frozen: unfreeze it first. | sind --realm ci power reboot worker-0 | /dialogs/power?cluster=default&nodes=worker-0&op=reboot&realm=ci |   | ",
-			"Actions | Reboot worker-[0-3].dev… | Opens Power with Reboot and worker-[0-3] ticked | sind power reboot worker-[0-3].dev | /dialogs/power?cluster=dev&nodes=worker-0%2Cworker-1%2Cworker-2%2Cworker-3&op=reboot&realm=sind |   | ",
+			"Actions | Reboot worker-[0-3].dev… | Opens Power with Reboot and worker-[0-3] ticked | sind power reboot 'worker-[0-3].dev' | /dialogs/power?cluster=dev&nodes=worker-%5B0-3%5D&op=reboot&realm=sind |   | ",
 		}},
 		{name: "a prefix of a cluster", q: "delete hp", want: []string{"Actions | Delete cluster hpc…"}},
 		{name: "a node set that names nothing", q: "reboot zzz", want: []string{
@@ -228,16 +232,22 @@ func TestJumpVerbs(t *testing.T) {
 	assert.Contains(t, jumpLines(sn, jumpContext{Realm: "sind"}, "reboot worker-0")[0], "Reboot worker-0.dev…")
 }
 
-// A typed node set is not expanded: four parts of a million hosts each
-// cost no more than a lookup of the nodes that sind ui knows.
+// The parts of a typed node set share one budget of hosts: a part that
+// does not fit is not parsed, and so costs no memory, but the parts after
+// it that fit still name nodes.
 func TestJumpTargetOf_HugeNodeSet(t *testing.T) {
 	nodes := []pgNode{{Realm: "sind", Cluster: "dev", Short: "a7", Arg: "a7.dev"}, {Realm: "sind", Cluster: "dev", Short: "x", Arg: "x.dev"}}
-	words := []string{"a[1-999999].dev,b[1-999999],c[1-999999],d[1-999999]"}
-	allocs := testing.AllocsPerRun(1, func() { jumpTargetOf(nodes, nil, jumpContext{}, words) })
-	assert.Less(t, allocs, 1000.0)
+	words := []string{"a[1-60000].dev,b[1-999999],c[1-999999],d[1-9999],e[1-999999],x"}
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
 	got := jumpTargetOf(nodes, nil, jumpContext{}, words)
+	runtime.ReadMemStats(&after)
+	assert.Less(t, after.TotalAlloc-before.TotalAlloc, uint64(8<<20))
 	require.Len(t, got.Groups, 1)
-	assert.Equal(t, []pgNode{nodes[0]}, got.Groups[0])
+	assert.Equal(t, nodes, got.Groups[0])
+	// One part over the budget names nothing.
+	assert.Empty(t, jumpTargetOf(nodes, nil, jumpContext{}, []string{"a[1-99999]"}).Groups)
 }
 
 func TestJumpVerbMiss(t *testing.T) {

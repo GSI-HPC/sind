@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -35,4 +36,21 @@ func TestUpdateSSHExport_UsesContextFs(t *testing.T) {
 	data, err := afero.ReadFile(fs, "/xdg/state/sind/sind/id_ed25519")
 	require.NoError(t, err)
 	assert.Equal(t, "PRIVATE-KEY", string(data))
+}
+
+// TestUpdateSSHExport_Interrupted checks that the export after an
+// interrupted command neither runs nor warns.
+func TestUpdateSSHExport_Interrupted(t *testing.T) {
+	m := &mock.Executor{}
+	client := docker.NewClient(m)
+	var stderr strings.Builder
+	cmd := &cobra.Command{}
+	cmd.SetErr(&stderr)
+	ctx, cancel := context.WithCancel(withFs(t.Context(), afero.NewMemMapFs()))
+	cancel()
+	cmd.SetContext(ctx)
+
+	updateSSHExport(cmd, client, mesh.NewManager(client, "sind"))
+	assert.Empty(t, stderr.String())
+	assert.Empty(t, m.Calls)
 }

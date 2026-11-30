@@ -671,13 +671,13 @@ func TestMCPStreamToken(t *testing.T) {
 	t.Run("invalid env", func(t *testing.T) {
 		for _, token := range []string{"two words, long enough", "tab\there-and-more-chars", "nl-and-more-characters\n", "ümlaut-and-more-characters"} {
 			t.Setenv(envvar.MCPToken, token)
-			_, _, err := mcpStreamToken()
+			_, _, _, err := mcpStreamToken()
 			require.EqualError(t, err, envvar.MCPToken+": a token is printable ASCII without spaces", token)
 		}
 	})
 	t.Run("too short", func(t *testing.T) {
 		t.Setenv(envvar.MCPToken, "a")
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "a token has at least 16 characters")
 	})
 	t.Run("new at every start", func(t *testing.T) {
@@ -688,11 +688,16 @@ func TestMCPStreamToken(t *testing.T) {
 		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
 		require.NoError(t, os.WriteFile(path, []byte("old\n"), 0o644))
 
-		token1, path1, err := mcpStreamToken()
+		token1, path1, release, err := mcpStreamToken()
 		require.NoError(t, err)
 		assert.Equal(t, path, path1)
-		token2, _, err := mcpStreamToken()
+		// A second stream must not replace the token of the first.
+		_, _, _, err = mcpStreamToken()
+		require.EqualError(t, err, "another sind mcp stream requires the token in "+path+": set "+envvar.MCPToken+" to run a second one")
+		release()
+		token2, _, release, err := mcpStreamToken()
 		require.NoError(t, err)
+		release()
 		assert.NotEqual(t, token1, token2)
 
 		data, err := os.ReadFile(path)
@@ -703,13 +708,13 @@ func TestMCPStreamToken(t *testing.T) {
 		assert.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "an older token file's mode is not kept")
 		entries, err := os.ReadDir(filepath.Dir(path))
 		require.NoError(t, err)
-		assert.Len(t, entries, 1, "no temporary file is left")
+		assert.Len(t, entries, 2, "no temporary file is left beside the token and its lock")
 	})
 	t.Run("no state directory", func(t *testing.T) {
 		t.Setenv(envvar.MCPToken, "")
 		t.Setenv("XDG_STATE_HOME", "")
 		t.Setenv("HOME", "")
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "resolving state directory")
 	})
 	t.Run("state directory cannot be created", func(t *testing.T) {
@@ -717,8 +722,16 @@ func TestMCPStreamToken(t *testing.T) {
 		require.NoError(t, os.WriteFile(file, nil, 0o600))
 		t.Setenv(envvar.MCPToken, "")
 		t.Setenv("XDG_STATE_HOME", file)
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "creating state directory")
+	})
+	t.Run("lock cannot be opened", func(t *testing.T) {
+		stateHome := t.TempDir()
+		t.Setenv(envvar.MCPToken, "")
+		t.Setenv("XDG_STATE_HOME", stateHome)
+		require.NoError(t, os.MkdirAll(filepath.Join(stateHome, "sind", mcpTokenFile+".lock"), 0o700))
+		_, _, _, err := mcpStreamToken()
+		require.ErrorContains(t, err, "locking MCP token")
 	})
 	t.Run("token file cannot be narrowed", func(t *testing.T) {
 		stateHome := t.TempDir()
@@ -728,7 +741,7 @@ func TestMCPStreamToken(t *testing.T) {
 		dir := filepath.Join(stateHome, "sind")
 		require.NoError(t, os.MkdirAll(dir, 0o700))
 		require.NoError(t, os.Symlink(mcpTokenFile, filepath.Join(dir, mcpTokenFile)))
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "writing MCP token")
 	})
 	t.Run("token file cannot be written", func(t *testing.T) {
@@ -741,11 +754,11 @@ func TestMCPStreamToken(t *testing.T) {
 		// The token file is narrowed to 0600 first, which a directory cannot
 		// be removed with.
 		t.Cleanup(func() { _ = os.Chmod(blocker, 0o700) })
-		_, _, err := mcpStreamToken()
+		_, _, _, err := mcpStreamToken()
 		require.ErrorContains(t, err, "writing MCP token")
 		entries, err := os.ReadDir(filepath.Join(stateHome, "sind"))
 		require.NoError(t, err)
-		assert.Len(t, entries, 1, "the temporary file is removed")
+		assert.Len(t, entries, 2, "the temporary file is removed")
 	})
 }
 
@@ -1028,4 +1041,102 @@ func processRunning(pid int) bool {
 	// spaces.
 	fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
 	return len(fields) > 0 && fields[0] != "Z"
+}
+
+// TestInProcessGroup_EndsWithTheServer checks that a tool call ends when
+// the command that runs the MCP server ends, which go-sdk does not do: the
+// server's close would wait for the call.
+func TestInProcessGroup_EndsWithTheServer(t *testing.T) {
+	saved := mcpServing.Load()
+	t.Cleanup(func() { mcpServing.Store(saved) })
+	serving, stop := context.WithCancel(t.Context())
+	mcpServing.Store(&serving)
+
+	called := make(chan context.Context, 1)
+	mw := func(ctx context.Context, _ *mcp.CallToolRequest, _ ophis.ToolInput, _ ophis.ExecuteFunc) (*mcp.CallToolResult, ophis.ToolOutput, error) {
+		called <- ctx
+		<-ctx.Done()
+		return nil, ophis.ToolOutput{}, ctx.Err()
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, _, err := inProcessGroup(mw)(t.Context(), &mcp.CallToolRequest{}, ophis.ToolInput{}, nil)
+		done <- err
+	}()
+	<-called
+	stop()
+	require.ErrorIs(t, <-done, context.Canceled)
+
+	// Without a server context, the call's own context stands.
+	mcpServing.Store(nil)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, _, err := inProcessGroup(func(got context.Context, _ *mcp.CallToolRequest, _ ophis.ToolInput, _ ophis.ExecuteFunc) (*mcp.CallToolResult, ophis.ToolOutput, error) {
+		return nil, ophis.ToolOutput{}, got.Err()
+	})(ctx, &mcp.CallToolRequest{}, ophis.ToolInput{}, nil)
+	require.ErrorIs(t, err, context.Canceled)
+}
+
+func TestUntilDone(t *testing.T) {
+	done, end := context.WithCancel(t.Context())
+	ctx, release := untilDone(t.Context(), done)
+	require.NoError(t, ctx.Err())
+	end()
+	<-ctx.Done()
+	release()
+
+	ctx, release = untilDone(t.Context(), t.Context())
+	release()
+	require.ErrorIs(t, ctx.Err(), context.Canceled, "release ends it")
+}
+
+// TestMCPStream_StopEndsCalls stops the stream while tool calls hang on
+// docker and checks that it ends them and stops: the session's close
+// waited for its calls, which no one ended. A call of a tool that changes
+// state stops as an interrupt stops sind.
+func TestMCPStream_StopEndsCalls(t *testing.T) {
+	for _, tc := range []struct {
+		tool string
+		args []string
+	}{
+		{"sind_exec", []string{"--", "sleep", "60"}},
+		{"sind_delete_cluster", []string{"default"}},
+	} {
+		t.Run(tc.tool, func(t *testing.T) {
+			started := mcpToolProcesses(t)
+			t.Setenv(fakeDockerPSEnv, `{"ID":"abc","Names":"sind-default-submitter","State":"running","Labels":"sind.realm=sind,sind.cluster=default,sind.role=submitter"}`+"\n")
+			t.Setenv(fakeDockerNoNetworksEnv, "1")
+			t.Setenv(envvar.MCPToken, "s3cret-token-0123456789")
+			url, _, stop := startMCPStream(t)
+
+			client := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil)
+			session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
+				Endpoint:             url,
+				HTTPClient:           &http.Client{Transport: bearerTransport{token: "s3cret-token-0123456789"}},
+				DisableStandaloneSSE: true,
+				MaxRetries:           -1,
+			}, nil)
+			require.NoError(t, err)
+			defer func() { _ = session.Close() }()
+			called := make(chan struct{})
+			go func() {
+				defer close(called)
+				_, _ = session.CallTool(t.Context(), &mcp.CallToolParams{
+					Name:      tc.tool,
+					Arguments: map[string]any{"flags": map[string]any{}, "args": tc.args},
+				})
+			}()
+			var pid int
+			require.Eventually(t, func() bool {
+				data, _ := os.ReadFile(started)
+				pid, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+				return pid > 0
+			}, 10*time.Second, 20*time.Millisecond, "docker was never started")
+
+			assert.NoError(t, stop(), "the stream stops with a call in flight")
+			<-called
+			assert.Eventually(t, func() bool { return !processRunning(pid) }, 5*time.Second, 20*time.Millisecond,
+				"docker is still running")
+		})
+	}
 }

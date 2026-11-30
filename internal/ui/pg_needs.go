@@ -235,13 +235,13 @@ func pgNodeNeed(sn store.Snapshot, n pgNode, nodes []pgNode) pgNeed {
 		}
 		need.Detail = fmt.Sprintf("The container runs, but %s %s not active.", pgJoin(down), verb)
 		if u, ok := n.Unit(n.FailedUnit()); ok && !u.Since.IsZero() {
-			need.Detail = fmt.Sprintf("The container runs, but %s %s not active. %s failed at %s%s.", pgJoin(down), verb, u.Name, pgHM(u.Since), pgUnitStatus(u, " with "))
+			need.Detail = fmt.Sprintf("The container runs, but %s %s not active. %s failed at %s%s.", pgJoin(down), verb, u.Name, pgHM(u.Since, n.Now), pgUnitStatus(u, " with "))
 		}
 	case n.State == cluster.StateStopped:
 		need.Sev, need.Kind, need.Title = "bad", pgNeedStopped, "is stopped"
 		need.Detail = fmt.Sprintf("The container does not run. The cluster %s is %s.", n.Cluster, cs)
 		if e := n.Exit(); e != nil {
-			need.Detail = fmt.Sprintf("The container stopped%s with exit code %d: %s. The cluster %s is %s.", pgAt(e.At), e.Code, pgExitText(*e), n.Cluster, cs)
+			need.Detail = fmt.Sprintf("The container stopped%s with exit code %d: %s. The cluster %s is %s.", pgAt(e.At, n.Now), e.Code, pgExitText(*e), n.Cluster, cs)
 		}
 	case n.State == cluster.StatePaused:
 		need.Kind, need.Title = pgNeedPaused, "is paused"
@@ -261,13 +261,13 @@ func pgUnitStatus(u store.Unit, sep string) string {
 	return ""
 }
 
-// pgAt says when, after a verb: " at 08:12", or empty for a time not
-// known.
-func pgAt(t time.Time) string {
+// pgAt says when, after a verb: " at 08:12", " at Oct 19 08:12" before
+// the day of now, or empty for a time not known.
+func pgAt(t, now time.Time) string {
 	if t.IsZero() {
 		return ""
 	}
-	return " at " + pgHM(t)
+	return " at " + pgHM(t, now)
 }
 
 // pgNodeEffect says what a node that needs a look means for the jobs of
@@ -275,6 +275,16 @@ func pgAt(t time.Time) string {
 // runs jobs on fewer workers; a controller, db, api or submitter node has
 // a sentence of its own.
 func pgNodeEffect(n pgNode, nodes []pgNode) string {
+	if pgOnlySSHDown(n) {
+		return "sind ssh and sind enter cannot log in to it. Its jobs are not affected."
+	}
+	// An unmanaged controller makes the whole cluster unmanaged, as the
+	// Ready card says: sind checks Slurm on none of its nodes.
+	if n.Known && !n.Managed || slices.ContainsFunc(nodes, func(o pgNode) bool {
+		return o.Cluster == n.Cluster && o.Role == config.RoleController && o.Known && !o.Managed
+	}) {
+		return "sind does not manage Slurm on it, so it cannot say what this means for the jobs."
+	}
 	switch n.Role {
 	case config.RoleWorker:
 	case config.RoleController:
@@ -311,6 +321,25 @@ func pgNodeEffect(n pgNode, nodes []pgNode) string {
 	return effect + fmt.Sprintf(" %s runs jobs on %d of %d workers.", n.Cluster, took, of)
 }
 
+// pgOnlySSHDown reports whether sshd is down on a node that runs and whose
+// Slurm works: munge, the Slurm service of its role, the MariaDB of a db
+// node, and for a worker its state in Slurm.
+func pgOnlySSHDown(n pgNode) bool {
+	if up, ok := n.Service("sshd"); !ok || up || n.State != cluster.StateRunning {
+		return false
+	}
+	need := []string{"munge", n.SlurmUnit()}
+	if n.Role == config.RoleDB {
+		need = append(need, "mariadb")
+	}
+	for _, svc := range need {
+		if up, ok := n.Service(svc); ok && !up {
+			return false
+		}
+	}
+	return n.Role != config.RoleWorker || pgWhyNot(n, "slurmd") == ""
+}
+
 // pgFailure is a run that failed lately, with the newer run of the same
 // command that ended ok, if one did.
 type pgFailure struct {
@@ -334,7 +363,7 @@ func pgFailures(sn store.Snapshot, now time.Time) []pgFailure {
 		f := pgFailure{Run: r}
 		realms := runEntryOf(sn, r).realms
 		if j := slices.IndexFunc(sn.Runs[:i], func(o store.Run) bool {
-			return o.Done() && o.Status == store.StatusOK && runCommandOf(o) == runCommandOf(r) && pgSameRealm(realms, runEntryOf(sn, o).realms)
+			return o.Done() && o.Status == store.StatusOK && pgSameFix(o, r) && pgSameRealm(realms, runEntryOf(sn, o).realms)
 		}); j >= 0 {
 			if now.Sub(*sn.Runs[j].End) >= fixedFor {
 				continue
@@ -344,6 +373,20 @@ func pgFailures(sn store.Snapshot, now time.Time) []pgFailure {
 		out = append(out, f)
 	}
 	return out
+}
+
+// pgSameFix reports whether the run o, which ended ok, did what the failed
+// run r did: the same command, and for a command on nodes, a power command
+// or delete worker, whose command names only their cluster, the same
+// nodes, which its title folds.
+func pgSameFix(o, r store.Run) bool {
+	if runCommandOf(o) != runCommandOf(r) {
+		return false
+	}
+	if strings.HasPrefix(r.Root.Name, "power ") || r.Root.Name == "delete worker" {
+		return o.Title == r.Title
+	}
+	return true
 }
 
 // pgSameRealm reports whether two runs may have worked in the same realm,

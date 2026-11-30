@@ -502,7 +502,7 @@ func TestDelete_DetachesForeignContainers(t *testing.T) {
 	var m mock.Executor
 	m.OnCall = deleteOnCall(t, testutil.ExitCode1(t), "dev", deleteOnCallOpts{
 		containers: []testutil.PsEntry{
-			{ID: "a", Names: "sind-dev-controller", State: "running", Image: "img"},
+			{ID: "a", Names: "sind-dev-controller", State: "running", Image: "img", Labels: "sind.realm=sind,sind.cluster=dev,sind.role=controller"},
 		},
 		networkExists: true,
 		volumes:       []string{"config"},
@@ -814,7 +814,7 @@ func TestDelete_OtherClusterDeregisters(t *testing.T) {
 	var m mock.Executor
 	m.OnCall = deleteOnCall(t, testutil.ExitCode1(t), "dev", deleteOnCallOpts{
 		containers: []testutil.PsEntry{
-			{ID: "a", Names: "sind-dev-controller", State: "running", Image: "img"},
+			{ID: "a", Names: "sind-dev-controller", State: "running", Image: "img", Labels: "sind.realm=sind,sind.cluster=dev,sind.role=controller"},
 		},
 		networkExists: true,
 		volumes:       []string{"config"},
@@ -1423,6 +1423,24 @@ func TestDelete_FinishesAnEarlierDelete_Monitoring(t *testing.T) {
 		f := newStackFake(t).withStack()
 		f.journals["/var/log/sind/dev"] = true
 		m := executor(t, f)
+		c := docker.NewClient(m)
+		mgr, warnings := stackMesh(c)
+
+		require.NoError(t, Delete(t.Context(), c, mgr, "dev"))
+
+		assert.Empty(t, *warnings)
+		assert.True(t, f.called("cp - sind-alloy:"), "Alloy is synced")
+		assert.Empty(t, f.journals, "the journal directory is removed")
+	})
+	t.Run("only a helper left", func(t *testing.T) {
+		// A create cut short can leave its config helper, which is no
+		// node and mounts no journal volume.
+		f := newStackFake(t).withStack()
+		f.journals["/var/log/sind/dev"] = true
+		m := &mock.Executor{OnCall: stackFirst(f, deleteOnCall(t, testutil.ExitCode1(t), "dev", deleteOnCallOpts{
+			containers:    []testutil.PsEntry{{ID: "h", Names: "sind-dev-config-helper", State: "running", Image: "img", Labels: "sind.realm=sind,sind.cluster=dev"}},
+			otherClusters: true,
+		}))}
 		c := docker.NewClient(m)
 		mgr, warnings := stackMesh(c)
 

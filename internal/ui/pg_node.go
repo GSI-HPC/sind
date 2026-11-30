@@ -44,7 +44,11 @@ func pgNodeFragments() []Fragment {
 	params := []string{"realm", "cluster", "node", "tab"}
 	load := func(v *View) error { v.Data = pgLoadNode(v); return nil }
 	return []Fragment{
-		{Name: "pg-node-head", Params: params, Watch: pgClusterWatch, Load: load, Share: "pg-node"},
+		// The tasks are the commands of sind ui that run on the node, and
+		// Docker is for the note of the head.
+		{Name: "pg-node-head", Params: params, Load: load, Share: "pg-node", Watch: func(p Params) []store.Topic {
+			return append(pgClusterWatch(p), store.TopicDocker, store.TopicTasks)
+		}},
 		{
 			// The Logs tab keeps no topic, as a new render of it would end
 			// the stream that it holds, and reads its own keys.
@@ -53,7 +57,7 @@ func pgNodeFragments() []Fragment {
 				if p.Get("tab") == "logs" {
 					return nil
 				}
-				return pgClusterWatch(p)
+				return append(pgClusterWatch(p), store.TopicTasks)
 			},
 			Load: load, Share: "pg-node",
 		},
@@ -131,7 +135,7 @@ func pgLoadNode(v *View) *pgNodeView {
 		}
 		nodes := []pgNode{d.Node}
 		pgAttachSlurm(nodes, name, v.Snap.Slurm(realm, name))
-		pgAttachFaults(v.Snap, nodes)
+		pgAttachFaults(v.Snap, nodes, v.Now)
 		d.Node = nodes[0]
 		d.Slurm = pgSlurmOf(v.Snap.Slurm(realm, name), nodes)
 	}
@@ -147,10 +151,11 @@ func pgLoadNode(v *View) *pgNodeView {
 		{Key: "logs", Label: "Logs", URL: n.LogsLink(), On: d.Tab == "logs"},
 	}
 	sind := pgSind(realm)
-	d.Commands = []pgCmd{
-		{"Log in to the node", fmt.Sprintf("%s ssh %s", sind, n.Arg)},
-		{"Follow its journal", fmt.Sprintf("%s logs %s %s -f -n 200", sind, n.Arg, pgServiceOf(n.Role))},
+	follow := pgCmd{"Follow its output", fmt.Sprintf("%s logs %s -f -n 200", sind, n.Arg)}
+	if u := n.SlurmUnit(); u != "" {
+		follow = pgCmd{"Follow its journal", fmt.Sprintf("%s logs %s %s -f -n 200", sind, n.Arg, u)}
 	}
+	d.Commands = []pgCmd{{"Log in to the node", fmt.Sprintf("%s ssh %s", sind, n.Arg)}, follow}
 	acts := pgNodeActs(v.Snap, n, v.Now)
 	for _, a := range acts {
 		if a.Running {
@@ -724,7 +729,7 @@ func pgDiagService(d *pgDiag, n pgNode, jobs string, now time.Time) {
 		how := "It stopped" + pgUnitStatus(u, " with ")
 		if !u.Since.IsZero() {
 			how += " at " + pgHMS(u.Since)
-			d.Since = "since " + pgHM(u.Since) + " · " + pgAge(now.Sub(u.Since))
+			d.Since = "since " + pgHM(u.Since, now) + " · " + pgAge(now.Sub(u.Since))
 			d.Facts = append(d.Facts, pgFact{"failed", pgHMS(u.Since) + pgUnitStatus(u, ", "), true})
 		}
 		text = append(text, how+".")
@@ -772,7 +777,7 @@ func pgDiagStopped(d *pgDiag, n pgNode, jobs string, now time.Time) {
 		d.Text = "The container stopped"
 		if !e.At.IsZero() {
 			d.Text += " at " + pgHMS(e.At)
-			d.Since = "since " + pgHM(e.At) + " · " + pgAge(now.Sub(e.At))
+			d.Since = "since " + pgHM(e.At, now) + " · " + pgAge(now.Sub(e.At))
 		}
 		d.Text += fmt.Sprintf(" with exit code %d: %s.", e.Code, pgExitText(*e))
 		fact := pgExitShort(*e)
@@ -820,7 +825,7 @@ func pgDiagSlurm(sn store.Snapshot, d *pgDiag, n pgNode, now time.Time) {
 func pgSinceChange(sn store.Snapshot, n pgNode, source string, now time.Time) string {
 	changes := sn.Changes(n.Realm, n.Cluster, n.Short)
 	if i := slices.IndexFunc(changes, func(c store.Change) bool { return c.Source == source }); i >= 0 {
-		return "since " + pgHM(changes[i].At) + " · " + pgAge(now.Sub(changes[i].At))
+		return "since " + pgHM(changes[i].At, now) + " · " + pgAge(now.Sub(changes[i].At))
 	}
 	return "since before sind ui started"
 }

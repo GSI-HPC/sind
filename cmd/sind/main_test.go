@@ -81,7 +81,7 @@ func TestMain(m *testing.M) {
 	case "main":
 		main()
 	case "wait":
-		ctx, _ := interruptContext()
+		ctx, _ := interruptContext(uiChild())
 		fmt.Println("ready")
 		<-ctx.Done()
 		fmt.Println("cancelled:", ctx.Err())
@@ -280,6 +280,43 @@ func TestSecondInterruptEndsTheProcess(t *testing.T) {
 	require.True(t, ok)
 	assert.True(t, status.Signaled(), "the process ended with %v, want it killed by SIGINT", exitErr)
 	assert.Equal(t, syscall.SIGINT, status.Signal())
+}
+
+// TestSecondInterruptSparesAChildOfUI checks that a command that sind ui
+// started ignores the interrupts after the first: the kernel sends it
+// SIGINT again when sind ui dies, and a second one must not end its
+// rollback.
+func TestSecondInterruptSparesAChildOfUI(t *testing.T) {
+	t.Parallel()
+	cmd, _ := child(t, "wait")
+	cmd.Env = append(cmd.Env, "TRACESTATE=sind=ui")
+	stdout, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+	lines := bufio.NewScanner(stdout)
+	expect := func(want string) {
+		t.Helper()
+		if !lines.Scan() || lines.Text() != want {
+			_ = cmd.Process.Kill()
+			t.Fatalf("the process said %q, want %q", lines.Text(), want)
+		}
+	}
+
+	expect("ready")
+	require.NoError(t, cmd.Process.Signal(os.Interrupt))
+	expect("cancelled: context canceled")
+	for range 3 {
+		require.NoError(t, cmd.Process.Signal(os.Interrupt))
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	select {
+	case err := <-done:
+		t.Fatalf("a later SIGINT ended the child of sind ui: %v", err)
+	case <-time.After(500 * time.Millisecond):
+	}
+	require.NoError(t, cmd.Process.Kill())
+	require.Error(t, <-done, "the child ends by the kill")
 }
 
 // TestInterruptExits130 checks that SIGINT, SIGTERM and SIGHUP stop a

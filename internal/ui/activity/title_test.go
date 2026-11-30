@@ -20,12 +20,24 @@ func TestTitleNamesTheNodes(t *testing.T) {
 		return store.Span{Kind: KindStep, Name: name, Children: targets}
 	}
 	workers := step("nodes", nodeTarget("worker-0", "worker"), nodeTarget("worker-1", "worker"), nodeTarget("worker-2", "worker"))
+	// A power command names its targets as sind takes them, with the
+	// cluster (pkg/cluster/power.go).
+	powered := step("stopping", nodeTarget("worker-0.dev", "worker"), nodeTarget("worker-1.dev", "worker"), nodeTarget("worker-2.dev", "worker"))
 	for name, tc := range map[string]struct {
 		root store.Span
 		want string
 	}{
 		"a power command names its nodes": {
-			store.Span{Name: "power reboot", Node: "dev", Children: []store.Span{workers}}, "power reboot worker-[0-2].dev",
+			store.Span{Name: "power reboot", Node: "dev", Children: []store.Span{powered}}, "power reboot worker-[0-2].dev",
+		},
+		"a power command of the default cluster": {
+			store.Span{Name: "power reboot", Node: "default", Children: []store.Span{step("stopping", nodeTarget("worker-0", "worker"), nodeTarget("worker-1", "worker"))}}, "power reboot worker-[0-1]",
+		},
+		"the readiness of --wait names the same nodes": {
+			store.Span{Name: "create worker", Node: "dev", Children: []store.Span{
+				step("nodes", nodeTarget("worker-3", "worker"), nodeTarget("worker-4", "worker")),
+				step("readiness", nodeTarget("worker-3.dev", "worker"), nodeTarget("worker-4.dev", "worker")),
+			}}, "create worker worker-[3-4].dev",
 		},
 		"create worker names the new one": {
 			store.Span{Name: "create worker", Node: "legacy", Children: []store.Span{
@@ -42,7 +54,12 @@ func TestTitleNamesTheNodes(t *testing.T) {
 			store.Span{Name: "power on", Node: "dev", Children: []store.Span{step("mesh", store.Span{Kind: KindTarget, Name: "dns", Node: "dns"})}}, "power on dev",
 		},
 		"nodes of several clusters": {
-			store.Span{Name: "power on", Node: "dev,legacy", Children: []store.Span{workers}}, "power on dev,legacy",
+			store.Span{Name: "power on", Node: "dev,legacy", Children: []store.Span{
+				step("starting", nodeTarget("worker-0.dev", "worker"), nodeTarget("worker-1.dev", "worker"), nodeTarget("worker-0.legacy", "worker")),
+			}}, "power on worker-[0-1].dev,worker-0.legacy",
+		},
+		"nodes of several clusters before the log names them": {
+			store.Span{Name: "power on", Node: "dev,legacy"}, "power on dev,legacy",
 		},
 		"a command of the cluster": {
 			store.Span{Name: "create cluster", Node: "dev", Children: []store.Span{workers}}, "create cluster dev",
@@ -61,18 +78,11 @@ func TestNodeNamesOnce(t *testing.T) {
 	assert.Equal(t, []string{"worker-1", "worker-0"}, NodeNames(root))
 }
 
-func TestFoldNodes(t *testing.T) {
-	assert.Equal(t, "worker-[0-1].dev", FoldNodes("dev", []string{"worker-1", "worker-0"}))
-	assert.Equal(t, "controller.dev,worker-0.dev", FoldNodes("dev", []string{"controller", "worker-0"}))
-	assert.Equal(t, "w1,w01", FoldNodes("default", []string{"w1", "w01"}), "names that fold to fewer nodes stay one by one")
-	assert.Equal(t, "a[b", FoldNodes("default", []string{"a[b"}), "no node set")
-}
-
 func TestReducerTitleAndCommand(t *testing.T) {
 	r := NewReducer(5)
 	r.Take(ev("start", runA, "2026-01-01T00:00:00Z", `"span":"r1","kind":"command","name":"power reboot","node":"dev"`))
 	r.Take(ev("start", runA, "2026-01-01T00:00:01Z", `"span":"s1","parent":"r1","kind":"step","name":"stopping"`))
-	r.Take(ev("start", runA, "2026-01-01T00:00:01Z", `"span":"t1","parent":"s1","kind":"target","name":"worker-4","node":"worker-4","role":"worker"`))
+	r.Take(ev("start", runA, "2026-01-01T00:00:01Z", `"span":"t1","parent":"s1","kind":"target","name":"worker-4.dev","node":"worker-4.dev","role":"worker"`))
 	run := r.Runs()[0]
 	assert.Equal(t, "power reboot worker-4.dev", run.Title)
 	assert.Equal(t, "power reboot dev", run.Command)

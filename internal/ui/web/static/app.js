@@ -112,7 +112,9 @@
   // holds its actions and fills the banner #conn, which says how old the
   // page is. A request for the page tells whether sind ui is down or was
   // started again, which ends every session.
-  const conn = { since: 0, timer: 0, shown: false, restarted: false };
+  // slept is when the streams of a hidden tab went to sleep: what the page
+  // shows is from then, until a stream opens again.
+  const conn = { since: 0, timer: 0, shown: false, restarted: false, slept: 0 };
   const lostAfter = 1500;
 
   function app() { return document.querySelector('.app'); }
@@ -168,20 +170,52 @@
     }, () => { if (retry) toast('sind ui does not answer yet.'); });
   }
 
+  // A request that sind ui refuses with 403 has no session: sind ui was
+  // started again, or a later visit of its address signed this browser in
+  // anew, and the page still sends the CSRF token of the session it began
+  // with. htmx swaps no 4xx answer, so the banner says it; a reload of the
+  // page takes the new session.
+  function sessionEnded() {
+    fetch(location.href, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' }).then(r => {
+      if (r.status === 403) { showRestarted(); return; }
+      const reload = el('a', 'btn sm', 'Reload');
+      reload.href = location.href;
+      banner('This page\'s session ended.', 'This browser signed in to sind ui again. Reload the page to go on.', reload);
+      say('This page\'s session ended. Reload the page to go on.');
+    }, () => {});
+  }
+  // A dialog that the server refuses to open, as for a link that names
+  // more than it takes, says why in a toast: htmx swaps no answer of an
+  // error into the layer, and the click would else do nothing visible.
+  document.addEventListener('htmx:responseError', ev => {
+    const det = ev.detail || {};
+    const xhr = det.xhr;
+    if (xhr && xhr.status === 403) {
+      sessionEnded();
+      return;
+    }
+    const target = det.target;
+    if (xhr && target instanceof Element && target.id === 'layer') {
+      const plain = (xhr.getResponseHeader('Content-Type') || '').startsWith('text/plain');
+      const why = plain ? (xhr.responseText || '').trim().split('\n')[0] : '';
+      toast(why ? 'The dialog did not open: ' + why : 'The dialog did not open (HTTP ' + xhr.status + ').');
+    }
+  });
+
   function connLost() {
     setLive(false);
     // Each new try of the stream that fails asks again whether sind ui
     // was started again.
     if (conn.shown) probe(false);
     if (conn.since) return;
-    conn.since = Date.now();
+    conn.since = conn.slept || Date.now();
     conn.timer = setTimeout(showLost, lostAfter);
   }
 
   function connBack() {
     setLive(true);
     clearTimeout(conn.timer);
-    conn.since = 0;
+    conn.since = conn.slept = 0;
     if (!conn.shown) return;
     conn.shown = false;
     const a = app();
@@ -232,12 +266,16 @@
 
   // A control's identity leaves out what live updates change, such as the
   // count of a link or the state in a name: a link stays the same link
-  // while its count goes up. Only a control with nothing stable to go by
-  // is known by its text.
+  // while its count goes up. The values of the data attributes in
+  // dataKeys name what a control is for, as the node of a checkbox or of a
+  // Copy ssh button in a row of the Nodes tab, so that the same control
+  // of another row is another control. Only a control with nothing stable
+  // to go by is known by its text.
   const keys = ['id', 'name', 'href', 'type', 'value', 'action', 'hx-get', 'hx-post', 'hx-delete', 'for'];
+  const dataKeys = ['data-pg-sel', 'data-pg-copy-text'];
 
   function ident(e) {
-    const parts = keys.map(k => e.getAttribute(k) || '');
+    const parts = keys.concat(dataKeys).map(k => e.getAttribute(k) || '');
     Array.from(e.attributes).forEach(at => { if (at.name.startsWith('data-')) parts.push(at.name); });
     const known = parts.some(p => p && p !== 'button' && p !== 'submit');
     return [e.tagName].concat(parts, known ? [] : [text(e).slice(0, 80)]).join('|');
@@ -399,6 +437,8 @@
       sleepTimer = 0;
       if (keepLive()) return;
       asleep = true;
+      // A stream that is lost already keeps the time it was lost.
+      if (!conn.since) conn.slept = Date.now();
       for (const s of sources) s.sleep();
       document.dispatchEvent(new Event('sind:sleep'));
     }, sleepAfter);

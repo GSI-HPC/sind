@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	// maxRuns is how many runs Follow keeps, the newest.
-	maxRuns = 200
+	// MaxRuns is how many runs Follow keeps, the newest.
+	MaxRuns = 200
 	// activeEvery is how often Follow reads the log while a run goes on,
 	// and idleEvery how often otherwise.
 	activeEvery = 50 * time.Millisecond
@@ -34,7 +34,7 @@ const (
 // again: Follow logs its error once to log and sets it as st's RunsErr
 // until the log can be read again.
 func Follow(ctx context.Context, st *store.Store, path string, log *slog.Logger) {
-	follow(ctx, st, path, log, maxRuns, activeEvery, idleEvery, StaleAfter)
+	follow(ctx, st, path, log, MaxRuns, activeEvery, idleEvery, StaleAfter)
 }
 
 // follow is Follow with the number of runs it keeps, its two intervals and

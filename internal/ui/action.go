@@ -6,12 +6,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/GSI-HPC/go-clikit/fsutil"
@@ -47,6 +49,11 @@ type actState struct {
 	images *actImages
 	// workers knows the sizes of worker containers; nil knows none.
 	workers *actWorkers
+	// retries maps a task that Try again ran again to the task that it
+	// started, so that a second Try again of it, as from a double click or
+	// another tab, follows that task instead of running the command again.
+	retryMu sync.Mutex
+	retries map[string]string
 }
 
 // The seams of Setup; tests replace them.
@@ -78,6 +85,18 @@ func actBinaryCheck(exe string) (func() error, error) {
 // actGrace is how long sind ui, when it stops, waits for the commands it
 // started to roll back before it kills them.
 const actGrace = 60 * time.Second
+
+// actWaiting returns what sind ui says to w when it stops while commands
+// run: a user who sees nothing presses Ctrl-C again.
+func actWaiting(w io.Writer) func(n int, grace time.Duration) {
+	return func(n int, grace time.Duration) {
+		what := fmt.Sprintf("%d commands", n)
+		if n == 1 {
+			what = "1 command"
+		}
+		_, _ = fmt.Fprintf(w, "Waiting up to %s for %s to roll back.\n", grace, what)
+	}
+}
 
 // actSaveFile writes data to path for its owner alone, creating the
 // directory for the owner alone too. A file that exists keeps its mode.
@@ -123,6 +142,7 @@ func actService() Service {
 			home, _ := actHome()
 			r := run.New(run.Config{
 				Exec: env.Exec, Store: env.Store, Binary: exe, Environ: actEnviron, Check: check,
+				Waiting: actWaiting(env.Opts.Stderr),
 				Refresh: func(realm string) {
 					if refresh, ok := env.Get(ColRefreshKey).(func(string)); ok {
 						refresh(realm)

@@ -70,16 +70,18 @@ func CheckMemory(field, s string) error {
 }
 
 // tmpSizePattern matches the size option of a tmpfs mount as the kernel
-// reads it: a number of bytes with an optional unit k, m, g, t, p or e
-// (powers of 1024, either case), or a percentage of the host's RAM.
-var tmpSizePattern = regexp.MustCompile(`^\d+([kKmMgGtTpPeE%])?$`)
+// reads it: a decimal number of bytes with an optional unit k, m, g, t, p
+// or e (powers of 1024, either case), or a percentage of the host's RAM.
+// The kernel reads a number with a leading zero as octal (memparse), so
+// 010m would be 8 MiB, and 08m no size at all: such a number is refused.
+var tmpSizePattern = regexp.MustCompile(`^(?:0|[1-9][0-9]*)([kKmMgGtTpPeE%])?$`)
 
 // CheckTmpSize reports whether s is a valid size of a node's /tmp tmpfs,
 // which sind passes to the kernel as the mount's size option; empty stands
 // for the default. field names the value in the error.
 func CheckTmpSize(field, s string) error {
 	if s != "" && !tmpSizePattern.MatchString(s) {
-		return fmt.Errorf("invalid %s %q: want a whole number with an optional unit k, m, g, t, p or e, or a percentage, e.g. 256m", field, s)
+		return fmt.Errorf("invalid %s %q: want a decimal number without a leading zero, with an optional unit k, m, g, t, p or e, or a percentage, e.g. 256m", field, s)
 	}
 	return nil
 }

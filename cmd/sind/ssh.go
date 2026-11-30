@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"slices"
@@ -388,6 +389,31 @@ func completeExecClusterArg(cmd *cobra.Command, args []string, toComplete string
 func dockerExec(cmd *cobra.Command, args []string) error {
 	dockerCmd := exec.CommandContext(cmd.Context(), "docker", args...)
 	dockerCmd.Stdin = cmd.InOrStdin()
+	return runDocker(cmd, dockerCmd)
+}
+
+// dockerExecTied runs a docker command as dockerExec does, for a command
+// in a node that docker.TiedExecArgs ties to the docker CLI: docker's
+// standard input is a pipe that sind keeps open, without data, until
+// docker ends. When docker ends, also when Ctrl-C or the context kills it,
+// the daemon closes the exec's standard input, and the shell in the node
+// kills the command.
+func dockerExecTied(cmd *cobra.Command, args []string) error {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return fmt.Errorf("creating docker's standard input: %w", err)
+	}
+	defer func() { _ = w.Close() }()
+	dockerCmd := exec.CommandContext(cmd.Context(), "docker", args...)
+	dockerCmd.Stdin = r // a file: docker gets it, and no goroutine copies it
+	err = runDocker(cmd, dockerCmd)
+	_ = r.Close()
+	return err
+}
+
+// runDocker runs dockerCmd with the cobra command's stdout and stderr, and
+// returns a *childExitError when docker exits non-zero.
+func runDocker(cmd *cobra.Command, dockerCmd *exec.Cmd) error {
 	dockerCmd.Stdout = cmd.OutOrStdout()
 	dockerCmd.Stderr = cmd.ErrOrStderr()
 	err := dockerCmd.Run()

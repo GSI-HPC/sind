@@ -235,7 +235,16 @@ func TestSync(t *testing.T) {
 	require.NoError(t, m.Sync(t.Context(), "second\n"))
 	assert.Equal(t, "second\n", f.containers["sind-alloy"].files[AlloyConfigPath])
 	last := f.execs[len(f.execs)-1]
-	assert.Equal(t, []string{"sind-grafana", "curl", "-fsS", "--max-time", "30", "-X", "POST", "-o", "/dev/null", "http://sind-alloy:12345/-/reload"}, last)
+	assert.Equal(t, []string{"sind-grafana", "curl", "-sS", "--max-time", "30", "-w", "\n%{http_code}", "-X", "POST", "http://sind-alloy:12345/-/reload"}, last)
+
+	// Alloy says why it refuses a configuration in the body of its answer.
+	f.answers["http://sind-alloy:12345/-/reload"] = "error during the initial load: /etc/alloy/sind.alloy:3:1: unrecognized attribute name \"x\"\n\n400"
+	err = m.Sync(t.Context(), "third\n")
+	require.EqualError(t, err, `reloading Alloy configuration: HTTP 400: error during the initial load: /etc/alloy/sind.alloy:3:1: unrecognized attribute name "x"`)
+	f.answers["http://sind-alloy:12345/-/reload"] = "\n503"
+	err = m.Sync(t.Context(), "third\n")
+	require.EqualError(t, err, "reloading Alloy configuration: HTTP 503")
+	delete(f.answers, "http://sind-alloy:12345/-/reload")
 
 	f.down["http://sind-alloy:12345/-/reload"] = true
 	err = m.Sync(t.Context(), "third\n")

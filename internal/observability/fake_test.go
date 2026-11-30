@@ -31,7 +31,8 @@ type fakeContainer struct {
 // fakeDocker is a stateful stand-in for the docker CLI: containers,
 // volumes, the files copied into containers, and the curl and sh calls
 // run in them. Calls whose joined arguments start with a key of fail get
-// that result; curl calls whose URL is in down fail.
+// that result; curl calls whose URL is in down fail, and those whose URL
+// is in answers print that answer, else a POST answers HTTP 200.
 type fakeDocker struct {
 	t          *testing.T
 	mu         sync.Mutex
@@ -39,6 +40,7 @@ type fakeDocker struct {
 	volumes    map[string]map[string]string
 	fail       map[string]mock.Result
 	down       map[string]bool
+	answers    map[string]string
 	execs      [][]string
 	journals   map[string]bool // the directories of the journal volume
 }
@@ -51,6 +53,7 @@ func newFakeDocker(t *testing.T) (*fakeDocker, *docker.Client) {
 		volumes:    map[string]map[string]string{},
 		fail:       map[string]mock.Result{},
 		down:       map[string]bool{},
+		answers:    map[string]string{},
 		journals:   map[string]bool{},
 	}
 	m := &mock.Executor{OnCall: f.onCall}
@@ -147,6 +150,12 @@ func (f *fakeDocker) onCall(args []string, stdin string) mock.Result {
 		f.execs = append(f.execs, args[1:])
 		if args[2] == "curl" && f.down[args[len(args)-1]] {
 			return mock.Result{Stderr: "curl: (7) Failed to connect\n", Err: f.exitErr()}
+		}
+		if answer, ok := f.answers[args[len(args)-1]]; ok {
+			return mock.Result{Stdout: answer}
+		}
+		if args[2] == "curl" && slices.Contains(args, "POST") {
+			return mock.Result{Stdout: "\n200"}
 		}
 		if slices.Contains(args, journalCheckScript) && f.journals[args[len(args)-1]] {
 			return mock.Result{Stdout: "found\n"}

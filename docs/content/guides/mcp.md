@@ -92,7 +92,7 @@ The `sind_get_*` tools and `sind_doctor` always return JSON: the server runs the
 
 Each tool call returns the command's stdout, stderr and exit status (`exitCode`). A call whose arguments or flags sind rejects exits `2`, a flag in `args` among them, and `sind_exec` returns the exit status of the command it ran. A call whose command exits non-zero is also marked as an error (`isError: true`); see [Exit Status]({{< relref "/usage/exit-status" >}}). Of a stdout or stderr longer than 2 MiB, a call returns the first and the last MiB, with a line `[N bytes truncated]` between them, so give `sind_logs` a `tail` for a long log. A flag the tool does not have fails the validation of the call's input before sind runs, with an error result and no `exitCode`.
 
-A client that cancels a call of a read-only tool or of `sind_exec` gets its answer at once: the server stops the sind process and the docker command it runs. The command `sind_exec` started in the node runs on until it ends, since Docker cannot stop it, so bound a long one with `timeout`, as in `"args": ["--", "timeout", "60", "srun", "hostname"]`. A cancelled call of a tool that changes state stops as Ctrl-C stops sind: it stops waiting for another command's realm lock at once, rolls back a create that has begun, and answers when it has, with exit status `130`.
+A client that cancels a call of a read-only tool or of `sind_exec` gets its answer at once: the server stops the sind process and the docker command it runs. The command `sind_exec` started in the node runs on until it ends, since Docker cannot stop it, so bound a long one with `timeout`, as in `"args": ["--", "timeout", "60", "srun", "hostname"]`. A cancelled call of a tool that changes state stops as Ctrl-C stops sind: it stops waiting for another command's realm lock at once, rolls back a create that has begun, and answers when it has, with exit status `130`. A server that you stop ends its running calls in the same way, and exits when they have ended. With `sind mcp stream`, a client that loses its connection does not cancel its calls, as it can resume the stream: they run on until they end.
 
 To see the full list:
 
@@ -140,6 +140,8 @@ For example, with Claude Code:
 claude mcp add --transport http sind http://127.0.0.1:8080/ \
   --header "Authorization: Bearer $(cat ~/.local/state/sind/mcp-token)"
 ```
+
+The file holds the token of one stream: a second stream that runs at the same time, for example for another realm on another port, fails unless you set `SIND_MCP_TOKEN` for it.
 
 Set `SIND_MCP_TOKEN` (printable ASCII, no spaces, at least 16 characters) to keep one token across restarts, for example from a password manager: `SIND_MCP_TOKEN=$(openssl rand -hex 32) sind mcp stream`. The token travels in clear text over HTTP, so pass `--host 0.0.0.0` (all interfaces) only on a network you trust, or put a TLS proxy in front of the stream. `sind mcp start` (stdio) needs no token: only the program that started it can talk to it.
 

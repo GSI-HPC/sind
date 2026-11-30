@@ -16,6 +16,7 @@ import (
 	"github.com/GSI-HPC/go-clikit/cobratree"
 	"github.com/GSI-HPC/sind/internal/mock"
 	"github.com/GSI-HPC/sind/internal/testutil"
+	"github.com/GSI-HPC/sind/pkg/docker"
 	"github.com/GSI-HPC/sind/pkg/state"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
@@ -326,6 +327,23 @@ func dockerArgs(t *testing.T, stdin io.Reader, stdout io.Writer, args ...string)
 	data, err := os.ReadFile(file)
 	require.NoError(t, err)
 	return strings.Split(string(data), "\n")
+}
+
+// TestLogs_DockerArgs checks that logs ties a follow of a service's journal
+// to the docker CLI, and runs the others as they are.
+func TestLogs_DockerArgs(t *testing.T) {
+	for name, tc := range map[string]struct{ args, want []string }{
+		"follow": {[]string{"logs", "--follow", "submitter", "munge"},
+			docker.TiedExecArgs("sind-default-submitter", "journalctl", "-u", "munge", "--follow")},
+		"no follow": {[]string{"logs", "submitter", "munge"},
+			[]string{"exec", "sind-default-submitter", "journalctl", "-u", "munge"}},
+		"container follow": {[]string{"logs", "--follow", "submitter"},
+			[]string{"logs", "--follow", "sind-default-submitter"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.Equal(t, tc.want, dockerArgs(t, noStdin(t), io.Discard, tc.args...))
+		})
+	}
 }
 
 func TestUser_DockerArgs(t *testing.T) {

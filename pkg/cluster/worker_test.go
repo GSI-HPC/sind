@@ -44,6 +44,7 @@ type nodeInspect struct {
 	Labels     docker.Labels
 	Networks   map[docker.NetworkName]string
 	HostConfig docker.HostConfig
+	Mounts     []docker.Mount
 }
 
 // nodeInspectJSON builds the docker inspect output for a node container,
@@ -64,6 +65,7 @@ func nodeInspectJSON(t *testing.T, name string, n nodeInspect) string {
 		"State":           map[string]string{"Status": cmp.Or(n.Status, "running")},
 		"Config":          map[string]any{"Labels": n.Labels},
 		"HostConfig":      n.HostConfig,
+		"Mounts":          n.Mounts,
 		"NetworkSettings": map[string]any{"Networks": nets},
 	}})
 	require.NoError(t, err)
@@ -760,7 +762,8 @@ func TestWorkerAdd_SettingLabelsOfTheImage(t *testing.T) {
 	}{
 		{"shows through", docker.Labels{LabelDataHostPath: "/"},
 			mock.Result{Stdout: `{"id":"` + testControllerImageID + `","labels":{"sind.data.hostpath":"/"}}`},
-			`controller label sind.data.hostpath="/" can come from its image ` + testControllerImageID + `, not from sind: refusing to give it to new workers`, false},
+			`controller label sind.data.hostpath="/" can come from its image ` + testControllerImageID + `, not from sind, ` +
+				`and the controller's mounts do not match it: refusing to give it to new workers; create the cluster again with this sind`, false},
 		{"set by sind", docker.Labels{LabelDataHostPath: "", LabelUsers: "alice:1000:1000"},
 			mock.Result{Stdout: `{"id":"` + testControllerImageID + `","labels":{"sind.data.hostpath":"/","sind.users":"root:0:0"}}`},
 			"", true},
@@ -788,6 +791,69 @@ func TestWorkerAdd_SettingLabelsOfTheImage(t *testing.T) {
 			}
 			assert.Equal(t, tt.wantCreated, countCalls(m.Calls, "create") > 0)
 		})
+	}
+}
+
+// TestWorkerAdd_ImageOfASindNode checks that a cluster whose image was
+// made from a sind node with docker commit, and so has sind's own setting
+// labels, gets new workers: the controller's mounts agree with them.
+func TestWorkerAdd_ImageOfASindNode(t *testing.T) {
+	labels := testControllerLabels()
+	labels[LabelRealm] = "sind"
+	labels[LabelDataMountPath] = DefaultDataMountPath
+	labels[LabelIdentity] = string(config.IdentityLocal)
+	imageInspect := []string{"image", "inspect", "--format", `{"id":{{json .Id}},"labels":{{json .Config.Labels}}}`, testControllerImageID}
+	base := workerAddOnCall(t)
+	m, _, err := addWorkers(t, func(args []string, stdin string) mock.Result {
+		switch {
+		case slices.Equal(args, imageInspect):
+			return mock.Result{Stdout: `{"id":"` + testControllerImageID + `","labels":{"sind.data.mountpath":"/data","sind.identity":"local"}}`}
+		case len(args) > 1 && args[0] == "inspect" && args[1] == "sind-dev-controller":
+			return mock.Result{Stdout: nodeInspectJSON(t, "sind-dev-controller", nodeInspect{
+				Image: testControllerImageID, Labels: labels,
+				Networks: map[docker.NetworkName]string{"sind-dev-net": "10.0.1.1"},
+				Mounts: []docker.Mount{
+					{Type: docker.MountVolume, Name: "sind-dev-data", Destination: DefaultDataMountPath},
+					{Type: docker.MountVolume, Name: "sind-dev-munge", Destination: "/etc/munge"},
+				},
+			})}
+		}
+		return base(args, stdin)
+	}, WorkerAddOptions{ClusterName: "dev", Count: 1})
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, countCalls(m.Calls, "create"))
+}
+
+func TestSettingMounted(t *testing.T) {
+	labels := docker.Labels{LabelRealm: "sind", LabelCluster: "dev", LabelDataMountPath: "/work"}
+	data := docker.Mount{Type: docker.MountBind, Source: "/srv/dev", Destination: "/work"}
+	home := docker.Mount{Type: docker.MountVolume, Name: "sind-dev-home", Destination: "/home"}
+	munge := docker.Mount{Type: docker.MountVolume, Name: "sind-dev-munge", Destination: "/etc/munge"}
+	cvmfsVol := docker.Mount{Type: docker.MountVolume, Name: "cvmfs", Destination: "/cvmfs"}
+	cvmfsHost := docker.Mount{Type: docker.MountBind, Source: "/cvmfs", Destination: "/cvmfs"}
+	for _, tt := range []struct {
+		key, v string
+		mounts []docker.Mount
+		want   bool
+	}{
+		{LabelDataHostPath, "/srv/dev", []docker.Mount{data}, true},
+		{LabelDataHostPath, "/", []docker.Mount{data}, false},
+		{LabelDataMountPath, "/work", []docker.Mount{data}, true},
+		{LabelDataMountPath, "/data", []docker.Mount{data}, false},
+		{LabelCVMFS, "volume", []docker.Mount{cvmfsVol}, true},
+		{LabelCVMFS, "volume", []docker.Mount{cvmfsHost}, false},
+		{LabelCVMFS, "hostPath", []docker.Mount{cvmfsHost}, true},
+		{LabelCVMFS, "hostPath", []docker.Mount{cvmfsVol}, false},
+		{LabelUsers, "alice:1000:1000", []docker.Mount{home}, true},
+		{LabelGroups, "lab:2000", nil, false},
+		{LabelIdentity, "local", []docker.Mount{munge}, true},
+		{LabelIdentity, "nssSlurm", nil, false},
+		{LabelIdentity, "clientIds", nil, true},
+		{LabelIdentity, "clientIds", []docker.Mount{munge}, false},
+	} {
+		c := &docker.ContainerInfo{Labels: labels, Mounts: tt.mounts}
+		assert.Equal(t, tt.want, settingMounted(c, tt.key, tt.v), "%s=%s", tt.key, tt.v)
 	}
 }
 
@@ -1456,7 +1522,7 @@ func TestWorkerAddOptions_Check(t *testing.T) {
 		{"valid", WorkerAddOptions{Image: "img:1", Pull: true, CPUs: 2, CapAdd: []string{"SYS_ADMIN"}, Devices: []string{"/dev/fuse"}}, "", ""},
 		{"negative cpus", WorkerAddOptions{CPUs: -1}, "CPUs", "WorkerAddOptions.CPUs must not be negative, got -1"},
 		{"memory", WorkerAddOptions{Memory: "bogus"}, "Memory", `invalid WorkerAddOptions.Memory "bogus": want a number with an optional unit b, k, m, g, t or p, e.g. 512m or 1.5g`},
-		{"tmp size", WorkerAddOptions{TmpSize: "1x"}, "TmpSize", `invalid WorkerAddOptions.TmpSize "1x": want a whole number with an optional unit k, m, g, t, p or e, or a percentage, e.g. 256m`},
+		{"tmp size", WorkerAddOptions{TmpSize: "1x"}, "TmpSize", `invalid WorkerAddOptions.TmpSize "1x": want a decimal number without a leading zero, with an optional unit k, m, g, t, p or e, or a percentage, e.g. 256m`},
 		{"pull without image", WorkerAddOptions{Pull: true}, "Pull", "WorkerAddOptions.Pull needs WorkerAddOptions.Image: without one, new workers run the image of the cluster's newest worker, by ID"},
 		{"cap-add", WorkerAddOptions{CapAdd: []string{"NOT_A_CAP"}}, "CapAdd", `unknown capability "NOT_A_CAP" in WorkerAddOptions.CapAdd`},
 		{"cap-drop", WorkerAddOptions{CapDrop: []string{"net_raw"}}, "CapDrop", `unknown capability "net_raw" in WorkerAddOptions.CapDrop`},

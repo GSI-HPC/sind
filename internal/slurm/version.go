@@ -20,7 +20,11 @@ func DiscoverVersion(ctx context.Context, dc *docker.Client, image string) (stri
 	if err != nil {
 		return "", fmt.Errorf("running slurmctld -V: %w", err)
 	}
-	return parseVersion(stdout)
+	v, err := parseVersion(stdout)
+	if err != nil {
+		return "", fmt.Errorf("slurmctld -V: %w", err)
+	}
+	return v, nil
 }
 
 // versionPattern is the form of a Slurm version: three numbers and, for a
@@ -28,13 +32,14 @@ func DiscoverVersion(ctx context.Context, dc *docker.Client, image string) (stri
 // it in a label and prints it in tables, so nothing else is accepted.
 var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`)
 
-// parseVersion extracts the version from slurmctld -V output.
+// parseVersion extracts the version from the output of slurmctld -V or
+// slurmd -V, whose callers name the daemon in the error.
 // Expected format: "slurm 25.11.0\n".
 func parseVersion(output string) (string, error) {
 	trimmed := strings.TrimSpace(output)
 	parts := strings.SplitN(trimmed, " ", 2)
 	if len(parts) != 2 || parts[0] != "slurm" || !versionPattern.MatchString(parts[1]) {
-		return "", fmt.Errorf("unexpected slurmctld -V output: %q", output)
+		return "", fmt.Errorf("unexpected output: %q", output)
 	}
 	return parts[1], nil
 }

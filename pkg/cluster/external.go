@@ -128,7 +128,8 @@ func realmNetworks(ctx context.Context, client *docker.Client, meshMgr *mesh.Man
 }
 
 // inspectExternal inspects the named containers and fails for one that does
-// not exist or is sind's own.
+// not exist or is sind's own. A container named twice, by name or by ID,
+// comes back once, the first time.
 func inspectExternal(ctx context.Context, client *docker.Client, names []docker.ContainerName) ([]*docker.ContainerInfo, error) {
 	infos, err := client.InspectContainers(ctx, names...)
 	if docker.IsNotFound(err) {
@@ -142,7 +143,12 @@ func inspectExternal(ctx context.Context, client *docker.Client, names []docker.
 			return nil, fmt.Errorf("%s is a sind container", info.Name)
 		}
 	}
-	return infos, nil
+	seen := make(map[docker.ContainerID]bool, len(infos))
+	return slices.DeleteFunc(infos, func(info *docker.ContainerInfo) bool {
+		dup := seen[info.ID]
+		seen[info.ID] = true
+		return dup
+	}), nil
 }
 
 // missingContainer names the first of names that is not a container, for
@@ -168,7 +174,7 @@ func missingContainer(ctx context.Context, client *docker.Client, names []docker
 // so that a cluster create does not add a network meanwhile.
 //
 // The attaching is the progress step "connecting", with a target for each
-// container, named by it and announced queued before the first runs; one
+// container, one for a container named twice, named by it and announced queued before the first runs; one
 // that joins every network already is skipped as "connected". The first
 // container that fails ends the step, and the targets not yet tried end
 // canceled with it.

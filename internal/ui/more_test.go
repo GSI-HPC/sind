@@ -622,10 +622,15 @@ func TestMoreDoctorCheck(t *testing.T) {
 
 func TestMoreDoctorCount(t *testing.T) {
 	assert.Equal(t, NavCount{}, moreDoctorCount(store.Snapshot{}, "", time.Time{}))
+	// The first check runs: it has no result yet.
+	assert.Equal(t, NavCount{}, moreDoctorCount(store.Snapshot{Doctor: &store.DoctorReport{Running: true}}, "", time.Time{}))
 	ok := &store.DoctorReport{Checks: []store.DoctorCheck{{Status: "ok"}}}
 	assert.Equal(t, NavCount{Class: "ok", Label: "every host check passed"}, moreDoctorCount(store.Snapshot{Doctor: ok}, "", time.Time{}))
 	warn := &store.DoctorReport{Checks: []store.DoctorCheck{{Status: "ok"}, {Status: "warning"}}}
 	assert.Equal(t, NavCount{Text: "1 warning", Class: "warn", Label: "1 warning"}, moreDoctorCount(store.Snapshot{Doctor: warn}, "", time.Time{}))
+	// A check again keeps the badge of the last one.
+	again := &store.DoctorReport{Running: true, Checks: warn.Checks}
+	assert.Equal(t, NavCount{Text: "1 warning", Class: "warn", Label: "1 warning"}, moreDoctorCount(store.Snapshot{Doctor: again}, "", time.Time{}))
 	bad := &store.DoctorReport{Checks: []store.DoctorCheck{{Status: "warning"}, {Status: "failed"}, {Status: "warning"}}}
 	assert.Equal(t, NavCount{Text: "1 failed", Class: "bad", Label: "1 host check failed, 2 warnings"}, moreDoctorCount(store.Snapshot{Doctor: bad}, "", time.Time{}))
 	worse := &store.DoctorReport{Checks: []store.DoctorCheck{{Status: "failed"}, {Status: "failed"}}}

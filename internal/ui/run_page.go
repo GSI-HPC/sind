@@ -112,8 +112,8 @@ func runPageLoad(v *View) error {
 	rc := newRunCtx(v)
 	if !rc.Found {
 		m := &Miss{
-			What: fmt.Sprintf("The activity log holds no run %s.", id),
-			Hint: "Activity lists the runs that the log holds. sind keeps the log and one older copy.",
+			What: fmt.Sprintf("sind ui shows no run %s.", id),
+			Hint: fmt.Sprintf("sind ui keeps the newest %d runs of the activity log, which Activity lists; the log can hold older ones. sind keeps the log and one older copy.", activity.MaxRuns),
 		}
 		if _, ok := v.Snap.Task(id); ok {
 			m.Links = append(m.Links, MissLink{Label: "Task " + id, URL: "/tasks/" + url.PathEscape(id)})
@@ -284,16 +284,18 @@ func runHeadNoTask(rc runCtx, h *runHead) {
 	if run.Title == "" {
 		return
 	}
-	h.Command = &pgCmd{Label: "What the event log names", Text: action.Quote(action.SindArgv(e.realm, runLogWords(run)...))}
-	h.CmdNote = "Its flags and config are not in the log."
-	if runSource(rc.Snap, run) == runFromUI {
-		h.CmdNote = "sind ui no longer keeps its form, and the log has no flags or config."
+	if words := runLogWords(run); len(words) > 0 {
+		h.Command = &pgCmd{Label: "What the event log names", Text: action.Quote(action.SindArgv(e.realm, words...))}
+		h.CmdNote = "Its flags and config are not in the log."
+		if runSource(rc.Snap, run) == runFromUI {
+			h.CmdNote = "sind ui no longer keeps its form, and the log has no flags or config."
+		}
+		add := "add the ones it had."
+		if run.Root.Name == "create cluster" {
+			add = "add them, such as --config FILE."
+		}
+		h.CopyNote = "# The event log keeps no flags of this command; " + add + "\n" + h.Command.Text
 	}
-	add := "add the ones it had."
-	if run.Root.Name == "create cluster" {
-		add = "add them, such as --config FILE."
-	}
-	h.CopyNote = "# The event log keeps no flags of this command; " + add + "\n" + h.Command.Text
 	if e.cluster != "" {
 		h.Back = &runLink{Label: "Open Clusters", Href: "/clusters"}
 		if e.realm != "" {
@@ -333,7 +335,8 @@ func runHeadNoTask(rc runCtx, h *runHead) {
 // runLogWords are the words of the command of a run without a task, as
 // sind takes them, from what the log names: the nodes of a power command
 // or a delete worker, as its title names them, and for a create worker
-// the cluster with --count for the workers it made.
+// the cluster with --count for the workers it made. They are none for a
+// power command or a delete worker whose log names no node yet.
 func runLogWords(run store.Run) []string {
 	words := strings.Fields(cmp.Or(run.Command, run.Title))
 	name := run.Root.Name
@@ -342,7 +345,12 @@ func runLogWords(run store.Run) []string {
 		if n := len(activity.NodeNames(run.Root)); n > 1 {
 			words = append(words, "--count", strconv.Itoa(n))
 		}
-	case (strings.HasPrefix(name, "power ") || name == "delete worker") && run.Command != "":
+	case strings.HasPrefix(name, "power ") || name == "delete worker":
+		if len(activity.NodeNames(run.Root)) == 0 {
+			// Before the log names the nodes, the title names their
+			// clusters, which the command does not take.
+			return nil
+		}
 		words = strings.Fields(run.Title)
 	}
 	return words
@@ -382,7 +390,9 @@ func runLockHolder(rc runCtx) (*runLink, string) {
 // holder ("sind create cluster dev"), can be the command of the run: it
 // has the run's command words, and its words after them name the run's
 // cluster or nodes of it, or are values of flags, as the path of
-// --config.
+// --config. A bare word names a node of the default cluster only where the
+// command takes nodes, a power command or delete worker; else it names a
+// cluster.
 func runNamedBy(r store.Run, line string) bool {
 	words, name := strings.Fields(line), strings.Fields(r.Root.Name)
 	i := -1
@@ -396,10 +406,11 @@ func runNamedBy(r store.Run, line string) bool {
 		return false
 	}
 	rest := words[i+len(name):]
+	takesNodes := strings.HasPrefix(r.Root.Name, "power ") || r.Root.Name == "delete worker"
 	for j, w := range rest {
 		switch {
 		case strings.HasPrefix(w, "-"):
-		case w == r.Root.Node || strings.HasSuffix(w, "."+r.Root.Node), r.Root.Node == config.DefaultClusterName && !strings.Contains(w, "."):
+		case w == r.Root.Node || strings.HasSuffix(w, "."+r.Root.Node), takesNodes && r.Root.Node == config.DefaultClusterName && !strings.Contains(w, "."):
 			return true
 		case j == 0 || !strings.HasPrefix(rest[j-1], "-") || strings.Contains(rest[j-1], "="):
 			// An argument that is no value of a flag names another cluster.

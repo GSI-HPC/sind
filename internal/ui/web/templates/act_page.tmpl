@@ -60,12 +60,12 @@ the run options (act-noyaml). */}}
     <li>Image: {{with .Image}}<span class="mono">{{.}}</span>, as the run pulled it.{{else}}not in the log, so the default.{{end}}</li>
     {{with .OldWait}}<li>Wait: {{.}} → {{$.Retry.NewWaitWord}}, as {{$.Retry.Why}}.</li>{{end}}
     <li>Not in the log: CPUs, memory, /data, users and Slurm lines. They have the defaults of New cluster.</li></ul>
-    <div class="act-inline"><button type="button" class="btn sm" data-act-yaml-start>Start from YAML…</button><a class="btn sm" href="/runs/{{.ID}}">Show the {{.Word}} run</a></div></div>
+    <div class="act-inline"><button type="button" class="btn sm" data-act-yaml-start>Start from YAML…</button><a class="btn sm" href="/runs/{{.ID}}">Show the {{.Word}} run</a></div><span id="act-copy-foot" hidden></span></div>
   <p class="hint act-retry-yaml">Try again runs your YAML in place of the {{.Word}} run {{.ID}}. Run options keep its wait and its pull.</p>
   {{else}}
   <div class="act-tpl act-noyaml" role="group" aria-labelledby="act-h-start">
     {{range .Starts}}<button type="button" class="act-tc" data-act-start="{{.ID}}" data-act-set="{{.Set}}" aria-pressed="{{.On}}">{{template "act-squares" .Squares}}<b>{{.Title}}</b><small>{{.Text}}</small><span class="act-tmeta">{{.Nodes}} nodes</span></button>{{end}}
-    {{if .Copies}}<button type="button" class="act-tc" id="act-copy" data-act-start="copy" data-act-fold="act-copies" aria-expanded="false" aria-controls="act-copies" aria-pressed="{{eq .StartOn "copy"}}">{{template "act-squares" .CopySquares}}<b>Copy a cluster</b><small>The nodes of a cluster you have: {{.CopyNames}}</small><span class="act-tmeta" id="act-copy-foot">{{.CopyFoot}}</span></button>{{end}}
+    {{if .Copies}}<button type="button" class="act-tc" id="act-copy" data-act-start="copy" data-act-fold="act-copies" aria-expanded="false" aria-controls="act-copies" aria-pressed="{{eq .StartOn "copy"}}">{{template "act-squares" .CopySquares}}<b>Copy a cluster</b><small>The nodes of a cluster you have: {{.CopyNames}}</small><span class="act-tmeta" id="act-copy-foot">{{.CopyFoot}}</span></button>{{else}}<span id="act-copy-foot" hidden></span>{{end}}
   </div>
   {{with .Copies}}<div class="act-copies act-noyaml" id="act-copies" role="group" aria-label="Clusters to copy" hidden>{{range .}}<button type="button" class="act-cprow" data-act-start="copy:{{.Realm}}/{{.Name}}" data-act-set="{{.Set}}"><span class="act-cprn"><b class="mono">{{.Name}}</b><small>realm {{.Realm}} · {{.Text}}</small></span></button>{{end}}</div>{{end}}
   <input type="hidden" id="act-start" name="start" value="{{.Val "start"}}">
@@ -234,8 +234,8 @@ page does not have as an error. */}}
 <span class="act-ss" id="act-sum-more" hx-swap-oob="innerHTML">{{.MoreNodes}}</span>
 <div class="act-fmap" id="act-fmap" hx-swap-oob="innerHTML">{{template "pg-files" .Files}}</div>
 <span id="act-start-on" data-start="{{.StartOn}}" hidden hx-swap-oob="true"></span>
-{{if .CopyCard}}<span class="act-tmeta" id="act-copy-foot" hx-swap-oob="innerHTML">{{.CopyFoot}}</span>
-{{end}}<span class="hint act-tot" id="act-tot" hx-swap-oob="innerHTML">{{.Totals}}</span>{{end}}
+<span class="act-tmeta" id="act-copy-foot" hx-swap-oob="innerHTML">{{.CopyFoot}}</span>
+<span class="hint act-tot" id="act-tot" hx-swap-oob="innerHTML">{{.Totals}}</span>{{end}}
 
 {{/* act-pstatus is the status at the foot of the plan, which a phone shows:
 a button that goes to the first problem while the command cannot run, or to
@@ -290,7 +290,7 @@ start, heads the plan and keeps the rest of it. */}}
 {{range .Lines}}{{.}}
 {{end}}{{end}}</pre></div>{{end}}
 <ul class="act-plist" aria-label="Checks">
-  {{with .NameOK}}<li><span class="pg-ck y" aria-hidden="true">✓</span><span>Name <span class="mono tok">{{$p.Form.Get "name"}}</span> is free in realm <span class="mono tok">{{$p.Realm}}</span>.</span></li>{{end}}
+  {{with .NameOK}}<li><span class="pg-ck y" aria-hidden="true">✓</span><span>Name <span class="mono tok">{{$p.NewName}}</span> is free in realm <span class="mono tok">{{$p.Realm}}</span>.</span></li>{{end}}
   {{$many := gt (len .Cmd.Images) 1}}{{range .Cmd.Images}}<li>{{if .Version}}<span class="pg-ck y" aria-hidden="true">✓</span><span>Image <span class="mono tok">{{$p.ImageShort .Image}}</span>{{if $many}} <small>({{.Of}})</small>{{end}} has Slurm {{.Version}}{{if .Checked}}, as a check found{{end}}.{{if .Moves}} Create pulls it first, so this can change.{{end}}</span>
     {{else}}<span class="pg-ck" aria-hidden="true">·</span><span>Image <span class="mono tok">{{$p.ImageShort .Image}}</span>{{if $many}} <small>({{.Of}})</small>{{end}}: {{$p.ImageLine .}}{{if .CanCheck}} <button type="button" class="btn sm" hx-post="/actions/create-cluster/check" hx-vals="{{$p.CheckVals .Image}}" hx-target="#act-preview" hx-swap="innerHTML" hx-disabled-elt="this">Check image</button>{{end}}</span>{{end}}</li>{{end}}
   {{range .NoteParts}}<li><span class="pg-ck" aria-hidden="true">·</span><span>{{range .}}{{if .Mono}}<span class="mono">{{template "pg-pieces" .Pieces}}</span>{{else}}{{.Text}}{{end}}{{end}}</span></li>{{end}}

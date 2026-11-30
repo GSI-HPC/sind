@@ -456,7 +456,12 @@
     const seq = ++H.jumpSeq;
     const input = $('jump-q');
     if (!input) return;
-    const q = new URLSearchParams({ q: input.value, from: location.pathname + location.search });
+    // from is what the server reads of the page (jumpContextOf): its path
+    // and its realm, without the filters of the page, which can make the
+    // address too long for a parameter.
+    const realm = new URLSearchParams(location.search).get('realm');
+    const from = location.pathname + (realm ? '?' + new URLSearchParams({ realm }) : '');
+    const q = new URLSearchParams({ q: input.value, from });
     if (H.step) q.set('step', H.step);
     if (H.stepOp) q.set('op', H.stepOp);
     try {

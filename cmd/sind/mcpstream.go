@@ -25,14 +25,15 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/njayp/ophis"
 	"github.com/spf13/cobra"
+	"golang.org/x/sys/unix"
 )
 
 // mcpTokenFile is the file in sind's state directory that holds the token
 // `sind mcp stream` generated when SIND_MCP_TOKEN is not set.
 const mcpTokenFile = "mcp-token"
 
-// mcpShutdownTimeout bounds how long a stopped stream waits for requests
-// in flight.
+// mcpShutdownTimeout bounds how long a stopped stream waits for its HTTP
+// requests in flight, which it ends first.
 const mcpShutdownTimeout = 5 * time.Second
 
 // mcpIdleTimeout closes a keep-alive connection that sends no new request
@@ -41,7 +42,9 @@ const mcpShutdownTimeout = 5 * time.Second
 const mcpIdleTimeout = 2 * time.Minute
 
 // mcpSessionTimeout closes an MCP session that sends no new request for
-// this long. go-sdk stops the clock while a request of the session runs.
+// this long. go-sdk stops the clock while a request of the session runs
+// and starts it again when the POST that carried it ends; the close waits
+// for a call in flight and does not end it.
 const mcpSessionTimeout = 30 * time.Minute
 
 // runMCPStream serves sind's MCP tools over streamable HTTP, on --host and
@@ -84,10 +87,11 @@ func runMCPStream(cmd *cobra.Command, cfg *ophis.Config, start *cobra.Command) e
 	}
 	defer func() { _ = ln.Close() }()
 
-	token, tokenPath, err := mcpStreamToken()
+	token, tokenPath, release, err := mcpStreamToken()
 	if err != nil {
 		return err
 	}
+	defer release()
 	handler, stop, err := mcpStreamHandler(ctx, cfg, start, token)
 	if err != nil {
 		return err
@@ -148,35 +152,54 @@ func streamURL(addr net.Addr) string {
 // SIND_MCP_TOKEN or, when it is not set, a new random token (crypto/rand),
 // which it writes to mcpTokenFile in sind's state directory, readable by
 // the user alone, and whose path it returns.
-func mcpStreamToken() (token, path string, err error) {
+//
+// A written token belongs to the stream until it calls release: the
+// stream holds a flock(2) on mcpTokenFile.lock, and a second stream
+// without SIND_MCP_TOKEN fails rather than replace the token that the
+// first one requires.
+func mcpStreamToken() (token, path string, release func(), err error) {
 	if token, ok := envvar.Lookup(envvar.MCPToken); ok {
 		if len(token) < mcpMinTokenLength {
-			return "", "", fmt.Errorf("%s: a token has at least %d characters, e.g. from openssl rand -hex 32", envvar.MCPToken, mcpMinTokenLength)
+			return "", "", nil, fmt.Errorf("%s: a token has at least %d characters, e.g. from openssl rand -hex 32", envvar.MCPToken, mcpMinTokenLength)
 		}
 		if strings.ContainsFunc(token, func(c rune) bool { return c <= ' ' || c > '~' }) {
-			return "", "", fmt.Errorf("%s: a token is printable ASCII without spaces", envvar.MCPToken)
+			return "", "", nil, fmt.Errorf("%s: a token is printable ASCII without spaces", envvar.MCPToken)
 		}
-		return token, "", nil
+		return token, "", func() {}, nil
 	}
 
 	dir, err := state.Dir()
 	if err != nil {
-		return "", "", fmt.Errorf("resolving state directory: %w", err)
+		return "", "", nil, fmt.Errorf("resolving state directory: %w", err)
 	}
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", "", fmt.Errorf("creating state directory: %w", err)
+		return "", "", nil, fmt.Errorf("creating state directory: %w", err)
+	}
+	path = filepath.Join(dir, mcpTokenFile)
+	lock, err := os.OpenFile(path+".lock", os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return "", "", nil, fmt.Errorf("locking MCP token: %w", err)
+	}
+	release = func() { _ = lock.Close() }
+	if err := unix.Flock(int(lock.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		release()
+		if errors.Is(err, unix.EWOULDBLOCK) {
+			return "", "", nil, fmt.Errorf("another sind mcp stream requires the token in %s: set %s to run a second one", path, envvar.MCPToken)
+		}
+		return "", "", nil, fmt.Errorf("locking MCP token: %w", err)
 	}
 	token = rand.Text()
 	// WriteAtomic keeps the mode of a file that exists, so an older token
 	// file that was wider than 0600 is narrowed first.
-	path = filepath.Join(dir, mcpTokenFile)
 	if err := os.Chmod(path, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "", "", fmt.Errorf("writing MCP token: %w", err)
+		release()
+		return "", "", nil, fmt.Errorf("writing MCP token: %w", err)
 	}
 	if err := fsutil.WriteAtomic(path, []byte(token+"\n"), 0o600); err != nil {
-		return "", "", fmt.Errorf("writing MCP token: %w", err)
+		release()
+		return "", "", nil, fmt.Errorf("writing MCP token: %w", err)
 	}
-	return token, path, nil
+	return token, path, release, nil
 }
 
 // mcpStreamHandler returns the stream's HTTP handler, which requires the
@@ -198,21 +221,28 @@ func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Comma
 		defer close(served)
 		_ = start.RunE(start, nil)
 	}()
-	// A tool call that rolls back after its client is gone
-	// (mcpChangesState) must not hold up the shutdown of the stream.
+	// The end of innerCtx ends the tool calls (inProcessGroup), and the
+	// server returns once they have stopped: a tool that changes state
+	// rolls back first (mcpChangesState), within mcpStopGrace. The stream
+	// waits for that, as its tool's output goes to a pipe of this process,
+	// which a write after the exit would end with SIGPIPE, mid-rollback.
 	stopInner := func() {
 		cancel()
 		select {
 		case <-served:
-		case <-time.After(mcpShutdownTimeout):
+		case <-time.After(mcpStopGrace):
 		}
 	}
+	// stopCalls ends the calls that the HTTP clients sent, which wait for
+	// the inner server: a session's close waits for its calls in flight.
+	stopCtx, stopCalls := context.WithCancel(context.WithoutCancel(ctx))
 
 	var relay toolProgressRelay
 	client := mcp.NewClient(&mcp.Implementation{Name: "sind-mcp-stream"},
 		&mcp.ClientOptions{ProgressNotificationHandler: relay.handle})
 	session, err := client.Connect(innerCtx, clientTransport, nil)
 	if err != nil {
+		stopCalls()
 		stopInner()
 		return nil, nil, fmt.Errorf("starting the MCP server: %w", err)
 	}
@@ -221,6 +251,8 @@ func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Comma
 	// The sessions of the HTTP clients end with the stream: one that its
 	// client did not end would wait for requests until mcpSessionTimeout.
 	stop := func() {
+		stopCalls()
+		cancel()
 		for clientSession := range server.Sessions() {
 			_ = clientSession.Close()
 		}
@@ -233,6 +265,8 @@ func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Comma
 			return nil, nil, fmt.Errorf("listing MCP tools: %w", err)
 		}
 		server.AddTool(tool, func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			ctx, release := untilDone(ctx, stopCtx)
+			defer release()
 			params := &mcp.CallToolParams{Name: req.Params.Name, Arguments: req.Params.Arguments}
 			if req.Params.GetProgressToken() != nil {
 				token, forget := relay.add(req)

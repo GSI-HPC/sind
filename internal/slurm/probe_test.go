@@ -88,11 +88,12 @@ func TestParseProbe_Rejects(t *testing.T) {
 	}{
 		{"unknown daemon", "daemon slurmdbd slurm 26.05.6\n", ctld, `unexpected probe output: "daemon slurmdbd slurm 26.05.6"`},
 		{"daemon twice", "daemon slurmctld slurm 26.05.6\ndaemon slurmctld slurm 26.05.6\n", ctld, `unexpected probe output: "daemon slurmctld slurm 26.05.6"`},
-		{"bad version", "daemon slurmctld slurm 26.05\n", ctld, `slurmctld -V: unexpected slurmctld -V output: "slurm 26.05"`},
+		{"bad version", "daemon slurmctld slurm 26.05\n", ctld, `slurmctld -V: unexpected output: "slurm 26.05"`},
+		{"bad version of slurmd", "daemon slurmd slurm 26\n", ProbeRequest{Daemons: []string{Slurmd}}, `slurmd -V: unexpected output: "slurm 26"`},
 		{
 			"control sequence in version",
 			"daemon slurmctld slurm 26.05.6\x1b]52;c;eA==\x07\n", ctld,
-			"slurmctld -V: unexpected slurmctld -V output: \"slurm 26.05.6\\x1b]52;c;eA==\\a\"",
+			"slurmctld -V: unexpected output: \"slurm 26.05.6\\x1b]52;c;eA==\\a\"",
 		},
 		{"unknown missing", "missing sackd\n", ctld, `unexpected probe output: "missing sackd"`},
 		{"missing after daemon", "daemon slurmctld slurm 26.05.6\nmissing slurmctld\n", ctld, `unexpected probe output: "missing slurmctld"`},
@@ -141,7 +142,8 @@ func TestParseProbe_Unloadable(t *testing.T) {
 }
 
 func TestParseProbe_MariaDBOptions(t *testing.T) {
-	for _, opt := range []string{"", "--skip-log-error", "--log_error", "--log-error=/var/log/mariadb/müll.log"} {
+	for _, opt := range []string{"", "--skip-log-error", "--log_error", "--log-error=/var/log/mariadb/müll.log",
+		"--skip_log_error", "--disable-log-error", "--loose-log-error=/x.log", "--Loose_Skip-Log_Error"} {
 		info, err := parseProbe("daemon slurmctld slurm 26.05.6\nmariadb "+opt+"\n", ProbeRequest{Daemons: []string{Slurmctld}, MariaDB: true})
 		require.NoError(t, err, opt)
 		assert.Equal(t, opt, info.MariaDBLogError)
@@ -185,6 +187,8 @@ func TestMonitoringProblems(t *testing.T) {
 			[]string{"Slurm's http_parser_llhttp_parser.so in /p cannot load: a library it needs is missing"},
 		},
 		{"MariaDB only", ImageInfo{PluginDirs: []string{"/p"}, Plugins: all}, ProbeRequest{MariaDB: true}, nil},
+		{"MariaDB only, no plugins", ImageInfo{MariaDBLogError: "--skip-log-error"}, ProbeRequest{MariaDB: true}, nil},
+		{"zero ImageInfo", ImageInfo{}, ProbeRequest{}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -219,8 +223,15 @@ func TestMariaDBWarning(t *testing.T) {
 	for opt, want := range map[string]string{
 		"":                 "",
 		"--skip-log-error": "",
+		// MariaDB takes - and _ alike, either case, loose- and disable-.
+		"--skip-log_error":                         "",
+		"--skip_log_error":                         "",
+		"--disable-log-error":                      "",
+		"--loose-skip-log-error":                   "",
+		"--LOOSE-loose_disable-log-error":          "",
+		"--loose-log-error=/x.log":                 "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file",
 		"--log-error=/var/log/mariadb/mariadb.log": "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file",
-		"--log_error": "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file",
+		"--log_error":                              "MariaDB writes its error log to a file, which monitoring does not collect; add skip-log-error to a my.cnf.d file",
 	} {
 		assert.Equal(t, want, (&ImageInfo{MariaDBLogError: opt}).MariaDBWarning(), opt)
 	}

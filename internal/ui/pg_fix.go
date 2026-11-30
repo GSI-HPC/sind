@@ -154,6 +154,13 @@ func (n pgNode) LogUnit() string {
 	if u := n.FailedUnit(); u != "" {
 		return u
 	}
+	return n.SlurmUnit()
+}
+
+// SlurmUnit returns the Slurm service of the node's role (pgServiceOf),
+// unless the status says that the node has none, as a submitter without
+// sackd or a node that sind does not manage Slurm on: "".
+func (n pgNode) SlurmUnit() string {
 	svc := pgServiceOf(n.Role)
 	if _, ok := n.Service(svc); !ok && len(n.Services) > 0 {
 		return ""
@@ -212,9 +219,11 @@ func pgNodeLogsURL(realm, name, short, unit string) string {
 	return pgNodeURL(realm, name, short) + "?" + q.Encode()
 }
 
-// pgAttachFaults gives each node what sind ui read of why it needs a look.
-func pgAttachFaults(sn store.Snapshot, nodes []pgNode) {
+// pgAttachFaults gives each node what sind ui read of why it needs a look,
+// and the time now, which tells a time of today from an older one.
+func pgAttachFaults(sn store.Snapshot, nodes []pgNode, now time.Time) {
 	for i, n := range nodes {
+		nodes[i].Now = now
 		if f, ok := sn.Fault(n.Realm, n.Cluster, n.Short); ok {
 			nodes[i].Fault = &f
 		}
@@ -244,7 +253,7 @@ func (n pgNode) Exit() *store.Exit {
 // Slurm ("memory errors"); empty when sind ui knows none.
 func (n pgNode) Cause() string {
 	if u, ok := n.Unit(n.FailedUnit()); ok && !u.Since.IsZero() {
-		return "since " + pgHM(u.Since)
+		return "since " + pgHM(u.Since, n.Now)
 	}
 	if e := n.Exit(); e != nil {
 		return pgExitShort(*e)
@@ -277,8 +286,14 @@ func pgExitText(e store.Exit) string {
 	return "its main process failed"
 }
 
-// pgHM is a time of today as the pages write it in a sentence: "09:41".
-func pgHM(t time.Time) string { return t.Local().Format("15:04") }
+// pgHM is a time as the pages write it in a sentence: "09:41" on the day of
+// now, else with the day, "Oct 19 09:41"; a zero now is today.
+func pgHM(t, now time.Time) string {
+	if now.IsZero() || runSameDay(t, now) {
+		return t.Local().Format("15:04")
+	}
+	return t.Local().Format("Jan 2 15:04")
+}
 
 // pgHMS is a time to the second: "09:41:07".
 func pgHMS(t time.Time) string { return t.Local().Format("15:04:05") }

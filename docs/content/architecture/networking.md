@@ -103,7 +103,7 @@ ping controller    # → controller.default.sind.sind
 
 This feature is **best-effort**: it is silently skipped when systemd-resolved is not running or when the required polkit authorization is missing. Run `sind doctor` to check prerequisites and get a copyable install command.
 
-Host DNS is configured during every `sind create cluster` (the settings are idempotent), when `sind power on` starts a stopped mesh, and reverted during `sind delete cluster` (last cluster).
+Host DNS is configured during every `sind create cluster` (the settings are idempotent), when `sind power on` starts a stopped mesh, and reverted during `sind delete cluster` (last cluster), when polkit allows the revert.
 
 #### Polkit policy
 

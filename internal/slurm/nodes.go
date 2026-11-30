@@ -207,62 +207,76 @@ type NodeEntry struct {
 // A node that already has a NodeName line, such as one a failed
 // `sind create worker` left behind, gets its line replaced, as Slurm
 // refuses to start with a node defined twice; the other nodes get new
-// lines. The Nodes= list of partition all is updated to include both
-// existing and new nodes, each once; the rest of its line, and every other
-// line, stays (see partitionLine). Content without that line, as
-// RemoveNodesFromConf leaves it without managed nodes, gets a new one, the
-// default partition unless conf, the cluster's slurm.conf as ReadSlurmConf
-// returns it, declares another one (see GenerateNodesConf).
+// lines, just before the line of partition all. The Nodes= list of
+// partition all is updated to include both existing and new nodes, each
+// once, in the order of their lines; the rest of its line, its place, and
+// every other line stay (see partitionLine), so that a PartitionName=DEFAULT
+// line or a default partition after it keeps its effect. Content without
+// that line, as RemoveNodesFromConf leaves it without managed nodes, gets
+// a new one at its end, the default partition unless conf, the cluster's
+// slurm.conf as ReadSlurmConf returns it, declares another one (see
+// GenerateNodesConf). A line continued with a backslash counts as the
+// line that Slurm reads (see config.Statements).
 func AddNodesToConf(existing string, nodes []NodeEntry, conf config.Section) string {
-	lines := strings.Split(strings.TrimRight(existing, "\n"), "\n")
-
 	added := make(map[string]string, len(nodes))
 	for _, n := range nodes {
 		added[n.Name] = fmt.Sprintf("NodeName=%s CPUs=%d RealMemory=%d State=UNKNOWN",
 			n.Name, n.CPUs, n.MemoryMB)
 	}
 
-	var managed []string
-	var kept []string
+	// before and after are the nodes before and after partition all.
+	var before, after, kept []string
 	listed := make(map[string]bool)
-	var partition string
+	partition, at := "", -1
 
-	for _, line := range lines {
+	for text, line := range config.Statements(strings.TrimRight(existing, "\n") + "\n") {
+		text = strings.TrimSuffix(text, "\n")
 		if isPartitionAll(line) {
-			partition = line
-			continue // will be regenerated
+			if at < 0 {
+				partition, at = strings.TrimSuffix(line, "\n"), len(kept)
+				kept = append(kept, "") // the place of the line, written below
+			}
+			continue // a second line of partition all goes
 		}
 		name, isNode := nodeName(line)
 		if !isNode {
-			kept = append(kept, line)
+			kept = append(kept, text)
 			continue
 		}
 		if listed[name] {
 			continue // a duplicate definition
 		}
 		listed[name] = true
-		managed = append(managed, name)
-		if def, ok := added[name]; ok {
-			line = def
+		if at < 0 {
+			before = append(before, name)
+		} else {
+			after = append(after, name)
 		}
-		kept = append(kept, line)
+		if def, ok := added[name]; ok {
+			text = def
+		}
+		kept = append(kept, text)
 	}
 
+	var fresh, lines []string
 	for _, n := range nodes {
 		if listed[n.Name] {
 			continue
 		}
 		listed[n.Name] = true
-		kept = append(kept, added[n.Name])
-		managed = append(managed, n.Name)
+		fresh = append(fresh, n.Name)
+		lines = append(lines, added[n.Name])
 	}
+	managed := slices.Concat(before, fresh, after)
 
-	if len(managed) > 0 {
-		if partition == "" {
+	if at < 0 {
+		kept = append(kept, lines...)
+		if len(managed) > 0 {
 			kept = append(kept, newPartitionLine(managed, !declaresDefaultPartition(conf)))
-		} else {
-			kept = append(kept, partitionLine(partition, managed))
 		}
+	} else {
+		kept[at] = partitionLine(partition, managed)
+		kept = slices.Insert(kept, at, lines...)
 	}
 
 	return strings.Join(kept, "\n") + "\n"
@@ -289,38 +303,48 @@ func isPartitionAll(line string) bool {
 
 // RemoveNodesFromConf removes the named nodes from existing sind-nodes.conf
 // content. NodeName lines for the removed nodes are deleted and the Nodes=
-// list of partition all is updated; the rest of its line, and every other
-// line, stays (see partitionLine). The line of partition all goes with the
-// last node, and content without one gets none.
+// list of partition all is updated; the rest of its line, its place, and
+// every other line stay (see partitionLine). The line of partition all
+// goes with the last node, and content without one gets none. Content
+// without any of the nodes comes back as it is, so that a caller can skip
+// the write.
 func RemoveNodesFromConf(existing string, names []string) string {
 	remove := make(map[string]bool, len(names))
 	for _, n := range names {
 		remove[n] = true
 	}
 
-	lines := strings.Split(strings.TrimRight(existing, "\n"), "\n")
+	var managed, kept []string
+	partition, at, removed := "", -1, false
 
-	var managed []string
-	var kept []string
-	var partition string
-
-	for _, line := range lines {
+	for text, line := range config.Statements(strings.TrimRight(existing, "\n") + "\n") {
+		text = strings.TrimSuffix(text, "\n")
 		if isPartitionAll(line) {
-			partition = line
-			continue // will be regenerated
+			if at < 0 {
+				partition, at = strings.TrimSuffix(line, "\n"), len(kept)
+				kept = append(kept, "") // the place of the line, written below
+			}
+			continue // a second line of partition all goes
 		}
 		if name, isNode := nodeName(line); isNode {
 			if remove[name] {
-				continue // skip removed node
+				removed = true
+				continue
 			}
 			managed = append(managed, name)
 		}
-		kept = append(kept, line)
+		kept = append(kept, text)
 	}
 
-	if len(managed) > 0 && partition != "" {
-		kept = append(kept, partitionLine(partition, managed))
+	if !removed {
+		return existing
 	}
-
+	if at >= 0 {
+		if len(managed) > 0 {
+			kept[at] = partitionLine(partition, managed)
+		} else {
+			kept = slices.Delete(kept, at, at+1)
+		}
+	}
 	return strings.Join(kept, "\n") + "\n"
 }

@@ -156,11 +156,13 @@ const deleteAllConcurrency = 4
 // from it, and so are the nodes of a cluster that failed after it listed
 // them, as Delete deregisters them before it removes any (see
 // deregisterClusters). DeleteAll returns the failures, joined. Once ctx
-// has ended
-// no further cluster is tried, and those left out fail with the context's
-// error, worded as "deleting cluster <name>: listing containers: <err>",
-// as when they were tried and failed at their first lookup; a panic while
-// deleting a cluster becomes that cluster's error.
+// has ended no further cluster is tried, and those left out fail with the
+// context's error, worded as "deleting cluster <name>: listing
+// containers: <err>", as when they were tried and failed at their first
+// lookup; the deregistration then still runs, as cleanup, on a context
+// that ignores the end of ctx (internal/detach), and the monitoring stack
+// is not updated: the next delete does it. A panic while deleting a
+// cluster becomes that cluster's error.
 //
 // The clusters are the progress step "clusters", with a target for each
 // (fanout.Map), under which each cluster's removal reports its steps as
@@ -217,7 +219,14 @@ func DeleteAll(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager
 				listed = append(listed, names[i])
 			}
 		}
-		deregisterClusters(ctx, meshMgr, listed, true)
+		dctx, cancel := detach.Context(ctx)
+		deregisterClusters(dctx, meshMgr, listed, true)
+		cancel()
+		if ctx.Err() != nil {
+			// A sync could start the stack and wait for it, which an
+			// interrupt asks not to do; the next delete syncs it.
+			return err
+		}
 		// The clusters went in parallel, without a sync each: one sync
 		// takes the deleted ones out of the monitoring stack, if any.
 		forgetMonitoredNodes(ctx, client, meshMgr, "")
@@ -299,8 +308,8 @@ func deleteClusterResources(ctx context.Context, client *docker.Client, meshMgr 
 // stack and their journals (see forgetMonitoredNodes), also when the
 // removal of its network or volumes fails.
 //
-// Whether the stack collects the cluster is told by its containers. For a
-// cluster without containers, which an earlier delete may have removed, it
+// Whether the stack collects the cluster is told by its node containers.
+// For a cluster without one, which an earlier delete may have removed, it
 // is told by the cluster's journal directory, which forgetMonitoredNodes
 // removes last (see journalsLeft); its DNS records tell in the same way
 // that it is still registered on the mesh (see deregisterClusters).
@@ -312,7 +321,11 @@ func removeClusterResources(ctx context.Context, client *docker.Client, meshMgr 
 	// changes, so that a failed listing changes nothing.
 	monitored := false
 	if deregister {
-		retry := len(res.Containers) == 0
+		// A cluster with no node is treated like one without
+		// containers: the helpers of a create that ended (config and
+		// munge) do not mount the journal volume, so clusterMonitored
+		// would not see a stack that collects the cluster.
+		retry := !slices.ContainsFunc(res.Containers, func(c docker.ContainerListEntry) bool { return isNode(c.Labels) })
 		if retry {
 			monitored = journalsLeft(ctx, client, meshMgr, clusterName)
 		} else {

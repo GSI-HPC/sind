@@ -29,7 +29,10 @@ const (
 // ones own the whole cluster, the worker ones the nodes of their targets.
 var pgLifeRuns = []pgLifeRun{
 	{"create cluster ", pgCreating, true},
-	{"delete cluster ", pgDeleting, true},
+	// With a name, or without as delete cluster --all, which deletes
+	// every cluster of the realm as delete realm does.
+	{"delete cluster", pgDeleting, true},
+	{"delete realm", pgDeleting, true},
 	{"create worker ", pgCreating, false},
 	{"delete worker ", pgDeleting, false},
 }
@@ -154,6 +157,11 @@ func pgWorkOf(sn store.Snapshot, realm, name string, now time.Time) pgWork {
 				life = &r
 				w.Life = pgLifeOf(sn, r, pgLifeRuns[i].Kind, name, now)
 			}
+		case strings.Contains(r.Root.Node, ","):
+			// A run on the nodes of several clusters names its node
+			// targets by their short names alone, which a node of another
+			// of its clusters can share: the cluster is busy, and no node
+			// is marked.
 		default:
 			for _, p := range pgPhases(r, pgLifeRuns[i].Kind, now) {
 				if w.nodes == nil {
@@ -234,11 +242,13 @@ func pgLifeOf(sn store.Snapshot, r store.Run, kind, name string, now time.Time) 
 // pgPhases returns where each node stands that a run names as a target,
 // in the order of their first target: the last target of the node that
 // has begun, as a node of create cluster is a target of the step nodes and
-// later of the step slurm.
+// later of the step slurm. A target without a role is no node, as the
+// parts of the mesh, the volumes and the clusters of a delete realm are,
+// and the removals of the step rollback undo a create, not a phase of it.
 func pgPhases(r store.Run, kind string, now time.Time) []pgPhase {
 	var out []pgPhase
-	runVisit(r.Root, func(s store.Span, step string) {
-		if s.Kind != activity.KindTarget || s.Node == "" || step == "" || step == "pull images" {
+	pgVisitNoRollback(r.Root, func(s store.Span, step string) {
+		if s.Kind != activity.KindTarget || s.Node == "" || s.Role == "" || step == "" || step == "pull images" {
 			return
 		}
 		p := pgPhase{Node: s.Node, Role: s.Role, State: runSpanClass(s, r.Done())}
@@ -252,6 +262,17 @@ func pgPhases(r store.Run, kind string, now time.Time) []pgPhase {
 		}
 	})
 	return out
+}
+
+// pgVisitNoRollback is runVisit without the step rollback and what is in
+// it.
+func pgVisitNoRollback(s store.Span, fn func(sp store.Span, step string)) {
+	for _, c := range activity.VisibleChildren(s) {
+		if c.Kind == activity.KindStep && c.Name == "rollback" {
+			continue
+		}
+		runVisit(store.Span{Children: []store.Span{c}}, fn)
+	}
 }
 
 // pgPhaseText says where the target s of a node stands, in the step: how

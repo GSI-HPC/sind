@@ -20,8 +20,23 @@ import (
 // to the address with the remembered realm, so that the address always
 // says what the page shows, and the rail's links carry it.
 
-// realmCookie is the cookie that remembers the realm picked last.
-const realmCookie = "sind_realm"
+// realmCookie is the cookie that remembers the realm picked last, and
+// demoRealmCookie the one of `sind ui --demo`, whose realms are made up: a
+// demo can run beside a real sind ui, and browsers do not keep cookies
+// apart by port. The name has no port, as the default port is new on each
+// run and the pick outlives a restart.
+const (
+	realmCookie     = "sind_realm"
+	demoRealmCookie = "sind_demo_realm"
+)
+
+// realmCookie returns the name of the cookie that remembers the realm.
+func (s *Server) realmCookie() string {
+	if s.env.Opts.Demo {
+		return demoRealmCookie
+	}
+	return realmCookie
+}
 
 // realmCookieAge is how long the browser keeps the picked realm.
 const realmCookieAge = 365 * 24 * 3600
@@ -36,16 +51,14 @@ var pgRealmPages = map[string]string{
 }
 
 // pgRealmNext returns the address that a pick of the realm switcher of the
-// rail goes to, without its ?realm=: the page itself when it is a page of
-// the Realm group of the rail, the list of nodes from a node page, and the
-// list of clusters from any other page, as the Overview and Activity show
-// every realm whatever the switcher says.
+// rail goes to, without its ?realm=: the entry of the rail that is lit when
+// it is one of the Realm group (a node page lights Nodes), and the list of
+// clusters from any other page, as the Overview and Activity show every
+// realm whatever the switcher says. It reads the lit entry, v.Nav, not the
+// page: the rail that /events sends has no page.
 func pgRealmNext(v *View) string {
-	if p, ok := pgRealmPages[v.Page]; ok && navGroupOf(v.Nav) == navRealmGroup {
-		return p
-	}
-	if v.Page == "node" {
-		return "/nodes"
+	if navGroupOf(v.Nav) == navRealmGroup {
+		return navHref(v.Nav)
 	}
 	return "/clusters"
 }
@@ -126,7 +139,7 @@ func pgRealmRoute(p Page, remember, anyRealm bool) Route {
 	return Route{Pattern: p.Pattern, Handle: func(s *Server, w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		sn := s.env.Store.Snapshot()
-		old := pgCookieRealm(r)
+		old := pgCookieRealm(r, s.realmCookie())
 		switch {
 		case remember && q.Has("realm"):
 			// Only a page of sind ui changes what the browser remembers,
@@ -134,7 +147,7 @@ func pgRealmRoute(p Page, remember, anyRealm bool) Route {
 			realm := q.Get("realm")
 			ours := r.Header.Get("Sec-Fetch-Site") == "same-origin"
 			if ours && realm != old && (realm == "" || pgRealmKnown(sn, realm)) {
-				pgRememberRealm(w, realm)
+				pgRememberRealm(w, s.realmCookie(), realm)
 			}
 		case remember && old != "" && pgRealmKnown(sn, old):
 			q.Set("realm", old)
@@ -142,19 +155,19 @@ func pgRealmRoute(p Page, remember, anyRealm bool) Route {
 			return
 		case remember && old != "" && sn.Docker.Checked && sn.Docker.Err == "":
 			// The remembered realm is gone.
-			pgRememberRealm(w, "")
+			pgRememberRealm(w, s.realmCookie(), "")
 		}
 		s.pageHandler(p)(w, r)
 	}}
 }
 
-// pgRememberRealm sets the cookie that remembers the realm, or removes it
-// for every realm.
-func pgRememberRealm(w http.ResponseWriter, realm string) {
+// pgRememberRealm sets the cookie name that remembers the realm, or
+// removes it for every realm.
+func pgRememberRealm(w http.ResponseWriter, name, realm string) {
 	// No Secure: sind ui serves HTTP on 127.0.0.1, where not every browser
 	// keeps a Secure cookie, and the value is the name of a realm.
 	c := &http.Cookie{ //nolint:gosec // G124: see above
-		Name: realmCookie, Value: realm, Path: "/", MaxAge: realmCookieAge,
+		Name: name, Value: realm, Path: "/", MaxAge: realmCookieAge,
 		HttpOnly: true, SameSite: http.SameSiteStrictMode,
 	}
 	if realm == "" {
@@ -163,10 +176,10 @@ func pgRememberRealm(w http.ResponseWriter, realm string) {
 	http.SetCookie(w, c)
 }
 
-// pgCookieRealm returns the realm that the cookie of r remembers, "" for
-// none or for a name that is no realm name.
-func pgCookieRealm(r *http.Request) string {
-	if c, err := r.Cookie(realmCookie); err == nil && config.CheckName("realm", c.Value) == nil {
+// pgCookieRealm returns the realm that the cookie name of r remembers, ""
+// for none or for a name that is no realm name.
+func pgCookieRealm(r *http.Request, name string) string {
+	if c, err := r.Cookie(name); err == nil && config.CheckName("realm", c.Value) == nil {
 		return c.Value
 	}
 	return ""
@@ -175,8 +188,8 @@ func pgCookieRealm(r *http.Request) string {
 // pgScopeOf returns the scope of a request: the realm that its cookie
 // remembers, "" for every realm, also when Docker no longer has the
 // realm.
-func pgScopeOf(r *http.Request, sn store.Snapshot) string {
-	realm := pgCookieRealm(r)
+func (s *Server) pgScopeOf(r *http.Request, sn store.Snapshot) string {
+	realm := pgCookieRealm(r, s.realmCookie())
 	if d := sn.Docker; realm != "" && d.Checked && d.Err == "" && !pgRealmKnown(sn, realm) {
 		return ""
 	}

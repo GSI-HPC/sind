@@ -43,7 +43,7 @@ If `sind ui` stopped, start it again, and open the URL that it prints. The old t
 
 A browser opens at most six connections to `sind ui`, for all its tabs together. Each page that you see holds one for its live updates, and the Logs tab holds a second. When these six are in use, a new tab, a dialog or a button waits until one is free.
 
-A tab that is in the background for 10 seconds lets its connections go, and takes them again when you show it. The page is then up to date at once, and the Logs tab shows its last lines again. The page of a run that goes on keeps its connection, so that its browser tab can show the step that runs. If pages still wait, you have more than six pages in view, for example in several windows side by side: close or minimize some of them.
+A tab that is in the background for 10 seconds lets its connections go, and takes them again when you show it. The page is then up to date at once, and the Logs tab shows its last lines again. A paused Logs tab keeps the lines that it shows, and shows the last lines again when you press **Follow**. The page of a run that goes on keeps its connection, so that its browser tab can show the step that runs. If pages still wait, you have more than six pages in view, for example in several windows side by side: close or minimize some of them.
 
 ## A dialog says to restart sind ui
 

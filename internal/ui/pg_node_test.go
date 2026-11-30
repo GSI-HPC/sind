@@ -170,7 +170,15 @@ func TestPgNodeFaults(t *testing.T) {
 	}
 	assert.Equal(t, "the Slurm daemon of a worker: it starts and watches the jobs", pgUnitRole("slurmd"))
 	assert.Equal(t, "a service of the node", pgUnitRole("chronyd"))
-	assert.Equal(t, "09:02", pgHM(at))
+	assert.Equal(t, "09:02", pgHM(at, time.Time{}))
+	assert.Equal(t, "09:02", pgHM(at, at.Add(time.Hour)), "a time of today")
+	assert.Equal(t, at.Local().Format("Jan 2")+" 09:02", pgHM(at, at.Add(48*time.Hour)), "an older time names its day")
+	old := fixWorker()
+	old.Services[0].OK = false
+	old.Fault = &store.Fault{Units: []store.Unit{{Name: "munge", State: "failed", Since: at}}}
+	old.Now = at.Add(72 * time.Hour)
+	assert.Equal(t, "since "+at.Local().Format("Jan 2")+" 09:02", old.Cause())
+	assert.Equal(t, " at "+at.Local().Format("Jan 2")+" 09:02", pgAt(at, old.Now))
 	assert.Equal(t, "09:02:17", pgHMS(at))
 }
 
@@ -722,7 +730,7 @@ func TestPgNodeWorkspace(t *testing.T) {
 	// journal; the restart beside the service.
 	body := pgBody(t, ts, "/nodes/sind/dev/worker-1", 200)
 	assert.Contains(t, body, `<h2 id="pg-diag-t">slurmd failed, so worker-1 takes no jobs</h2>`)
-	assert.Contains(t, body, "since "+pgHM(failed)+" · 29 min")
+	assert.Contains(t, body, "since "+pgHM(failed, pgNow)+" · 29 min")
 	assert.Contains(t, body, `<div class="cmdlabel">Try in this order</div>`)
 	assert.Contains(t, body, `<code class="pg-rc">sind ssh worker-1.dev -- systemctl restart slurmd</code>`)
 	assert.Contains(t, body, `<code class="pg-rc">sind power reboot worker-1.dev</code>`)
@@ -815,4 +823,34 @@ func TestPgNodeWorkspace(t *testing.T) {
 	assert.Contains(t, body, "Restart slurmd ended ok at "+pgHMS(end)+", in 1.0s. Since then, the problem came back.")
 	assert.NotContains(t, body, "Fixed: ")
 	assert.NotContains(t, body, "data-show-at")
+}
+
+// A node whose status lacks the Slurm service of its role, as a submitter
+// without sackd under the identity local: no command, unit or restart
+// names that service.
+func TestPgNodeWithoutItsSlurmService(t *testing.T) {
+	ts := pgServer(t)
+	pgFillStore(ts.st)
+	pgFillStatus(ts.st)
+	ts.st.SetRuns(nil)
+	for _, n := range ts.st.Snapshot().Status("sind", "dev").Nodes {
+		if n != nil && n.Name == "submitter.dev" {
+			delete(n.Health.Services, "sackd")
+		}
+	}
+
+	body := pgBody(t, ts, "/nodes/sind/dev/submitter", 200)
+	assert.Contains(t, body, "sind logs submitter.dev -f -n 200")
+	assert.Contains(t, body, "Follow its output")
+	assert.NotContains(t, body, "sackd -f")
+
+	body = pgBody(t, ts, "/clusters/sind/dev?tab=logs", 200)
+	assert.Contains(t, body, `<option value="submitter" data-units="munge sshd">`)
+	assert.Contains(t, body, `<option value="db" data-units="slurmdbd mariadb munge sshd">`)
+
+	lines := jumpLines(ts.st.Snapshot(), jumpContext{}, "restart submitter.dev")
+	assert.True(t, strings.HasPrefix(lines[0], "Actions | Reboot submitter.dev… |"), lines[0])
+	for _, l := range lines {
+		assert.NotContains(t, l, "sackd")
+	}
 }

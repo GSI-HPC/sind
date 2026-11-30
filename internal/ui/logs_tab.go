@@ -88,13 +88,17 @@ type logsChoice struct {
 }
 
 // logsUnits returns the systemd units whose journal the tab offers for a
-// node of the role: its Slurm services first, then munge and sshd.
-func logsUnits(r config.Role) []string {
-	slurm := pgServiceOf(r)
-	if r == config.RoleDB {
-		return []string{slurm, "mariadb", "munge", "sshd"}
+// node: its Slurm service first, unless the status says that it has none
+// (pgNode.SlurmUnit), then munge and sshd.
+func logsUnits(n pgNode) []string {
+	var out []string
+	if u := n.SlurmUnit(); u != "" {
+		out = append(out, u)
 	}
-	return []string{slurm, "munge", "sshd"}
+	if n.Role == config.RoleDB {
+		out = append(out, "mariadb")
+	}
+	return append(out, "munge", "sshd")
 }
 
 // LogsTab returns what the Logs tab of the view's cluster shows, from the
@@ -106,15 +110,17 @@ func (v *View) LogsTab() *LogsTabView {
 	d := &LogsTabView{Realm: realm, Cluster: name, Sind: pgSind(realm), Keep: logsKeep, Query: p.Get("q"), QueryMax: maxParamLen, Errors: p.Get("level") == "warn"}
 	d.Suffix = cluster.NodeNameSuffix(name)
 	var units []string
+	st := v.Snap.Status(realm, name)
 	for _, n := range v.Snap.ClusterNodes(realm, name) {
 		short := pgShort(realm, name, n.Container)
-		o := logsNodeOption{Short: short, Units: strings.Join(logsUnits(n.Role), " "), Label: short}
+		node := pgNodeOf(realm, n, st)
+		o := logsNodeOption{Short: short, Units: strings.Join(logsUnits(node), " "), Label: short}
 		if n.State != cluster.StateRunning {
 			o.Label += " (" + string(n.State) + ")"
 		}
 		d.Nodes = append(d.Nodes, o)
 		if short == p.Get("node") || units == nil {
-			d.Node, units = short, logsUnits(n.Role)
+			d.Node, units = short, logsUnits(node)
 		}
 	}
 	for i := range d.Nodes {

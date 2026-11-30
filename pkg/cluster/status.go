@@ -107,21 +107,23 @@ type NetworkHealth struct {
 	ClusterGateway string `json:"cluster_gateway"` // cluster network gateway
 
 	// The realm's monitoring stack, when it has one: whether each of its
-	// services is ready (see observability.Manager.Status).
+	// services is ready; nil without a stack (see StackHealth).
 	Grafana    *bool `json:"grafana_ok,omitempty"`
 	Prometheus *bool `json:"prometheus_ok,omitempty"`
 	Loki       *bool `json:"loki_ok,omitempty"`
 	Alloy      *bool `json:"alloy_ok,omitempty"`
 }
 
-// StackHealth returns the readiness fields of the monitoring stack's
-// services, in the order of observability.Services; nil for a service
-// that NetworkHealth has no field of.
-func (h *NetworkHealth) StackHealth() []*bool {
-	ready := make([]*bool, len(observability.Services))
-	for i, s := range observability.Services {
-		if f := h.stackField(s); f != nil {
-			ready[i] = *f
+// StackHealth returns whether each service of the realm's monitoring
+// stack is ready, keyed by the service's name ("grafana", "prometheus",
+// "loki", "alloy"), as the fields Grafana, Prometheus, Loki and Alloy say;
+// a service whose field is nil is left out, and so is every one without a
+// stack.
+func (h *NetworkHealth) StackHealth() map[string]bool {
+	ready := make(map[string]bool)
+	for _, s := range observability.Services {
+		if f := h.stackField(s); f != nil && *f != nil {
+			ready[string(s)] = **f
 		}
 	}
 	return ready

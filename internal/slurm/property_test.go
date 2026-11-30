@@ -184,11 +184,13 @@ type nodesConf struct {
 	nodes   []string // the nodes with a NodeName line, in file order
 	foreign []string // the lines that are not sind's, in file order
 	style   string   // the line of partition all, if a user changed it
+	split   int      // the number of nodes before partition all
+	after   []string // the lines that are not sind's after partition all
 }
 
 // newNodesConf draws a well-formed sind-nodes.conf: one line for each of
 // its nodes, lines of other kinds between them, and the line of partition
-// all with every node if there is a node.
+// all with every node, anywhere among them, if there is a node.
 func newNodesConf(t *rapid.T) *nodesConf {
 	c := &nodesConf{
 		nodes:   rapid.SliceOfNDistinct(rapid.SampledFrom(nodePool), 0, 3, rapid.ID).Draw(t, "nodes"),
@@ -199,29 +201,48 @@ func newNodesConf(t *rapid.T) *nodesConf {
 		at := rapid.IntRange(0, len(lines)).Draw(t, "at")
 		lines = slices.Insert(lines, at, "NodeName="+node+" CPUs=1 RealMemory=512 Feature=mine")
 	}
+	partition := -1
+	if len(c.nodes) > 0 {
+		partition = rapid.IntRange(0, len(lines)).Draw(t, "partitionAt")
+	}
 	// The order of the node lines is the order of their insertion points.
 	c.nodes = c.nodes[:0]
 	c.foreign = c.foreign[:0]
-	for _, line := range lines {
+	for i, line := range lines {
+		if i == partition {
+			c.split = len(c.nodes)
+		}
 		if name, ok := nodeName(line); ok {
 			c.nodes = append(c.nodes, name)
 		} else {
 			c.foreign = append(c.foreign, line)
+			if partition >= 0 && i >= partition {
+				c.after = append(c.after, line)
+			}
 		}
+	}
+	if partition == len(lines) {
+		c.split = len(c.nodes)
 	}
 	if len(c.nodes) > 0 {
 		c.style = rapid.SampledFrom(partitionStyles).Draw(t, "partition")
-		lines = append(lines, fmt.Sprintf(c.style, strings.Join(c.nodes, ",")))
+		lines = slices.Insert(lines, partition, fmt.Sprintf(c.style, strings.Join(c.nodes, ",")))
 	}
 	c.text = strings.Join(lines, "\n") + "\n"
 	return c
+}
+
+// nonBlank returns the lines that are not blank: the edits drop the blank
+// lines at the end of the file.
+func nonBlank(lines []string) []string {
+	return slices.DeleteFunc(slices.Clone(lines), func(line string) bool { return line == "" })
 }
 
 // check compares the file with the model.
 func (c *nodesConf) check(t *rapid.T) {
 	assert.True(t, slices.Equal(c.nodes, defined(c.text)), "the nodes %q of:\n%s", c.nodes, c.text)
 
-	var foreign, partitions []string
+	var foreign, after, partitions []string
 	for line := range strings.Lines(c.text) {
 		line = strings.TrimSuffix(line, "\n")
 		_, isNode := nodeName(line)
@@ -230,19 +251,23 @@ func (c *nodesConf) check(t *rapid.T) {
 			partitions = append(partitions, line)
 		case !isNode && line != "":
 			foreign = append(foreign, line)
+			if len(partitions) > 0 {
+				after = append(after, line)
+			}
 		}
 	}
-	// The edits drop the blank lines at the end of the file.
-	want := slices.DeleteFunc(slices.Clone(c.foreign), func(line string) bool { return line == "" })
+	want := nonBlank(c.foreign)
 	assert.True(t, slices.Equal(want, foreign), "the lines %q that are not sind's, in:\n%s", want, c.text)
+	want = nonBlank(c.after)
+	assert.True(t, slices.Equal(want, after), "the lines %q after partition all, in:\n%s", want, c.text)
 
 	if len(c.nodes) == 0 {
 		assert.Empty(t, partitions, "partition all without a node, which Slurm refuses, in:\n%s", c.text)
 		return
 	}
 	require.Len(t, partitions, 1, "the lines of partition all in:\n%s", c.text)
-	assert.Equal(t, partitions[0], c.text[strings.LastIndex(strings.TrimSuffix(c.text, "\n"), "\n")+1:len(c.text)-1],
-		"partition all comes after the nodes it names")
+	before := defined(c.text[:strings.Index(c.text, partitions[0])])
+	assert.Equal(t, c.split, len(before), "the nodes before partition all in:\n%s", c.text)
 	var list []string
 	for _, p := range config.LinePairs(partitions[0]) {
 		if strings.EqualFold(p[0], "Nodes") {
@@ -264,7 +289,8 @@ func unquoted(style string) string {
 }
 
 // add adds nodes to the file and to the model: a node that the file has
-// keeps its place, and the others go after the last line.
+// keeps its place, and the others go just before partition all, or with a
+// new line of partition all at the end of the file.
 func (c *nodesConf) add(t *rapid.T) {
 	names := rapid.SliceOfNDistinct(rapid.SampledFrom(nodePool), 1, 3, rapid.ID).Draw(t, "names")
 	entries := make([]NodeEntry, len(names))
@@ -276,17 +302,20 @@ func (c *nodesConf) add(t *rapid.T) {
 
 	c.text = AddNodesToConf(c.text, entries, config.Section{})
 	if len(c.nodes) == 0 {
-		c.style = "" // sind writes the line anew
+		c.style = "" // sind writes the line anew, at the end
+		c.after = nil
+		c.split = 0
 	}
 	c.style = unquoted(c.style)
-	c.nodes = append(c.nodes, fresh...)
+	c.nodes = slices.Insert(c.nodes, c.split, fresh...)
+	c.split += len(fresh)
 
 	for _, e := range entries {
 		assert.Contains(t, c.text, fmt.Sprintf("NodeName=%s CPUs=%d RealMemory=%d State=UNKNOWN\n", e.Name, e.CPUs, e.MemoryMB))
 	}
 	assert.Equal(t, c.text, AddNodesToConf(c.text, entries, config.Section{}), "a second add changes nothing")
 	if len(fresh) == len(names) && len(c.nodes) > len(fresh) {
-		assert.Equal(t, RemoveNodesFromConf(before, names), RemoveNodesFromConf(c.text, names),
+		assert.Equal(t, AddNodesToConf(before, nil, config.Section{}), RemoveNodesFromConf(c.text, names),
 			"remove undoes the add of new nodes")
 	}
 }
@@ -296,16 +325,25 @@ func (c *nodesConf) add(t *rapid.T) {
 func (c *nodesConf) remove(t *rapid.T) {
 	names := rapid.SliceOfNDistinct(rapid.SampledFrom(nodePool), 1, 3, rapid.ID).Draw(t, "names")
 
+	before := c.text
 	c.text = RemoveNodesFromConf(c.text, names)
+	if !slices.ContainsFunc(c.nodes, func(n string) bool { return slices.Contains(names, n) }) {
+		assert.Equal(t, before, c.text, "a remove of nodes that the file does not have changes nothing")
+		return
+	}
+	for _, n := range c.nodes[:c.split] {
+		if slices.Contains(names, n) {
+			c.split--
+		}
+	}
 	c.nodes = slices.DeleteFunc(c.nodes, func(n string) bool { return slices.Contains(names, n) })
 	c.style = unquoted(c.style)
 	if len(c.nodes) == 0 {
 		c.style = "" // the line goes with the last node
+		c.after = nil
 	}
 
-	// But for the blank lines that the removed lines leave at the end.
-	assert.Equal(t, strings.TrimRight(c.text, "\n"), strings.TrimRight(RemoveNodesFromConf(c.text, names), "\n"),
-		"a second remove changes nothing")
+	assert.Equal(t, c.text, RemoveNodesFromConf(c.text, names), "a second remove changes nothing")
 }
 
 // TestNodesConf_EditsKeepTheFileWellFormed checks sind-nodes.conf over any

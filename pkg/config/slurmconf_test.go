@@ -68,6 +68,47 @@ func TestSection_Lines(t *testing.T) {
 	assert.Equal(t, []string{"A=1", "B=1\n"}, lines)
 }
 
+func TestLogicalLines(t *testing.T) {
+	lines := func(content string) []string {
+		var out []string
+		for line := range LogicalLines(content) {
+			out = append(out, line)
+		}
+		return out
+	}
+	// A split value, a split between pairs with a comment, an even number
+	// of backslashes, and a continued last line.
+	assert.Equal(t, []string{"TaskPlugin=task/cgroup,task/affinity\n"}, lines("TaskPlugin=task/cgroup,\\\ntask/affinity\n"))
+	assert.Equal(t, []string{"A=1 B=2\n", "C=3\n"}, lines("A=1 \\ # first\nB=2\nC=3\n"))
+	assert.Equal(t, []string{"A=x\\\\\n", "B=2\n"}, lines("A=x\\\\\nB=2\n"))
+	assert.Equal(t, []string{"A=1\n", "B=2\n"}, lines("A=1\nB=2\\\n"))
+	assert.Equal(t, []string{"A=1"}, lines("A=1"))
+
+	var first []string
+	for line := range LogicalLines("A=1\nB=2\n") {
+		first = append(first, line)
+		break
+	}
+	assert.Equal(t, []string{"A=1\n"}, first)
+}
+
+func TestStatements(t *testing.T) {
+	var texts, lines []string
+	for text, line := range Statements("A=1 \\ # first\nB=2\nC=3\nD=4\\\n") {
+		texts = append(texts, text)
+		lines = append(lines, line)
+	}
+	assert.Equal(t, []string{"A=1 \\ # first\nB=2\n", "C=3\n", "D=4\\\n"}, texts)
+	assert.Equal(t, []string{"A=1 B=2\n", "C=3\n", "D=4\n"}, lines)
+
+	var first []string
+	for text := range Statements("A=1\nB=2\n") {
+		first = append(first, text)
+		break
+	}
+	assert.Equal(t, []string{"A=1\n"}, first)
+}
+
 func TestSection_Parameter(t *testing.T) {
 	_, ok := Section{}.Parameter("TaskPlugin")
 	assert.False(t, ok)
@@ -88,6 +129,14 @@ func TestSection_Parameter(t *testing.T) {
 	assert.Equal(t, "task/cgroup,task/affinity", v)
 	assert.True(t, frag.SetsParameter("mpidefault"))
 	assert.False(t, frag.SetsParameter("ReturnToService"))
+
+	// Slurm joins a continued line to the next of its own part only.
+	split := Section{Content: "TaskPlugin=task/cgroup,\\\ntask/affinity\nLast=x \\\n", Fragments: map[string]string{"a": "MpiDefault=none\n"}}
+	v, _ = split.Parameter("TaskPlugin")
+	assert.Equal(t, "task/cgroup,task/affinity", v)
+	v, _ = split.Parameter("Last")
+	assert.Equal(t, "x", v, "a continued last line does not take the first of the next part")
+	assert.True(t, split.SetsParameter("MpiDefault"))
 }
 
 func TestListsFlag(t *testing.T) {
@@ -155,4 +204,9 @@ func TestCluster_SlurmWarnings(t *testing.T) {
 		`The lines of slurm.conf have "SelectType select/cons_tres", which is no Key=Value pair. Slurm may refuse it and not start.`,
 		`The lines of cgroup.conf have "ConstrainCores", which is no Key=Value pair. Slurm may refuse it and not start.`,
 	}, c.Warnings())
+
+	// A value that a continuation splits is no pairless line, but a
+	// continued last line joins the line after the file.
+	c = cluster("TaskPlugin=task/cgroup,\\\ntask/affinity\nMpiDefault=none \\\n", false, nil)
+	assert.Equal(t, []string{"The last line of slurm.conf ends in a backslash, which joins it to the line that comes after it."}, c.Warnings())
 }
