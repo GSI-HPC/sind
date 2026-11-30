@@ -38,3 +38,6 @@ dockmate-debug.log
 
 # The docs site that make check-docs builds
 /docs/public/
+
+# Python bytecode that .github/scripts leaves when they run
+__pycache__/
