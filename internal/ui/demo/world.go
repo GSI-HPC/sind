@@ -103,7 +103,7 @@ func NewWorld() *World {
 // the oldest of the releases that docker-bake.hcl builds the official
 // images of. The docs take their screenshots from the demo.
 const (
-	slurmNew = "26.11.0"
+	slurmNew = "26.11.1"
 	slurmOld = "25.11.9"
 )
 

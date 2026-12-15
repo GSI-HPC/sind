@@ -32,7 +32,7 @@ func golden(t *testing.T, name, got string) {
 // controller, worker and db node, and an unmanaged worker, out of order.
 var testTargets = []Target{
 	{Cluster: "dev", Node: "worker-0", Role: config.RoleWorker, Managed: true, Container: "sind-dev-worker-0", ContainerID: "bbbb"},
-	{Cluster: "dev", Node: "controller", Role: config.RoleController, Managed: true, Container: "sind-dev-controller", ContainerID: "aaaa", SlurmVersion: "26.11.0"},
+	{Cluster: "dev", Node: "controller", Role: config.RoleController, Managed: true, Container: "sind-dev-controller", ContainerID: "aaaa", SlurmVersion: "26.11.1"},
 	{Cluster: "dev", Node: "db", Role: config.RoleDB, Managed: true, Container: "sind-dev-db", ContainerID: "cccc"},
 	{Cluster: "dev", Node: "worker-1", Role: config.RoleWorker, Container: "sind-dev-worker-1", ContainerID: "dddd"},
 	{Cluster: "2nd", Node: "submitter", Role: config.RoleSubmitter, Managed: true, Container: "sind-2nd-submitter", ContainerID: "eeee"},
