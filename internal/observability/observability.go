@@ -23,7 +23,7 @@ import (
 // which sind runs there to reach the others.
 const (
 	AlloyImage      = "grafana/alloy:v1.23.0"
-	PrometheusImage = "prom/prometheus:v3.16.0"
+	PrometheusImage = "prom/prometheus:v3.17.0"
 	LokiImage       = "grafana/loki:3.7.11"
 	GrafanaImage    = "grafana/grafana:13.3.2"
 )
