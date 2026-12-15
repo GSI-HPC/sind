@@ -19,7 +19,7 @@ A CLI tool for running local Slurm clusters using Docker containers, inspired by
 - OpenMPI 5.0 (with PMIx 5.x, PRRTE 3.x, UCX 1.23)
 - libjwt 1.x, for Slurm's `auth/slurm` (identity `clientIds`)
 - llhttp (Rocky Linux 10), for slurmrestd on the `api` node (Slurm 26.05 and later)
-- Monitoring (opt-in, see Monitoring): Slurm 26.05 and later; Grafana Alloy 1.23, Prometheus 3.17, Loki 3.7 and Grafana 13.3, pinned in `internal/observability`
+- Monitoring (opt-in, see Monitoring): Slurm 26.05 and later; Grafana Alloy 1.23, Prometheus 3.17, Loki 3.7 and Grafana 13.4, pinned in `internal/observability`
 
 ## Overview
 
@@ -663,7 +663,7 @@ dev      5      26.11.1
 {
   "realm": "sind",
   "services": [
-    {"name": "grafana", "container": "sind-grafana", "image": "grafana/grafana:13.3.2", "interface": "web UI",
+    {"name": "grafana", "container": "sind-grafana", "image": "grafana/grafana:13.4.0", "interface": "web UI",
      "ip": "172.18.255.253", "url": "http://grafana.sind.sind:3000", "status": "running", "ready": true, "checked": true}
   ],
   "clusters": [{"name": "default", "nodes": 3, "slurm_version": "26.11.1",
@@ -1558,7 +1558,7 @@ A realm with a monitored cluster has one monitoring stack (see Monitoring):
 
 | Type | Name Pattern | Example | Image |
 |------|-------------|---------|-------|
-| Grafana container | `<realm>-grafana` | `sind-grafana` | `grafana/grafana:13.3.2` |
+| Grafana container | `<realm>-grafana` | `sind-grafana` | `grafana/grafana:13.4.0` |
 | Prometheus container | `<realm>-prometheus` | `sind-prometheus` | `prom/prometheus:v3.17.0` |
 | Loki container | `<realm>-loki` | `sind-loki` | `grafana/loki:3.7.11` |
 | Alloy container | `<realm>-alloy` | `sind-alloy` | `grafana/alloy:v1.23.0` |

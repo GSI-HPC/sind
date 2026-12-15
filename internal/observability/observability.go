@@ -25,7 +25,7 @@ const (
 	AlloyImage      = "grafana/alloy:v1.23.0"
 	PrometheusImage = "prom/prometheus:v3.17.0"
 	LokiImage       = "grafana/loki:3.7.11"
-	GrafanaImage    = "grafana/grafana:13.3.2"
+	GrafanaImage    = "grafana/grafana:13.4.0"
 )
 
 // Images returns the stack's images, in the order of its services.
