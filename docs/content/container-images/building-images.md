@@ -13,7 +13,7 @@ sind publishes a multi-role node image for each supported Slurm release line to 
 
 | Slurm release line | Image tags |
 |--------------------|------------|
-| 26.11 | `latest`, `26.11`, `26.11.0` |
+| 26.11 | `latest`, `26.11`, `26.11.1` |
 | 26.05 | `26.05`, `26.05.6` |
 | 25.11 | `25.11`, `25.11.9` |
 

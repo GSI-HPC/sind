@@ -19,8 +19,8 @@ variable "IMAGE_NAME" {
 variable "SLURM_RELEASES" {
   default = [
     {
-      version = "26.11.0"
-      sha256  = "24673268f18ef653a2869d491bbb25c7d883c7ea796933706e745aa883aab033"
+      version = "26.11.1"
+      sha256  = "1f08e84898d7dc37885f029571a7ff0e576e7724dee2d8ca2a41c9dc3ed597b4"
     },
     {
       version = "26.05.6"

@@ -19,7 +19,7 @@ A CLI tool for running local Slurm clusters using Docker containers, inspired by
 - OpenMPI 5.0 (with PMIx 5.x, PRRTE 3.x, UCX 1.23)
 - libjwt 1.x, for Slurm's `auth/slurm` (identity `clientIds`)
 - llhttp (Rocky Linux 10), for slurmrestd on the `api` node (Slurm 26.05 and later)
-- Monitoring (opt-in, see Monitoring): Slurm 26.05 and later; Grafana Alloy 1.22, Prometheus 3.16, Loki 3.7 and Grafana 13.3, pinned in `internal/observability`
+- Monitoring (opt-in, see Monitoring): Slurm 26.05 and later; Grafana Alloy 1.23, Prometheus 3.17, Loki 3.7 and Grafana 13.4, pinned in `internal/observability`
 
 ## Overview
 
@@ -509,7 +509,7 @@ Example output:
 ```
 $ sind get clusters
 NAME     NODES (S/C/D/A/W)  SLURM    STATUS
-default  5 (1/1/0/1/2)      26.11.0  running
+default  5 (1/1/0/1/2)      26.11.1  running
 dev      4 (0/1/1/0/2)      25.11.9  running
 ```
 
@@ -653,8 +653,8 @@ loki serves an API only, no web UI. To see its data, open Grafana and use Explor
 
 CLUSTERS
 NAME     NODES  SLURM
-default  3      26.11.0
-dev      5      26.11.0
+default  3      26.11.1
+dev      5      26.11.1
 ```
 
 `TYPE` says what the port serves: `web UI` (Grafana, Alloy), `web UI + API` (Prometheus) or `API` (Loki). A browser that opens an API-only address gets an error page, so the hint below the table points to Grafana's Explore for the data. The JSON output has it as `interface`. `ADDRESS` is the service's URL by its mesh DNS name, and Alloy's by its address, as Alloy has no DNS name; `-` for a stopped Alloy. sind keeps no record of whether host DNS works, so the JSON output has both the URL and the address. `STATUS` uses words, as the CLI guidelines keep ✓/✗ to `get cluster`, `get node` and `doctor`: the container's state, `not ready` for a running container whose readiness check fails, `unchecked` for a running container while Grafana, which runs the checks, does not, and `missing` for a container that does not exist, also as the JSON `status`. `CLUSTERS` lists the clusters whose nodes mount the realm's journal volume, with the number of those nodes and the Slurm version of the controller. The JSON output adds each cluster's key numbers under `slurm`, as slurmctld reports them to Prometheus: its nodes, those down and those draining (a node can be both), and its running and pending jobs (`cluster.SlurmCounts`). sind reads them with one instant query through Grafana's `curl` (`observability.Manager.Query`), the highest value of each cluster, as only the controller in control answers the scrape; `slurm` is left out while Grafana or Prometheus does not run, the query fails, or Prometheus has no numbers of the cluster yet. A realm without a stack fails with `no monitoring stack in realm "sind"` and exit status 1 (`cluster.ErrNoMonitoring`).
@@ -663,10 +663,10 @@ dev      5      26.11.0
 {
   "realm": "sind",
   "services": [
-    {"name": "grafana", "container": "sind-grafana", "image": "grafana/grafana:13.3.2", "interface": "web UI",
+    {"name": "grafana", "container": "sind-grafana", "image": "grafana/grafana:13.4.0", "interface": "web UI",
      "ip": "172.18.255.253", "url": "http://grafana.sind.sind:3000", "status": "running", "ready": true, "checked": true}
   ],
-  "clusters": [{"name": "default", "nodes": 3, "slurm_version": "26.11.0",
+  "clusters": [{"name": "default", "nodes": 3, "slurm_version": "26.11.1",
                 "slurm": {"nodes": 1, "nodes_down": 0, "nodes_drain": 0, "jobs_running": 2, "jobs_pending": 5}}]
 }
 ```
@@ -1513,7 +1513,7 @@ nodes: [controller, db, api, worker: 2]
 - **JWT:** sind writes `jwt_hs256.key`, 32 random bytes as Slurm's JWT guide creates it, to the config volume, owned by `slurm` with mode `0600` (slurmctld refuses a key that others can read). `slurm.conf`, and `slurmdbd.conf` with a managed db node, get `AuthAltTypes=auth/jwt` and `AuthAltParameters=jwt_key=/etc/slurm/jwt_hs256.key`, with identity `clientIds` followed by `,use_jwt_client_ids`, each unless `slurm.main` (or `slurm.slurmdbd`) sets it. An `AuthAltTypes` there must list `auth/jwt`; an `AuthAltParameters` there is taken as written, e.g. to test a JWKS setup (`jwks=…`), and then sind's key is unused. slurmdbd has no default key path, so a `slurm.slurmdbd` that sets `AuthAltParameters` without `jwt_key=` or `jwks=` keeps slurmdbd from starting.
 - **Two checks per request:** slurmrestd holds no key and looks no user up; it passes the caller's token (`X-SLURM-USER-NAME`, `X-SLURM-USER-TOKEN`) on with each RPC. slurmctld (for `/slurm/`) or slurmdbd (for `/slurmdb/`) checks the signature and expiry with the key, the same in every identity mode, and then resolves the user: from the token's identity claims when `use_jwt_client_ids` is set and they are complete, otherwise by looking the name up in its own node's `/etc/passwd`.
 - **Tokens:** `scontrol token username=USER [lifespan=SECONDS]`, run as root (`sind exec`), prints `SLURM_JWT=<token>`; such a token carries only the user name (`sun`). `sind get auth-key --type jwt` exports the key, so that tooling can sign tokens of its own (HS256), with any lifespan, also while slurmctld is down. Such a token can also carry the identity: `uid`, `gid` and `id` with `name` (equal to `sun`), a non-empty `gecos`, `dir`, `shell` and `gids` or `groups`. Whoever holds the key can sign a token for any user, root included.
-- **Identity modes:** in `local` and `nssSlurm` the controller and the db node have the users, so tokens from `scontrol token` work for every user. In `clientIds` they don't: root's tokens work everywhere, a user's only with identity claims, or with `controllerUsers: true` for the `/slurm/` endpoints. This is why sind sets `use_jwt_client_ids` there, the JWT counterpart of sackd's tokens. Slurm 26.11.0 has a bug here: slurmctld takes a job from slurmrestd with a user's token that it cannot resolve, with uid `NO_VAL` (4294967294), instead of refusing it. slurmrestd sends the job without a uid, and `_valid_id` checks the job's uid for `NO_VAL` before it sets the uid of the token.
+- **Identity modes:** in `local` and `nssSlurm` the controller and the db node have the users, so tokens from `scontrol token` work for every user. In `clientIds` they don't: root's tokens work everywhere, a user's only with identity claims, or with `controllerUsers: true` for the `/slurm/` endpoints. This is why sind sets `use_jwt_client_ids` there, the JWT counterpart of sackd's tokens. Slurm 26.11.0 and 26.11.1 have a bug here: slurmctld takes a job from slurmrestd with a user's token that it cannot resolve, with uid `NO_VAL` (4294967294), instead of refusing it. slurmrestd sends the job without a uid, and `_valid_id` checks the job's uid for `NO_VAL` before it sets the uid of the token.
 - `sind get cluster` and `sind get node` list slurmrestd on a managed api node, and `sind get clusters` counts it in `NODES (S/C/D/A/W)`.
 - `managed: false` on the api node of a managed cluster makes it a bare node, labelled `sind.managed=false`, for testing your own slurmrestd provisioning: sind starts no slurmrestd and sets up no JWT. In an unmanaged cluster the api node is a bare node like the others.
 
@@ -1558,10 +1558,10 @@ A realm with a monitored cluster has one monitoring stack (see Monitoring):
 
 | Type | Name Pattern | Example | Image |
 |------|-------------|---------|-------|
-| Grafana container | `<realm>-grafana` | `sind-grafana` | `grafana/grafana:13.3.2` |
-| Prometheus container | `<realm>-prometheus` | `sind-prometheus` | `prom/prometheus:v3.16.0` |
+| Grafana container | `<realm>-grafana` | `sind-grafana` | `grafana/grafana:13.4.0` |
+| Prometheus container | `<realm>-prometheus` | `sind-prometheus` | `prom/prometheus:v3.17.0` |
 | Loki container | `<realm>-loki` | `sind-loki` | `grafana/loki:3.7.11` |
-| Alloy container | `<realm>-alloy` | `sind-alloy` | `grafana/alloy:v1.22.0` |
+| Alloy container | `<realm>-alloy` | `sind-alloy` | `grafana/alloy:v1.23.0` |
 | Data volumes | `<realm>-<service>` | `sind-grafana`, `sind-prometheus`, `sind-loki`, `sind-alloy` | — |
 | Journal volume | `<realm>-journal` | `sind-journal` | — (a directory `<cluster>/<node>` per monitored node) |
 
@@ -2335,7 +2335,7 @@ While it creates the cluster network and volumes, sind runs an ephemeral contain
 
 ```bash
 docker run --rm --entrypoint slurmctld <controller image> -V
-# Output: "slurm 26.11.0"
+# Output: "slurm 26.11.1"
 ```
 
 The version must have the form `X.Y.Z`, optionally with a pre-release suffix such as `-0rc1` (`[0-9A-Za-z.]`); any other output, such as a version followed by a terminal control sequence from an untrusted image, fails the create.
@@ -2343,7 +2343,7 @@ The version must have the form `X.Y.Z`, optionally with a pre-release suffix suc
 The discovered version is stored as a label on each node container:
 
 ```
---label sind.slurm.version=26.11.0
+--label sind.slurm.version=26.11.1
 ```
 
 Workers added with `sind create worker` copy the controller's label. Without `--image` they run an image the cluster already runs, by ID. With `--image`, sind asks the image's slurmd for its version instead, with the image probe (`slurm.ProbeImage`, which runs `slurmd -V`; see `sind create worker`), and refuses an image without slurmd and managed workers whose version differs from the label. At cluster creation, nodes whose `image` differs from the controller's carry the controller's version too: `sind create cluster` does not discover versions per image or compare them.

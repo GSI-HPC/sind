@@ -83,9 +83,9 @@ RUN tar xf ucx.tar.gz && \
 # ==============================================================================
 FROM builder-base AS pmix-builder
 
-ARG PMIX_VERSION=5.0.11
+ARG PMIX_VERSION=5.0.12
 
-ADD --checksum=sha256:e10baa9821882140ebd134051702d65b1561fe91954d3978f7ea2c4e4cd36e7f \
+ADD --checksum=sha256:2cd255e3d4f73328b53337884b970c30ea084f4dc594044324ef0f8e47b08fda \
     https://github.com/openpmix/openpmix/releases/download/v${PMIX_VERSION}/pmix-${PMIX_VERSION}.tar.bz2 \
     /tmp/pmix.tar.bz2
 
@@ -416,7 +416,7 @@ RUN ldconfig && \
 
 ARG SLURM_VERSION
 ARG UCX_VERSION=1.23.0
-ARG PMIX_VERSION=5.0.11
+ARG PMIX_VERSION=5.0.12
 ARG PRRTE_VERSION=3.0.14
 ARG OMPI_VERSION=5.0.11
 ARG LIBJWT_VERSION=1.18.4

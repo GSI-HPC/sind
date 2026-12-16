@@ -241,11 +241,11 @@ nodes:
 	submit := apiURL(t, result, "/slurm/"+restVersion+"/job/submit")
 	aliceToken := scontrolToken(ctx, t, c, controller, "alice")
 	code, job, body := rest(ctx, t, http.MethodPost, submit, "alice", aliceToken, heldJobScript)
-	if status.SlurmVersion == "26.11.0" {
-		// Slurm 26.11.0 takes the job with uid NO_VAL: slurmrestd sends it
-		// without a uid, and _valid_id checks the job's uid for NO_VAL before
-		// it sets the uid of the token.
-		require.Positive(t, job.JobID, "Slurm 26.11.0 refused alice's job, remove this case: %s", body)
+	if slices.Contains([]string{"26.11.0", "26.11.1"}, status.SlurmVersion) {
+		// Slurm 26.11.0 and 26.11.1 take the job with uid NO_VAL: slurmrestd
+		// sends it without a uid, and _valid_id checks the job's uid for
+		// NO_VAL before it sets the uid of the token.
+		require.Positive(t, job.JobID, "Slurm %s refused alice's job, remove it from this case: %s", status.SlurmVersion, body)
 		id := strconv.Itoa(job.JobID)
 		uid, err := c.Exec(ctx, controller, "squeue", "-h", "-j", id, "-o", "%U")
 		require.NoError(t, err)
