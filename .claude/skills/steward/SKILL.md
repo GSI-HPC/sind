@@ -23,7 +23,7 @@ description: Drive a sind pull request to a mergeable state. Covers choosing the
    `go install github.com/vladopajic/go-test-coverage/v2@latest`.
 5. If `docs/content/` changed: `make lint-docs`, which the Docs Lint job of CI runs
    too. If anything under `docs/` or `tools/screenshots/shots.yaml` changed and Hugo
-   is installed: `make check-docs`, the Docs Build job of CI. If a workflow or a shell script changed: `make lint-ci` (actionlint,
+   is installed: `make check-docs`, the Docs Build job of CI. If `CITATION.cff` or `codemeta.json` changed: `make check-citation` (`pipx install cffconvert==2.0.0`). If a workflow or a shell script changed: `make lint-ci` (actionlint,
    `go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12`, and shellcheck,
    `pip install shellcheck-py`). The Workflow Lint job of CI also runs `make audit-ci`
    (zizmor): fix what it reports, or list the finding in `.github/zizmor.yml` with
@@ -69,6 +69,7 @@ CI runs for every pull request and every push to `main` and `next`.
 | Job | Runs |
 |-----|------|
 | Lint | golangci-lint |
+| Citation Metadata | `make check-citation`: the tests of `check-citation.py`, cffconvert validates `CITATION.cff`, and `check-citation.py` checks that `codemeta.json` agrees with it |
 | Workflow Lint | `make lint-ci`: actionlint on the workflows, with shellcheck on their `run` steps, and shellcheck on every `*.sh`. Then `make audit-ci`: zizmor on the workflows and `.github/dependabot.yml`, with the token of the job |
 | Design Models | `make check-models`: TLC on the TLA+ models of `spec/tla`; each configuration must give the result in its `\* expect:` line |
 | Docs Lint | `make lint-docs`: markdownlint-cli2 on `docs/content`, on the runner's Node |

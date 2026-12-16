@@ -50,6 +50,10 @@ Every node mounts the working directory as `/data`, so start in a scratch direct
 
 See the [installation guide](https://gsi-hpc.github.io/sind/getting-started/installation/) to verify the download or install on ARM64, and `sind doctor` to check the host.
 
+## Citation
+
+If you use sind in your research, please cite it. GitHub shows the citation in APA and BibTeX under "Cite this repository" on the [repository page](https://github.com/GSI-HPC/sind), from [CITATION.cff](CITATION.cff).
+
 ## AI disclosure
 
 This project is developed with the help of AI coding tools. Since September 2026, changes written by Anthropic's Claude Code agent are committed as `Claude <noreply@anthropic.com>` and/or carry a `Co-Authored-By: Claude …` trailer; earlier AI-assisted commits are not individually marked.

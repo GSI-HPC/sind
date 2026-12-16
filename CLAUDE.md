@@ -11,6 +11,9 @@ Personal, uncommitted instructions belong in `CLAUDE.local.md` (gitignored).
   updates it from `next` and pushes a tag `vX.Y.Z`. The Release workflow builds and
   attests the binaries into a draft release (`.goreleaser.yaml`), which the maintainer
   publishes.
+- The release prep PR also sets `softwareVersion` and `datePublished` of `codemeta.json`
+  to the new release; the Release workflow fails for a tag that `softwareVersion` does
+  not name.
 - Exception: changes that only take effect on the default branch (e.g.
   `.github/dependabot.yml`) target `main`.
 - Update a feature branch by rebasing it onto its PR target (never merge the target in),
@@ -36,6 +39,7 @@ make check-ui                # Chromium opens each docs shot on the sind ui demo
 make test-js                 # node --test on internal/ui/jstest: the page scripts of sind ui
 make lint-ci                 # actionlint on .github/workflows, shellcheck on *.sh, image-updates.sh test
 make audit-ci                # zizmor on the workflows and dependabot.yml (.github/zizmor.yml)
+make check-citation          # cffconvert on CITATION.cff; codemeta.json must agree with it
 FUZZTIME=1m make fuzz        # every fuzz target, one after the other (default 30s each)
 make mutation                # mutation score of MUTATION_PACKAGES (gremlins; minutes, no gate)
 make check-models            # TLC on the TLA+ models in spec/tla (needs Java)
@@ -121,6 +125,14 @@ same PR.
   `main`.
 - Commits by Claude Code are authored as `Claude <noreply@anthropic.com>` and carry a
   `Co-Authored-By: Claude …` trailer. Keep both; the README AI disclosure relies on them.
+
+## Citation metadata
+
+`CITATION.cff` feeds GitHub's "Cite this repository" and the Zenodo record of each
+release (title, abstract, authors, keywords, license; Zenodo takes the version and date
+from the release). `codemeta.json` feeds the ESCAPE OSSR and has the same metadata plus
+the version and date. `make check-citation` checks that both agree. Do not add
+`.zenodo.json`: Zenodo then ignores `CITATION.cff`. Authors are people only.
 
 ## sind-action
 

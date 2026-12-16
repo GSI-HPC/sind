@@ -76,6 +76,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: make audit-ci
 
+  # CITATION.cff feeds GitHub's "Cite this repository" and the Zenodo
+  # record of each release; codemeta.json feeds the ESCAPE OSSR. Both must
+  # be valid and name the same authors, license and keywords.
+  citation:
+    name: Citation Metadata
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install cffconvert
+        run: pipx install cffconvert==2.0.0
+
+      - name: Check CITATION.cff and codemeta.json
+        run: make check-citation
+
   # TLC on the TLA+ models of spec/tla: each configuration must give the
   # result that it expects. The runner image has Java; the script fetches
   # the release of the TLA+ tools that it pins and checks its sha256.

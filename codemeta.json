@@ -1,0 +1,82 @@
+{
+  "@context": "https://w3id.org/codemeta/3.0",
+  "@type": "SoftwareSourceCode",
+  "name": "sind",
+  "description": "sind (Slurm in Docker) creates and manages containerized Slurm clusters for development, testing and continuous integration. Inspired by kind (Kubernetes in Docker), it runs controller, database, REST API, submitter and worker nodes as systemd-based system containers on one Docker host, without privileged containers. The node images cover the supported Slurm release lines on linux/amd64 and linux/arm64, each with a full MPI stack. Clusters can have job accounting with MariaDB and slurmdbd, users and Slurm accounts, slurmrestd with JWT authentication, CVMFS mounts and an opt-in Prometheus, Loki and Grafana monitoring stack. Workers can be added and removed at run time, and nodes can be shut down, rebooted, frozen and power-cycled to simulate failures. sind is a command line tool, a Go library, a web UI and an MCP server; the GitHub Action sind-action creates clusters in CI jobs.",
+  "keywords": [
+    "Slurm",
+    "HPC",
+    "high-performance computing",
+    "workload manager",
+    "batch scheduling",
+    "Docker",
+    "system containers",
+    "continuous integration",
+    "software testing",
+    "MPI",
+    "cluster simulation"
+  ],
+  "license": "https://spdx.org/licenses/LGPL-3.0-or-later",
+  "softwareVersion": "0.18.0",
+  "datePublished": "2026-12-02",
+  "dateCreated": "2026-02-11",
+  "codeRepository": "https://github.com/GSI-HPC/sind",
+  "url": "https://gsi-hpc.github.io/sind/",
+  "issueTracker": "https://github.com/GSI-HPC/sind/issues",
+  "readme": "https://github.com/GSI-HPC/sind/blob/main/README.md",
+  "softwareHelp": "https://gsi-hpc.github.io/sind/",
+  "buildInstructions": "https://gsi-hpc.github.io/sind/contributing/development-setup/",
+  "continuousIntegration": "https://github.com/GSI-HPC/sind/actions",
+  "releaseNotes": "https://github.com/GSI-HPC/sind/releases",
+  "downloadUrl": "https://github.com/GSI-HPC/sind/releases",
+  "developmentStatus": "https://www.repostatus.org/#active",
+  "programmingLanguage": [
+    "Go",
+    "JavaScript"
+  ],
+  "operatingSystem": [
+    "Linux"
+  ],
+  "runtimePlatform": [
+    "Docker Engine 28 or later"
+  ],
+  "softwareRequirements": [
+    "Linux on x86-64 or ARM64 with the unified cgroup v2 hierarchy",
+    "Docker Engine 28.0 or later, rootful"
+  ],
+  "relatedLink": [
+    "https://github.com/GSI-HPC/sind-action",
+    "https://github.com/GSI-HPC/sind/pkgs/container/sind-node"
+  ],
+  "author": [
+    {
+      "@type": "Person",
+      "@id": "https://orcid.org/0000-0003-3787-1910",
+      "givenName": "Dennis",
+      "familyName": "Klein",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "GSI Helmholtzzentrum für Schwerionenforschung GmbH",
+        "@id": "https://ror.org/02k8cbn47"
+      }
+    }
+  ],
+  "maintainer": [
+    {
+      "@type": "Person",
+      "@id": "https://orcid.org/0000-0003-3787-1910",
+      "givenName": "Dennis",
+      "familyName": "Klein",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "GSI Helmholtzzentrum für Schwerionenforschung GmbH",
+        "@id": "https://ror.org/02k8cbn47"
+      }
+    }
+  ],
+  "copyrightHolder": {
+    "@type": "Organization",
+    "name": "GSI Helmholtzzentrum für Schwerionenforschung GmbH",
+    "@id": "https://ror.org/02k8cbn47"
+  }
+}
