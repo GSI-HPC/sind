@@ -205,8 +205,12 @@ func trackedExecutor() (*mock.Executor, *closeTracker) {
 func TestLogsStreamStopsChildOnDisconnect(t *testing.T) {
 	ex, ct := trackedExecutor()
 	ts := logsServer(t, ex)
-	cancel, done := logsRun(ts, newLockedWriter(-1), "/logs/sind/dev?node=worker-0")
-	waitFor(t, "start", func() bool { return ts.srv.logsStreams.Load() == 1 })
+	w := newLockedWriter(-1)
+	cancel, done := logsRun(ts, w, "/logs/sind/dev?node=worker-0")
+	// The stream counts itself before it starts the child, and a child
+	// does not start for a client that has left: wait for the answer,
+	// which the stream writes once the child runs.
+	waitFor(t, "start", func() bool { return strings.Contains(w.text(), ": log stream") })
 	select {
 	case <-ct.closed:
 		t.Fatal("closed before the client left")
