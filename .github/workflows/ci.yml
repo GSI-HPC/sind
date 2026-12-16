@@ -194,7 +194,7 @@ jobs:
           GOTEST: gotestsum --junitfile unit-tests.xml -- -coverprofile=coverage.out
 
       - name: Test report
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
         if: always()
         with:
           name: Unit Test Results
@@ -229,7 +229,7 @@ jobs:
           name: coverage
 
       - name: Check coverage thresholds
-        uses: vladopajic/go-test-coverage@6890500b00a7e5862e54662c04ea9fa7c799ce1e # v2.23.0
+        uses: vladopajic/go-test-coverage@ea9375dbb658d88563d407afcf2a02463c81edea # v2.23.1
         with:
           config: .testcoverage.yml
 
@@ -409,7 +409,7 @@ jobs:
           fi
 
       - name: Test report
-        uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
+        uses: dorny/test-reporter@cfe4f467e06cc05e761e95598cef167f4cdde525 # v3.3.1
         if: always()
         with:
           name: Integration Test Results (${{ matrix.target }}, ${{ matrix.platforms }})

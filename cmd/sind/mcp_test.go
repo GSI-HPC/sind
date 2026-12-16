@@ -402,6 +402,39 @@ func TestFailedAsError(t *testing.T) {
 	assert.ErrorIs(t, err, assert.AnError)
 }
 
+func TestWithErrorOutput(t *testing.T) {
+	out := ophis.ToolOutput{StdErr: "ERRO boom\n", ExitCode: 1}
+
+	res, err := withErrorOutput(nil, out)
+	require.NoError(t, err)
+	assert.Nil(t, res, "no result is left alone")
+
+	ok := &mcp.CallToolResult{}
+	res, err = withErrorOutput(ok, out)
+	require.NoError(t, err)
+	assert.Same(t, ok, res)
+	assert.Nil(t, res.StructuredContent, "go-sdk adds the output of a result that is not an error")
+
+	text := &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: "own"}}}
+	res, err = withErrorOutput(text, out)
+	require.NoError(t, err)
+	assert.Nil(t, res.StructuredContent, "a result with content of its own is left alone")
+
+	structured := &mcp.CallToolResult{IsError: true, StructuredContent: "own"}
+	res, err = withErrorOutput(structured, out)
+	require.NoError(t, err)
+	assert.Empty(t, res.Content, "a result with structured content of its own is left alone")
+
+	failed := &mcp.CallToolResult{IsError: true}
+	res, err = withErrorOutput(failed, out)
+	require.NoError(t, err)
+	assert.Same(t, failed, res)
+	want := `{"stderr":"ERRO boom\n","exitCode":1}`
+	assert.JSONEq(t, want, string(res.StructuredContent.(json.RawMessage)))
+	require.Len(t, res.Content, 1)
+	assert.JSONEq(t, want, res.Content[0].(*mcp.TextContent).Text)
+}
+
 func TestEmptyListsAsNone(t *testing.T) {
 	flags := map[string]any{"device": []any{}, "security-opt": []any{}, "cap-drop": []any{"MKNOD"}, "unmanaged": true}
 	got := emptyListsAsNone(flags)

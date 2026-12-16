@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -264,7 +265,8 @@ func refuseFlagArgs(next ophis.MiddlewareFunc) ophis.MiddlewareFunc {
 // client cancels it or closes stdin, but not when the server stops, whose
 // close then waits for the call. A call so ended stops its tool as a
 // cancelled one does: SIGTERM with a grace for a tool that changes state
-// (mcpChangesState), which then rolls back, SIGKILL for the others.
+// (mcpChangesState), which then rolls back, SIGKILL for the others. A
+// failed call keeps its output (withErrorOutput).
 func inProcessGroup(mw ophis.MiddlewareFunc) ophis.MiddlewareFunc {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in ophis.ToolInput, _ ophis.ExecuteFunc) (*mcp.CallToolResult, ophis.ToolOutput, error) {
 		if serving := mcpServing.Load(); serving != nil {
@@ -272,8 +274,31 @@ func inProcessGroup(mw ophis.MiddlewareFunc) ophis.MiddlewareFunc {
 			ctx, cancel = untilDone(ctx, *serving)
 			defer cancel()
 		}
-		return mw(ctx, req, in, mcpExecute)
+		res, out, err := mw(ctx, req, in, mcpExecute)
+		if err != nil {
+			return res, out, err
+		}
+		res, err = withErrorOutput(res, out)
+		return res, out, err
 	}
+}
+
+// withErrorOutput puts out into res when res is an error result without
+// content: as structured content, and as its JSON text, as go-sdk does for
+// a result that is not an error. go-sdk since v1.9 leaves out the typed
+// output of an error result, and so would send a failed tool's stderr and
+// exit status to no one.
+func withErrorOutput(res *mcp.CallToolResult, out ophis.ToolOutput) (*mcp.CallToolResult, error) {
+	if res == nil || !res.IsError || res.StructuredContent != nil || len(res.Content) > 0 {
+		return res, nil
+	}
+	text, err := json.Marshal(out)
+	if err != nil {
+		return nil, fmt.Errorf("marshaling tool output: %w", err)
+	}
+	res.StructuredContent = json.RawMessage(text)
+	res.Content = []mcp.Content{&mcp.TextContent{Text: string(text)}}
+	return res, nil
 }
 
 // mcpServing holds the context of the command that runs the MCP server,
