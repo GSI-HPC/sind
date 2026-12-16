@@ -372,6 +372,17 @@ func TestNodesConf_ContinuedLines(t *testing.T) {
 		"# end\n", RemoveNodesFromConf(added, []string{"worker-1"}))
 	assert.Equal(t, "PartitionName=all   Nodes=worker-1 MaxTime=10\n# end\nNodeName=worker-1 CPUs=1\n",
 		RemoveNodesFromConf(conf+"NodeName=worker-1 CPUs=1\n", []string{"worker-0"}))
+
+	// The end of the file ends a continued last line. An empty line ends
+	// it too and comes before the lines that sind adds after it, which
+	// Slurm would else join to it.
+	for _, conf := range []string{"NodeName=DEFAULT CPUs=1 \\", "NodeName=DEFAULT CPUs=1 \\\n", "NodeName=DEFAULT CPUs=1 \\\n\n"} {
+		added := AddNodesToConf(conf, []NodeEntry{{Name: "worker-0", CPUs: 1, MemoryMB: 512}}, config.Section{})
+		assert.Equal(t, "NodeName=DEFAULT CPUs=1 \\\n\n"+
+			"NodeName=worker-0 CPUs=1 RealMemory=512 State=UNKNOWN\n"+
+			"PartitionName=all Nodes=worker-0 Default=YES\n", added, conf)
+		assert.Equal(t, "NodeName=DEFAULT CPUs=1 \\\n\n", RemoveNodesFromConf(added, []string{"worker-0"}), conf)
+	}
 }
 
 func TestPartitionLine_Backslash(t *testing.T) {

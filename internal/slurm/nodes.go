@@ -216,7 +216,9 @@ type NodeEntry struct {
 // a new one at its end, the default partition unless conf, the cluster's
 // slurm.conf as ReadSlurmConf returns it, declares another one (see
 // GenerateNodesConf). A line continued with a backslash counts as the
-// line that Slurm reads (see config.Statements).
+// line that Slurm reads, and a continued last line gets an empty line
+// after it, which ends it, so that Slurm does not join the lines added
+// after it to it (see config.Statements).
 func AddNodesToConf(existing string, nodes []NodeEntry, conf config.Section) string {
 	added := make(map[string]string, len(nodes))
 	for _, n := range nodes {

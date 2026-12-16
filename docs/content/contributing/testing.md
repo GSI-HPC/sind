@@ -287,6 +287,7 @@ Mutants that lived:
 - `MUTATION_PACKAGES="pkg/mesh" make mutation` runs it on the packages you name. A run takes from seconds to many minutes: one run of the package's tests for each mutant.
 - The Mutation Score job of the Nightly workflow runs it on `next` and writes the table to its summary. It does not fail for a score: a mutant can live because the changed code is as right as the old, for example a `<` that `<=` replaces where the two operands are never equal.
 - For a mutant that lived in code you change, add the test that fails with it. A mutant that timed out made a loop that does not end, or took too long on a busy machine: it counts as neither. A mutant that is not covered is mostly a `+` between the parts of a constant, which no test line runs.
+- A loop that does not end and grows a string or a slice takes gigabytes until it times out, in each of the workers of gremlins, one for each CPU. `make mutation` limits the data of each process that it starts to 2 GiB (`MUTATION_MEMORY_LIMIT`, in MiB), so that such tests stop with "out of memory" and the mutant counts as killed.
 
 ## Design models
 

@@ -19,9 +19,19 @@
 # then times out while it builds, so the script sets 10
 # (MUTATION_TIMEOUT_COEFFICIENT).
 #
+# A mutant can make a loop that grows a string or a slice endless: until
+# it times out, its tests take gigabytes, in each of gremlins' workers, one
+# for each CPU, which can take all the memory of the machine. So the
+# script limits the data of each process that it starts, gremlins, go, the
+# compiler and the tests, to MUTATION_MEMORY_LIMIT MiB (default 2048,
+# more than four times what the compiler takes): such tests then stop
+# with "out of memory", and the mutant counts as killed.
+#
 # Run it from the repository root: make mutation, or
 # MUTATION_PACKAGES="pkg/mesh" make mutation.
 set -euo pipefail
+
+ulimit -d $((${MUTATION_MEMORY_LIMIT:-2048} * 1024))
 
 read -r -a packages <<<"${MUTATION_PACKAGES:-internal/natsort internal/mcpconfig pkg/config internal/slurm pkg/mesh}"
 gremlins=(go run "github.com/go-gremlins/gremlins/cmd/gremlins@${GREMLINS_VERSION:-v0.6.0}")

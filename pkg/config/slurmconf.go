@@ -56,22 +56,42 @@ func StripComment(line string) string {
 	return line
 }
 
+// blanks are the characters that may follow the backslash that
+// continues a line.
+const blanks = " \t\r\n"
+
 // continued reports whether Slurm joins the next line to line: whether
 // it ends, after its comment and trailing blanks, in an odd number of
 // backslashes. It returns the line without that backslash and the rest.
+// A line that then ends in escaped blanks, as "a\ \" leaves "a\ ", loses
+// their backslashes too: an escaped blank reads as the blank alone, and a
+// line joined to it that adds only blanks or a comment would else end in
+// a backslash once more, and read as continued.
 func continued(line string) (string, bool) {
-	code := strings.TrimRight(StripComment(line), " \t\r\n")
-	n := len(code) - len(strings.TrimRight(code, `\`))
-	if n%2 == 0 {
+	code := strings.TrimRight(StripComment(line), blanks)
+	if trailingBackslashes(code)%2 == 0 {
 		return line, false
 	}
-	return code[:len(code)-1], true
+	head := code[:len(code)-1]
+	for {
+		body := strings.TrimRight(head, blanks)
+		if trailingBackslashes(body)%2 == 0 {
+			return head, true
+		}
+		head = body[:len(body)-1] + head[len(body):]
+	}
+}
+
+// trailingBackslashes returns the number of backslashes that s ends in.
+func trailingBackslashes(s string) int {
+	return len(s) - len(strings.TrimRight(s, `\`))
 }
 
 // LogicalLines returns the lines of the content of one file as Slurm's
 // parser reads them: a line that ends in an odd number of backslashes,
 // after its comment, loses that backslash and the comment, and the next
-// line is joined to it. A continued last line ends the file.
+// line is joined to it. A continued last line ends the file. Each line
+// reads as itself: as the content of a file, it is that one line.
 func LogicalLines(content string) iter.Seq[string] {
 	return func(yield func(string) bool) {
 		for _, line := range Statements(content) {
@@ -86,6 +106,9 @@ func LogicalLines(content string) iter.Seq[string] {
 // the text of each is the lines of the file that make it up, as they are,
 // and the line is the logical line of LogicalLines. An edit that changes
 // some lines can so keep the others, continued ones too, as they were.
+// The end of the file ends a continued last line, whose text so gets an
+// empty line after it, which ends it as well: a line that an edit writes
+// after the text is not joined to it.
 func Statements(content string) iter.Seq2[string, string] {
 	return func(yield func(string, string) bool) {
 		var text, joined string
@@ -101,7 +124,10 @@ func Statements(content string) iter.Seq2[string, string] {
 			text, joined = "", ""
 		}
 		if text != "" {
-			yield(text, joined+"\n")
+			if !strings.HasSuffix(text, "\n") {
+				text += "\n"
+			}
+			yield(text+"\n", joined+"\n")
 		}
 	}
 }
