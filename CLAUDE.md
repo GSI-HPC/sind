@@ -11,6 +11,9 @@ Personal, uncommitted instructions belong in `CLAUDE.local.md` (gitignored).
   updates it from `next` and pushes a tag `vX.Y.Z`. The Release workflow builds and
   attests the binaries into a draft release (`.goreleaser.yaml`), which the maintainer
   publishes.
+- The release prep PR also sets `softwareVersion` and `datePublished` of `codemeta.json`
+  to the new release; the Release workflow fails for a tag that `softwareVersion` does
+  not name.
 - Exception: changes that only take effect on the default branch (e.g.
   `.github/dependabot.yml`) target `main`.
 - Update a feature branch by rebasing it onto its PR target (never merge the target in),
