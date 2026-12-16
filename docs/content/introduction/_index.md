@@ -76,6 +76,10 @@ sind needs nothing but Docker Engine on a Linux host and a container image. Inst
 
 sind includes a built-in [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that exposes its CLI commands as tools for AI assistants. Run `sind mcp start` to let tools like Claude, VS Code Copilot, or Cursor create clusters, check status, and manage nodes on your behalf. Register sind with your editor in one command — `sind mcp claude enable`, `sind mcp vscode enable`, or `sind mcp cursor enable`.
 
+## Cite sind
+
+If you use sind in your research, please cite it. GitHub shows the citation in APA and BibTeX under "Cite this repository" on the [repository page](https://github.com/GSI-HPC/sind), from its `CITATION.cff`.
+
 ## Next steps
 
 Ready to try it? Head to the [Getting Started]({{< relref "getting-started" >}}) section to install sind and create your first cluster.

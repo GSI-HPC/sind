@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
+#
+# Citation metadata. GitHub shows it as "Cite this repository", and Zenodo
+# reads title, abstract, authors, keywords and license from it when it
+# archives a release. Zenodo takes the version and the date from the
+# release, so this file names neither.
+cff-version: 1.2.0
+message: If you use sind, please cite it as below.
+type: software
+title: "sind: Slurm in Docker"
+abstract: >-
+  sind (Slurm in Docker) creates and manages containerized Slurm clusters
+  for development, testing and continuous integration. Inspired by kind
+  (Kubernetes in Docker), it runs controller, database, REST API, submitter
+  and worker nodes as systemd-based system containers on one Docker host,
+  without privileged containers. The node images cover the supported Slurm
+  release lines on linux/amd64 and linux/arm64, each with a full MPI stack.
+  sind is a command line tool, a Go library, a web UI and an MCP server;
+  the GitHub Action sind-action creates clusters in CI jobs.
+authors:
+  - given-names: Dennis
+    family-names: Klein
+    affiliation: GSI Helmholtzzentrum für Schwerionenforschung GmbH
+    orcid: https://orcid.org/0000-0003-3787-1910
+license: LGPL-3.0-or-later
+repository-code: https://github.com/GSI-HPC/sind
+url: https://gsi-hpc.github.io/sind/
+keywords:
+  - Slurm
+  - HPC
+  - high-performance computing
+  - workload manager
+  - batch scheduling
+  - Docker
+  - system containers
+  - continuous integration
+  - software testing
+  - MPI
+  - cluster simulation
