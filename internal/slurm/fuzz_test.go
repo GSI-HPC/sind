@@ -160,6 +160,9 @@ func FuzzNodesConf(f *testing.F) {
 		"PartitionName=all Nodes=\"\"0\n",
 		"NodeName=\\#\nNodeName=\"a b\"\n",
 		"PartitionName=all Other=\"x Nodes=y\" Nodes=a Nodes=b\n",
+		"0\\",
+		"NodeName=DEFAULT CPUs=1 \\\n\n",
+		"Foo=\\\nNodeName=worker-0 CPUs=1\n",
 	} {
 		f.Add(seed, "worker-0", "worker-7")
 	}
@@ -189,11 +192,11 @@ func FuzzNodesConf(f *testing.F) {
 	})
 }
 
-// defined returns the nodes that the NodeName lines of conf define, in
-// their order.
+// defined returns the nodes that the NodeName lines of conf define, as
+// Slurm reads them (config.LogicalLines), in their order.
 func defined(conf string) []string {
 	var names []string
-	for line := range strings.Lines(conf) {
+	for line := range config.LogicalLines(conf) {
 		if name, ok := nodeName(strings.TrimSuffix(line, "\n")); ok {
 			names = append(names, name)
 		}

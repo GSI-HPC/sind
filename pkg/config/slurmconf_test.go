@@ -115,8 +115,14 @@ func TestStatements(t *testing.T) {
 		texts = append(texts, text)
 		lines = append(lines, line)
 	}
-	assert.Equal(t, []string{"A=1 \\ # first\nB=2\n", "C=3\n", "D=4\\\n"}, texts)
+	// The text of a continued last line ends with an empty line, which
+	// ends it as the end of the file does.
+	assert.Equal(t, []string{"A=1 \\ # first\nB=2\n", "C=3\n", "D=4\\\n\n"}, texts)
 	assert.Equal(t, []string{"A=1 B=2\n", "C=3\n", "D=4\n"}, lines)
+	for text, line := range Statements("A=1 \\") {
+		assert.Equal(t, "A=1 \\\n\n", text)
+		assert.Equal(t, "A=1 \n", line)
+	}
 
 	var first []string
 	for text := range Statements("A=1\nB=2\n") {

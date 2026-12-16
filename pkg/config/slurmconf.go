@@ -106,6 +106,9 @@ func LogicalLines(content string) iter.Seq[string] {
 // the text of each is the lines of the file that make it up, as they are,
 // and the line is the logical line of LogicalLines. An edit that changes
 // some lines can so keep the others, continued ones too, as they were.
+// The end of the file ends a continued last line, whose text so gets an
+// empty line after it, which ends it as well: a line that an edit writes
+// after the text is not joined to it.
 func Statements(content string) iter.Seq2[string, string] {
 	return func(yield func(string, string) bool) {
 		var text, joined string
@@ -121,7 +124,10 @@ func Statements(content string) iter.Seq2[string, string] {
 			text, joined = "", ""
 		}
 		if text != "" {
-			yield(text, joined+"\n")
+			if !strings.HasSuffix(text, "\n") {
+				text += "\n"
+			}
+			yield(text+"\n", joined+"\n")
 		}
 	}
 }
