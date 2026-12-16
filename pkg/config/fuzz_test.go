@@ -97,6 +97,51 @@ func FuzzLinePairs(f *testing.F) {
 	})
 }
 
+// FuzzStatements checks the reader of the lines of a slurm.conf file, as
+// Slurm joins a line that ends in a backslash to the next one: no content
+// makes it panic, the texts are the content, each line reads as itself,
+// and each text reads as its line also with a line written after it, as
+// an edit that keeps it writes one.
+func FuzzStatements(f *testing.F) {
+	for _, seed := range []string{
+		"",
+		"A=1\nB=2",
+		"A=1 \\ # first\nB=2\nC=3\nD=4\\\n",
+		"TaskPlugin=task/cgroup,\\\ntask/affinity\n",
+		"A=x\\\\\nB=2\\\\\\",
+		"A=1\\ \\\n\nB=2\n",
+		"A=\\\\\\\n\\ \\",
+		"A=1\\\t\\\n# c\n\\\n",
+		"\\ \\",
+		"\\ \\ \\",
+	} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, content string) {
+		var all string
+		for text, line := range Statements(content) {
+			all += text
+			var lines []string
+			for l := range LogicalLines(line) {
+				lines = append(lines, l)
+			}
+			assert.Equal(t, []string{line}, lines, "the line %q of %q", line, content)
+
+			lines = nil
+			for l := range LogicalLines(strings.TrimSuffix(text, "\n") + "\nX=1\n") {
+				lines = append(lines, l)
+			}
+			assert.Equal(t, []string{strings.TrimSuffix(line, "\n") + "\n", "X=1\n"}, lines, "the text %q of %q", text, content)
+		}
+		// A continued last line gets the empty line that ends it.
+		require.True(t, strings.HasPrefix(all, content), "the texts %q of %q", all, content)
+		if all != content {
+			assert.True(t, endsContinued(content), "the texts %q of %q", all, content)
+			assert.Empty(t, strings.Trim(all[len(content):], "\n"), "the texts %q of %q", all, content)
+		}
+	})
+}
+
 // FuzzMemoryMB checks the reader of Docker's size syntax: no value makes
 // it panic, and a value it takes is at least MinMemory and passes
 // CheckMemory.
