@@ -14,6 +14,7 @@ toc: true
 - **golangci-lint v2** for `make lint`, and **Node.js 22+** for `make lint-docs` (npx) and `make test-js`
 - **Hugo** (the version that `.github/workflows/docs.yml` installs) and **Python 3.11+** for `make check-docs`, when you change the docs site
 - **actionlint** and **shellcheck** for `make lint-ci`, when you change a workflow or a shell script
+- **cffconvert** 2.0.0 for `make check-citation`, when you change `CITATION.cff` or `codemeta.json` (`pipx install cffconvert==2.0.0`)
 - **zizmor** for `make audit-ci`, when you change a workflow or `.github/dependabot.yml` (`pipx install zizmor`, the version that `.github/workflows/ci.yml` installs)
 
 ## Clone and build
@@ -51,6 +52,7 @@ All common tasks are available via `make`:
 | `make check-coverage` | Run the unit tests like `make test` and check the coverage thresholds in `.testcoverage.yml` (requires [go-test-coverage](https://github.com/vladopajic/go-test-coverage)) |
 | `make lint` | Run golangci-lint, with `gosec`, on the unit and on the integration build (`-tags integration`) |
 | `make lint-ci` | Lint the workflows with actionlint and the shell scripts with shellcheck, and test `image-updates.sh` with a fake `git` |
+| `make check-citation` | Validate `CITATION.cff` with cffconvert and check that `codemeta.json` names the same software, authors, license and keywords, and has the keys that the ESCAPE OSSR requires |
 | `make audit-ci` | Audit the workflows and the Dependabot config for security defects with zizmor; `.github/zizmor.yml` lists the findings that are accepted |
 | `make lint-docs` | Lint documentation markdown files |
 | `make check-docs` | Build the docs site with Hugo into `docs/public`, which git ignores: a broken shortcode, template or page reference fails. Then check each link of the site into the site: its page, and the heading of its `#fragment` (needs Python 3.11) |

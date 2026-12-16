@@ -10,6 +10,7 @@ LDFLAGS       := -X main.version=$(VERSION) -X main.commit=$(COMMIT)
 CGO_ENABLED   ?= 0
 GOBUILD       ?= go build
 GOTEST        ?= go test
+CFFCONVERT    ?= cffconvert
 
 # A race-built program sleeps a second as it exits (atexit_sleep_ms), every
 # test binary and every child that a test starts from it.
@@ -39,7 +40,7 @@ FIREJAIL_TEST := firejail --quiet --noprofile \
 	--blacklist=/bin/docker --blacklist=/usr/bin/docker \
 	--blacklist=/bin/ssh --blacklist=/usr/bin/ssh
 
-.PHONY: build install lint lint-ci audit-ci lint-docs check-docs docs-shots check-ui test test-js fuzz mutation check-models test-integration coverage check-coverage image clean help
+.PHONY: build install lint lint-ci audit-ci check-citation lint-docs check-docs docs-shots check-ui test test-js fuzz mutation check-models test-integration coverage check-coverage image clean help
 
 build: ## Build the sind binary
 	CGO_ENABLED=$(CGO_ENABLED) GOOS=$(GOOS) GOARCH=$(GOARCH) $(GOBUILD) -trimpath -ldflags='$(LDFLAGS)' -o $(BINARY) $(CMD)
@@ -58,6 +59,11 @@ lint-ci: ## Lint the workflows (actionlint) and the shell scripts (shellcheck), 
 
 audit-ci: ## Audit the workflows and the Dependabot config for security defects (zizmor)
 	zizmor .
+
+check-citation: ## Validate CITATION.cff and check that codemeta.json agrees with it (needs cffconvert 2.0.0)
+	python3 .github/scripts/check-citation_test.py
+	$(CFFCONVERT) --validate
+	$(CFFCONVERT) -f codemeta | python3 .github/scripts/check-citation.py - codemeta.json
 
 lint-docs: ## Lint documentation markdown files
 	npx markdownlint-cli2@0.24.2 "docs/content/**/*.md"
