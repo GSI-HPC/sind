@@ -84,6 +84,23 @@ func TestLogicalLines(t *testing.T) {
 	assert.Equal(t, []string{"A=1\n", "B=2\n"}, lines("A=1\nB=2\\\n"))
 	assert.Equal(t, []string{"A=1"}, lines("A=1"))
 
+	// A continued line that ends in escaped blanks loses their
+	// backslashes too, which read as the blanks: joined to a blank line,
+	// a comment or the end of the file, the line would else end in a
+	// backslash, and read as continued. An even number of backslashes
+	// before the blank escapes none.
+	assert.Equal(t, []string{"A=1 B=2\n"}, lines("A=1\\ \\\nB=2\n"))
+	assert.Equal(t, []string{"A=1 \n", "B=2\n"}, lines("A=1\\ \\\n\nB=2\n"))
+	assert.Equal(t, []string{"A=1\t# c\n"}, lines("A=1\\\t\\\n# c\n"))
+	assert.Equal(t, []string{"A=\\\\ \n"}, lines("A=\\\\\\ \\"))
+	assert.Equal(t, []string{"A=\\\\ \n"}, lines("A=\\\\ \\"))
+	assert.Equal(t, []string{" \n"}, lines("\\ \\"))
+	assert.Equal(t, []string{"A=1  B=2\n"}, lines("A=1\\ \\ \\\nB=2\n"))
+	assert.Equal(t, []string{"  \n"}, lines("\\ \\ \\"))
+	// The backslashes at the end of one line and at the start of the next
+	// make one run: A=\\ joined to "\ " escapes the blank with the third.
+	assert.Equal(t, []string{"A=\\\\ \n"}, lines("A=\\\\\\\n\\ \\"))
+
 	var first []string
 	for line := range LogicalLines("A=1\nB=2\n") {
 		first = append(first, line)

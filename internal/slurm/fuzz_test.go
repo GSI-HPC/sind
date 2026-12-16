@@ -26,6 +26,9 @@ func FuzzReadSlurmConf(f *testing.F) {
 		{"ClusterName=dev\ninclude %c.conf\nInclude /etc/slurm/slurm.conf.d/*.conf\n", "# empty\n"},
 		{"include extra.conf # comment\nKey=1 \\\n", "Key=2"},
 		{"include\ninclude  \n#include x\n", ""},
+		{"\\ \\", "0"},
+		{"\\ \\ \\", "0"},
+		{"include extra.conf\nTaskPlugin=task/affinity\n", "NodeName=n0\\ \\\n"},
 	} {
 		f.Add(seed[0], seed[1])
 	}

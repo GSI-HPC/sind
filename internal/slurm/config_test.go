@@ -105,6 +105,17 @@ func TestReadSlurmConf(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, config.Section{Content: "TaskPlugin=task/cgroup,task/affinity\nMpiDefault=none \nMaxJobCount=1\n"}, conf)
 	assert.True(t, EnablesTaskAffinity(conf))
+
+	// A continued line that ends in an escaped blank reads as a line that
+	// ends in a blank: read again, it does not take the line after it,
+	// here TaskPlugin, into its NodeName line.
+	conf, err = ReadSlurmConf(confFiles(map[string]string{
+		SlurmConfPath:          "include site.conf\nTaskPlugin=task/affinity\n",
+		ConfDir + "/site.conf": "NodeName=n0\\ \\\n",
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, config.Section{Content: "NodeName=n0 \nTaskPlugin=task/affinity\n"}, conf)
+	assert.True(t, EnablesTaskAffinity(conf))
 }
 
 func TestEnablesTaskAffinity(t *testing.T) {
