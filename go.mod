@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/GSI-HPC/go-clikit v0.11.0
 	github.com/GSI-HPC/go-nodeset v1.1.0
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/charmbracelet/log v1.0.0
 	github.com/creack/pty v1.1.24
 	github.com/modelcontextprotocol/go-sdk v1.9.1
