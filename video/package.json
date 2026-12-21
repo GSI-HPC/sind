@@ -14,7 +14,7 @@
     "@fontsource/inter": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "gsap": "^3.15.1",
-    "hyperframes": "0.10.29",
+    "hyperframes": "0.10.43",
     "puppeteer-core": "^26.1.0"
   },
   "overrides": {
