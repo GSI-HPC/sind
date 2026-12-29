@@ -51,6 +51,7 @@ func TestParseNodeArgs(t *testing.T) {
 		{"padding identity first spelling", "worker-01,worker-1", []string{"worker-01.default"}},
 		{"padding identity in a difference", "worker-[1-3]!worker-02", []string{"worker-1.default", "worker-3.default"}},
 		{"duplicate", "worker-0,worker-0", []string{"worker-0.default"}},
+		{"with and without its cluster", "worker-[0-2] worker-0.default", []string{"worker-0.default", "worker-1.default", "worker-2.default"}},
 		// Clusters whose names differ in more than padding stay apart, and
 		// so do nodes of padded clusters that are not one node.
 		{"clusters apart", "worker-0.dev1,worker-0.dev2", []string{"worker-0.dev1", "worker-0.dev2"}},
@@ -167,7 +168,7 @@ func TestParseNodeArgs_OperatorsAndTheDefaultCluster(t *testing.T) {
 	for expr, want := range map[string][]string{
 		"worker-[0-1]!worker-1.default":     {"worker-0.dev", "worker-1.dev"},
 		"worker-[0-1].prod^worker-1":        {"worker-0.prod", "worker-1.dev", "worker-1.prod"},
-		"worker-0,worker-0.dev":             {"worker-0.dev", "worker-0.dev"},
+		"worker-0,worker-0.dev":             {"worker-0.dev"},
 		"worker-[0-1].dev!worker-1.dev":     {"worker-0.dev"},
 		"worker-[0-1]!worker-1":             {"worker-0.dev"},
 		"worker-[0-1]!worker-1,worker-1.ci": {"worker-0.dev", "worker-1.ci"},
@@ -232,6 +233,9 @@ func TestParseOneNode(t *testing.T) {
 	target, err := parseOneNode("logs", "worker-[0-0].dev")
 	require.NoError(t, err)
 	assert.Equal(t, nodeTarget{ShortName: "worker-0", Cluster: "dev"}, target)
+	target, err = parseOneNode("logs", "worker-0,worker-0.default")
+	require.NoError(t, err, "one node, named with and without its cluster")
+	assert.Equal(t, nodeTarget{ShortName: "worker-0", Cluster: "default"}, target)
 
 	for _, path := range [][]string{{"get", "node"}, {"logs"}, {"ssh"}} {
 		t.Run(strings.Join(path, " "), func(t *testing.T) {

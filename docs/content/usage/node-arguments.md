@@ -67,7 +67,7 @@ sind power on worker-0 worker-1 worker-3
 
 Quote an expression with `[`, `!`, `&` or `^`, which the shell would otherwise read itself: it expands `worker-[0-3]` to the names of the files in the working directory that match it, such as a job's output file `worker-1`, and sind then acts on those nodes only.
 
-The operators compare the names as written, cluster suffix included: `worker-2.default` is not one of the names `worker-[0-3]` gives, so `worker-[0-3]!worker-2.default` would remove nothing. sind rejects an expression with `!`, `&` or `^` that names a node of the default cluster both with and without its suffix, rather than act on a node you meant to exclude. Write the suffix the same way throughout an expression. In a union, a node named both ways, as in `controller,controller.default`, is one node: `sind power` and `sind delete worker` act on it once.
+The operators compare the names as written, cluster suffix included: `worker-2.default` is not one of the names `worker-[0-3]` gives, so `worker-[0-3]!worker-2.default` would remove nothing. sind rejects an expression with `!`, `&` or `^` that names a node of the default cluster both with and without its suffix, rather than act on a node you meant to exclude. Write the suffix the same way throughout an expression. In a union, a node named both ways, as in `controller,controller.default`, is one node: `sind power` and `sind delete worker` act on it once, and a command that takes one node takes it.
 
 ## Zero padding
 

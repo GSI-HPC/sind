@@ -25,6 +25,8 @@ func FuzzParseNodeArgs(f *testing.F) {
 		"worker-[0-3]&worker-[2-5]^worker-9",
 		"worker-0.dev1,worker-0.dev01",
 		"worker-[0-3]!worker-2.default",
+		"worker-[0-2] worker-0.default",
+		"worker-[2,0] worker-0.default",
 		"worker-0.default.sind.sind",
 		"@group",
 		"worker-[00-03]",

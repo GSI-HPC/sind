@@ -93,7 +93,8 @@ func (noGroups) All(string) (string, error)             { return "", errNoGroups
 // names. Whitespace is a union, as a comma is, so the arguments of a command
 // may be joined with a space. Each name is split at its last "." into
 // <shortName>.<cluster>, the cluster defaulting to SIND_CLUSTER, else
-// "default" (withDefaultCluster). The targets come in go-nodeset's order: by
+// "default" (withDefaultCluster), and a node named with and without its
+// cluster is one target. The targets come in go-nodeset's order: by
 // the name with its numbers left out, then by number. An expression that
 // names no node is a usage error, and so is one that names nodes of two
 // clusters whose names differ only in zero padding (see paddingClash), one
@@ -139,7 +140,9 @@ func parseNodeArgs(expr string) ([]nodeTarget, error) {
 
 // withDefaultCluster gives the targets of the names without a cluster the
 // cluster that SIND_CLUSTER names, else the default cluster
-// (envvar.ResolveCluster), which it resolves only for them.
+// (envvar.ResolveCluster), which it resolves only for them. A node that is
+// then there twice, as worker-0 and worker-0.default are, is kept once, at
+// its first place.
 func withDefaultCluster(targets []nodeTarget) ([]nodeTarget, error) {
 	if !slices.ContainsFunc(targets, func(t nodeTarget) bool { return t.Cluster == "" }) {
 		return targets, nil
@@ -148,12 +151,18 @@ func withDefaultCluster(targets []nodeTarget) ([]nodeTarget, error) {
 	if err != nil {
 		return nil, err
 	}
-	for i := range targets {
-		if targets[i].Cluster == "" {
-			targets[i].Cluster = name
+	nodes := make([]nodeTarget, 0, len(targets))
+	seen := make(map[nodeTarget]bool, len(targets))
+	for _, t := range targets {
+		if t.Cluster == "" {
+			t.Cluster = name
+		}
+		if !seen[t] {
+			seen[t] = true
+			nodes = append(nodes, t)
 		}
 	}
-	return targets, nil
+	return nodes, nil
 }
 
 // parseOneNode parses the node argument of a command that acts on one node,
@@ -374,18 +383,11 @@ type clusterNodes struct {
 }
 
 // groupByCluster groups node targets by cluster, keeping their order: the
-// clusters come in the order of their first node. A node named twice, such
-// as worker-0 and worker-0.default, is kept once, so that a command acts on
-// it once.
+// clusters come in the order of their first node.
 func groupByCluster(targets []nodeTarget) []clusterNodes {
 	var groups []clusterNodes
 	index := make(map[string]int)
-	seen := make(map[nodeTarget]bool, len(targets))
 	for _, t := range targets {
-		if seen[t] {
-			continue
-		}
-		seen[t] = true
 		i, ok := index[t.Cluster]
 		if !ok {
 			i = len(groups)
