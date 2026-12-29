@@ -47,7 +47,7 @@ func TestCreate_Monitoring(t *testing.T) {
 	f := newStackFake(t)
 	m, err := createMonitored(t, f, createCfg(), nil)
 	require.NoError(t, err)
-	assert.Equal(t, "26.05.6", createdNodes(m)["sind-dev-controller"][LabelSlurmVersion])
+	assert.Equal(t, "26.05.7", createdNodes(m)["sind-dev-controller"][LabelSlurmVersion])
 
 	for _, s := range observability.Services {
 		c := f.containers[string(observability.ContainerName("sind", s))]

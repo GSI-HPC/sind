@@ -14,7 +14,7 @@ sind publishes a multi-role node image for each supported Slurm release line to 
 | Slurm release line | Image tags |
 |--------------------|------------|
 | 26.11 | `latest`, `26.11`, `26.11.2` |
-| 26.05 | `26.05`, `26.05.6` |
+| 26.05 | `26.05`, `26.05.7` |
 | 25.11 | `25.11`, `25.11.9` |
 
 - `latest` is the newest release line. sind built from a commit between releases or from a modified tree uses it when `defaults.image` is not specified.

@@ -173,7 +173,7 @@ func TestDashboards_SlurmMemory(t *testing.T) {
 	}, exprs)
 
 	versions := regexp.MustCompile(`^(?:` + slurmMiBVersions + `)$`)
-	for v, mib := range map[string]bool{"": true, "26.05.0-0rc1": true, "26.05.6": true, "26.11.0": false, "26.11.0-0rc2": false, "27.05.1": false, "126.05.1": false} {
+	for v, mib := range map[string]bool{"": true, "26.05.0-0rc1": true, "26.05.7": true, "26.11.0": false, "26.11.0-0rc2": false, "27.05.1": false, "126.05.1": false} {
 		assert.Equal(t, mib, versions.MatchString(v), v)
 	}
 }

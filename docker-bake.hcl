@@ -23,8 +23,8 @@ variable "SLURM_RELEASES" {
       sha256  = "8dc67ef7ae0c0e052671ac75a2b3a3f204daa2694a82c0bbddf74f386885f53e"
     },
     {
-      version = "26.05.6"
-      sha256  = "386a0d624fa7c730cf4dfa9171bf6dc66b6816b5683242c5271879999a54a9a7"
+      version = "26.05.7"
+      sha256  = "f3eeb9accb5b44b742e35006c00570ac3a3fa1660f791fe4cfa7c177ac4e3c0e"
     },
     {
       version = "25.11.9"
