@@ -18,7 +18,7 @@ const (
 	imgOwn    = "own:dev"
 	imgAway   = "ghcr.io/gsi-hpc/sind-node:27.05"
 	imgBroken = "broken:1"
-	imgNext   = "ghcr.io/gsi-hpc/sind-node:26.11.1"
+	imgNext   = "ghcr.io/gsi-hpc/sind-node:26.11.2"
 )
 
 var testFacts = map[string]ImageFacts{
@@ -27,7 +27,7 @@ var testFacts = map[string]ImageFacts{
 	imgLatest: {Local: true, Version: "25.11.9"},
 	imgOwn:    {Local: true, Version: "26.05.1", Checked: true},
 	imgBroken: {Err: "permission denied"},
-	imgNext:   {Local: true, Version: "26.11.1"},
+	imgNext:   {Local: true, Version: "26.11.2"},
 }
 
 // buildWithImages builds the form with what testFacts knows of the images.
@@ -117,7 +117,7 @@ func TestBuildCreateCluster_APIAndWorkerReleases(t *testing.T) {
 	assert.Empty(t, cmd.Warns, "an unmanaged api node runs no slurmrestd of sind's")
 
 	cmd = buildWithImages(t, valid("image", imgNew, "w0-image", imgNext))
-	assert.Equal(t, []string{"The workers' image " + imgNext + " has Slurm 26.11.1, newer than the 26.05.4 of the controller's: slurmd must not be newer than slurmctld."}, cmd.Warns)
+	assert.Equal(t, []string{"The workers' image " + imgNext + " has Slurm 26.11.2, newer than the 26.05.4 of the controller's: slurmd must not be newer than slurmctld."}, cmd.Warns)
 
 	cmd = buildWithImages(t, valid("image", imgNext, "w0-image", imgNew))
 	assert.Empty(t, cmd.Warns, "older workers are fine")
