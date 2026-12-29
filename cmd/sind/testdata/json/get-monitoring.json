@@ -50,7 +50,7 @@
     {
       "name": "dev",
       "nodes": 2,
-      "slurm_version": "26.05.6"
+      "slurm_version": "26.05.7"
     }
   ]
 }

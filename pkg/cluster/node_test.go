@@ -614,7 +614,7 @@ func TestNodeRunConfigs_WithDB(t *testing.T) {
 		},
 	}
 
-	configs := nodeRunConfigs(cfg, mesh.DefaultRealm, "10.0.0.2", "25.11.9", "")
+	configs := nodeRunConfigs(cfg, mesh.DefaultRealm, "10.0.0.2", "25.11.10", "")
 
 	require.Len(t, configs, 3)
 	db := configs[1]
@@ -623,7 +623,7 @@ func TestNodeRunConfigs_WithDB(t *testing.T) {
 	assert.Equal(t, "img:1", db.Image)
 	assert.Equal(t, 2, db.CPUs)
 	assert.Equal(t, "1g", db.Memory)
-	assert.Equal(t, "25.11.9", db.SlurmVersion)
+	assert.Equal(t, "25.11.10", db.SlurmVersion)
 	assert.Equal(t, 1, db.ContainerNumber)
 	assert.True(t, db.Managed, "db of a managed cluster")
 	assert.False(t, db.SharedState)
@@ -639,7 +639,7 @@ func TestNodeRunConfigs_WithAPI(t *testing.T) {
 		},
 	}
 
-	configs := nodeRunConfigs(cfg, mesh.DefaultRealm, "10.0.0.2", "26.05.6", "")
+	configs := nodeRunConfigs(cfg, mesh.DefaultRealm, "10.0.0.2", "26.05.7", "")
 
 	require.Len(t, configs, 3)
 	api := configs[1]
@@ -647,7 +647,7 @@ func TestNodeRunConfigs_WithAPI(t *testing.T) {
 	assert.Equal(t, config.RoleAPI, api.Role)
 	assert.Equal(t, "img:1", api.Image)
 	assert.Equal(t, 2, api.CPUs)
-	assert.Equal(t, "26.05.6", api.SlurmVersion)
+	assert.Equal(t, "26.05.7", api.SlurmVersion)
 	assert.Equal(t, 1, api.ContainerNumber)
 	assert.True(t, api.Managed, "api of a managed cluster")
 	assert.False(t, api.SharedState)
@@ -663,7 +663,7 @@ func TestNodeRunConfigs_UnmanagedAPI(t *testing.T) {
 			{Role: config.RoleWorker},
 		},
 	}
-	configs := nodeRunConfigs(inManaged, mesh.DefaultRealm, "", "26.05.6", "")
+	configs := nodeRunConfigs(inManaged, mesh.DefaultRealm, "", "26.05.7", "")
 	require.Len(t, configs, 3)
 	assert.True(t, configs[0].Managed, "controller")
 	assert.Equal(t, "api", configs[1].ShortName)
@@ -694,7 +694,7 @@ func TestNodeRunConfigs_UnmanagedDBInManagedCluster(t *testing.T) {
 		},
 	}
 
-	configs := nodeRunConfigs(cfg, mesh.DefaultRealm, "", "25.11.9", "")
+	configs := nodeRunConfigs(cfg, mesh.DefaultRealm, "", "25.11.10", "")
 
 	require.Len(t, configs, 4)
 	assert.True(t, configs[0].Managed, "controller")

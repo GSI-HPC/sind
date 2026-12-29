@@ -309,7 +309,7 @@ func skipsLogError(opt string) bool {
 	return name == "skip-log-error" || name == "disable-log-error"
 }
 
-// VersionAtLeast reports whether a Slurm version (25.11.9, 26.05.0-0rc1) is
+// VersionAtLeast reports whether a Slurm version (25.11.10, 26.05.0-0rc1) is
 // of the release line oldest (major.minor) or a later one. Pre-releases
 // of a line count as the line.
 func VersionAtLeast(version, oldest string) bool {

@@ -108,7 +108,7 @@ func TestWorkerAdd_MonitoredExplicitImage(t *testing.T) {
 	f := newStackFake(t).withStack()
 	base := monitoredController(t, stackFirst(f, workerAddOnCall(t)))
 	m, _, err := addWorkers(t, base, WorkerAddOptions{ClusterName: "dev", Count: 1, Image: "custom:v1"})
-	require.EqualError(t, err, `image custom:v1 has Slurm 26.05.6, but cluster "dev" runs Slurm 25.11.0: managed workers need the cluster's version`)
+	require.EqualError(t, err, `image custom:v1 has Slurm 26.05.7, but cluster "dev" runs Slurm 25.11.0: managed workers need the cluster's version`)
 	assert.Equal(t, 1, countSlurmdProbes(m.Calls, "custom:v1"))
 	assert.False(t, slices.ContainsFunc(m.Calls, func(c mock.Call) bool {
 		return c.Args[0] == "run" && slices.Contains(c.Args, "slurmctld")

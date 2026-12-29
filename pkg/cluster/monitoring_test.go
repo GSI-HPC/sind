@@ -77,7 +77,7 @@ func newStackFake(t *testing.T) *stackFake {
 		containers: map[string]*stackContainer{},
 		volumes:    map[string]bool{},
 		dnsIP:      "172.30.255.254",
-		version:    "26.05.6",
+		version:    "26.05.7",
 		logError:   "--skip-log-error",
 		fail:       map[string]mock.Result{},
 		journals:   map[string]bool{},
@@ -430,13 +430,13 @@ func TestMonitored(t *testing.T) {
 func TestAlloyConfig(t *testing.T) {
 	f := newStackFake(t)
 	ctl := monitoredNode("dev", "controller", "controller")
-	ctl.Labels[LabelSlurmVersion] = "26.11.1"
+	ctl.Labels[LabelSlurmVersion] = "26.11.2"
 	f.nodes = []docker.ContainerListEntry{ctl, monitoredNode("dev", "worker-0", "worker")}
 	client, m := f.client()
 
 	conf, err := alloyConfig(t.Context(), client, "sind")
 	require.NoError(t, err)
-	assert.Contains(t, conf, `"sind-dev-controller:6817", "cluster" = "dev", "node" = "controller", "role" = "controller", "slurm_version" = "26.11.1" }`,
+	assert.Contains(t, conf, `"sind-dev-controller:6817", "cluster" = "dev", "node" = "controller", "role" = "controller", "slurm_version" = "26.11.2" }`,
 		"slurmctld's series carry the cluster's Slurm version")
 	assert.Contains(t, conf, "sind-dev-worker-0:6818")
 	assert.Contains(t, conf, "/system.slice/docker-id-dev-worker-0.scope")
@@ -735,7 +735,7 @@ func TestProbeMonitoringImages(t *testing.T) {
 		meshMgr, warnings := stackMesh(client)
 		version, err := probeMonitoringImages(t.Context(), client, meshMgr, cfg)
 		require.NoError(t, err)
-		assert.Equal(t, "26.05.6", version)
+		assert.Equal(t, "26.05.7", version)
 		assert.Len(t, m.Calls, 2)
 		require.Len(t, *warnings, 1)
 		assert.Contains(t, (*warnings)[0], "image db:1: ")
@@ -782,7 +782,7 @@ func TestGetMonitoring(t *testing.T) {
 	f.withStack()
 	f.containers["sind-alloy"].state = docker.StateExited
 	ctl := monitoredNode("prod", "controller", "controller")
-	ctl.Labels[LabelSlurmVersion] = "26.05.6"
+	ctl.Labels[LabelSlurmVersion] = "26.05.7"
 	f.nodes = []docker.ContainerListEntry{monitoredNode("prod", "worker-0", "worker"), ctl, monitoredNode("dev", "controller", "controller")}
 
 	m, err := GetMonitoring(t.Context(), client, "sind")
@@ -794,7 +794,7 @@ func TestGetMonitoring(t *testing.T) {
 		URL: "http://grafana.sind.sind:3000", State: docker.StateRunning, Ready: true, Checked: true,
 	}, m.Services[0])
 	assert.Equal(t, "", m.Services[3].URL, "a stopped Alloy has no address")
-	assert.Equal(t, []MonitoredCluster{{Name: "dev", Nodes: 1}, {Name: "prod", Nodes: 2, SlurmVersion: "26.05.6"}}, m.Clusters,
+	assert.Equal(t, []MonitoredCluster{{Name: "dev", Nodes: 1}, {Name: "prod", Nodes: 2, SlurmVersion: "26.05.7"}}, m.Clusters,
 		"an answer that is no JSON leaves the Slurm numbers out")
 	assert.True(t, f.called(`exec sind-grafana curl -sS --max-time 5 -w `+"\n%{http_code}"+` -G --data-urlencode query=max by (cluster, __name__) `+
 		`({__name__=~"slurm_jobs_pending|slurm_jobs_running|slurm_nodes|slurm_nodes_down|slurm_nodes_drain", realm="sind"}) `+

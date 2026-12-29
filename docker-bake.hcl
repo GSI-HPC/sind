@@ -19,16 +19,16 @@ variable "IMAGE_NAME" {
 variable "SLURM_RELEASES" {
   default = [
     {
-      version = "26.11.1"
-      sha256  = "1f08e84898d7dc37885f029571a7ff0e576e7724dee2d8ca2a41c9dc3ed597b4"
+      version = "26.11.2"
+      sha256  = "8dc67ef7ae0c0e052671ac75a2b3a3f204daa2694a82c0bbddf74f386885f53e"
     },
     {
-      version = "26.05.6"
-      sha256  = "386a0d624fa7c730cf4dfa9171bf6dc66b6816b5683242c5271879999a54a9a7"
+      version = "26.05.7"
+      sha256  = "f3eeb9accb5b44b742e35006c00570ac3a3fa1660f791fe4cfa7c177ac4e3c0e"
     },
     {
-      version = "25.11.9"
-      sha256  = "d238138c6c029045f3764b75f142171266992d07f47970e089fae386b1031cdb"
+      version = "25.11.10"
+      sha256  = "e616ece9be40fb900a02422e97de6642071b7002b7c70f13d17ae33c8ca55ba5"
     },
   ]
 }
@@ -52,7 +52,7 @@ variable "REFRESH_PACKAGES" {
   default = false
 }
 
-# Release line of a Slurm version, e.g. "25.11" for "25.11.9".
+# Release line of a Slurm version, e.g. "25.11" for "25.11.10".
 function "release_line" {
   params = [version]
   result = regex("^[0-9]+\\.[0-9]+", version)

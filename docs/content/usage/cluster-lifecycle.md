@@ -120,9 +120,9 @@ Open **Clusters** in the rail. Each row is a cluster, with its state, its nodes 
 {{< /ways >}}
 
 ```
-NAME     NODES (S/C/D/A/W)  SLURM    STATUS
-default  5 (1/1/0/1/2)      26.11.1  running
-dev      4 (0/1/1/0/2)      25.11.9  running
+NAME     NODES (S/C/D/A/W)  SLURM     STATUS
+default  5 (1/1/0/1/2)      26.11.2   running
+dev      4 (0/1/1/0/2)      25.11.10  running
 ```
 
 The `NODES` column shows the total count and breakdown: **S**ubmitter / **C**ontroller / **D**b / **A**pi / **W**orker. `SLURM` shows `-` when sind does not know the version, as for unmanaged clusters.

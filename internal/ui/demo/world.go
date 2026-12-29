@@ -103,8 +103,8 @@ func NewWorld() *World {
 // the oldest of the releases that docker-bake.hcl builds the official
 // images of. The docs take their screenshots from the demo.
 const (
-	slurmNew = "26.11.1"
-	slurmOld = "25.11.9"
+	slurmNew = "26.11.2"
+	slurmOld = "25.11.10"
 )
 
 // services returns the services a node of the role runs once it is ready.
