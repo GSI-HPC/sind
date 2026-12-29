@@ -15,11 +15,11 @@ sind publishes a multi-role node image for each supported Slurm release line to 
 |--------------------|------------|
 | 26.11 | `latest`, `26.11`, `26.11.2` |
 | 26.05 | `26.05`, `26.05.7` |
-| 25.11 | `25.11`, `25.11.9` |
+| 25.11 | `25.11`, `25.11.10` |
 
 - `latest` is the newest release line. sind built from a commit between releases or from a modified tree uses it when `defaults.image` is not specified.
 - `<YY>.<MM>` (e.g. `25.11`) follows the newest patch release of that line. Use it to stay on one Slurm release line.
-- `<YY>.<MM>.<patch>` (e.g. `25.11.9`) pins a patch release.
+- `<YY>.<MM>.<patch>` (e.g. `25.11.10`) pins a patch release.
 
 Each sind release also publishes the images it was released with:
 

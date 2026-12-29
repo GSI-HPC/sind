@@ -27,8 +27,8 @@ variable "SLURM_RELEASES" {
       sha256  = "f3eeb9accb5b44b742e35006c00570ac3a3fa1660f791fe4cfa7c177ac4e3c0e"
     },
     {
-      version = "25.11.9"
-      sha256  = "d238138c6c029045f3764b75f142171266992d07f47970e089fae386b1031cdb"
+      version = "25.11.10"
+      sha256  = "e616ece9be40fb900a02422e97de6642071b7002b7c70f13d17ae33c8ca55ba5"
     },
   ]
 }
@@ -52,7 +52,7 @@ variable "REFRESH_PACKAGES" {
   default = false
 }
 
-# Release line of a Slurm version, e.g. "25.11" for "25.11.9".
+# Release line of a Slurm version, e.g. "25.11" for "25.11.10".
 function "release_line" {
   params = [version]
   result = regex("^[0-9]+\\.[0-9]+", version)

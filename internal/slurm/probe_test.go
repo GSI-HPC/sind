@@ -164,7 +164,7 @@ func TestMonitoringProblems(t *testing.T) {
 		{"pre-release", ImageInfo{Version: "26.05.0-0rc1", PluginDirs: []string{"/p"}, Plugins: all}, ctld, nil},
 		{"later line", ImageInfo{Version: "27.11.0", PluginDirs: []string{"/p"}, Plugins: all}, ctld, nil},
 		{"later major", ImageInfo{Version: "27.02.0", PluginDirs: []string{"/p"}, Plugins: all}, ctld, nil},
-		{"25.11", ImageInfo{Version: "25.11.9"}, ctld, []string{"Slurm 25.11.9 is older than 26.05, which monitoring needs"}},
+		{"25.11", ImageInfo{Version: "25.11.10"}, ctld, []string{"Slurm 25.11.10 is older than 26.05, which monitoring needs"}},
 		{"unparsable version", ImageInfo{Version: "x"}, ctld, []string{"Slurm x is older than 26.05, which monitoring needs"}},
 		{"one number", ImageInfo{Version: "26"}, ctld, []string{"Slurm 26 is older than 26.05, which monitoring needs"}},
 		{"minor not a number", ImageInfo{Version: "26.x.1"}, ctld, []string{"Slurm 26.x.1 is older than 26.05, which monitoring needs"}},
@@ -206,7 +206,7 @@ func TestProbeImage_ProblemsOfItsRequest(t *testing.T) {
 	m.AddResult("daemon slurmctld slurm 26.05.7\nplugindir /p\n"+
 		"plugin http_parser_llhttp_parser.so\nplugin url_parser_internal.so\nplugin tls_none.so\n"+
 		"plugin http_auth_local.so\nplugin data_parser_v0_0_44.so\n", "", nil)
-	m.AddResult("daemon slurmctld slurm 25.11.9\n", "", nil)
+	m.AddResult("daemon slurmctld slurm 25.11.10\n", "", nil)
 	c := docker.NewClient(&m)
 	req := ProbeRequest{Daemons: []string{Slurmctld}}
 
@@ -216,7 +216,7 @@ func TestProbeImage_ProblemsOfItsRequest(t *testing.T) {
 
 	info, err = ProbeImage(t.Context(), c, "img", req)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"Slurm 25.11.9 is older than 26.05, which monitoring needs"}, info.Problems())
+	assert.Equal(t, []string{"Slurm 25.11.10 is older than 26.05, which monitoring needs"}, info.Problems())
 }
 
 func TestMariaDBWarning(t *testing.T) {
@@ -241,6 +241,6 @@ func TestVersionAtLeast(t *testing.T) {
 	assert.True(t, VersionAtLeast("26.05.4", "26.05"))
 	assert.True(t, VersionAtLeast("26.05.0-0rc1", "26.05"), "a pre-release counts as its line")
 	assert.True(t, VersionAtLeast("27.11.0", "26.05"))
-	assert.False(t, VersionAtLeast("25.11.9", "26.05"))
+	assert.False(t, VersionAtLeast("25.11.10", "26.05"))
 	assert.False(t, VersionAtLeast("", "26.05"))
 }

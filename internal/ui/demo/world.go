@@ -104,7 +104,7 @@ func NewWorld() *World {
 // images of. The docs take their screenshots from the demo.
 const (
 	slurmNew = "26.11.2"
-	slurmOld = "25.11.9"
+	slurmOld = "25.11.10"
 )
 
 // services returns the services a node of the role runs once it is ready.
