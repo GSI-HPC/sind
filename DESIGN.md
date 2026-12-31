@@ -663,7 +663,7 @@ dev      5      26.11.2
 {
   "realm": "sind",
   "services": [
-    {"name": "grafana", "container": "sind-grafana", "image": "grafana/grafana:13.4.0", "interface": "web UI",
+    {"name": "grafana", "container": "sind-grafana", "image": "grafana/grafana:13.4.1", "interface": "web UI",
      "ip": "172.18.255.253", "url": "http://grafana.sind.sind:3000", "status": "running", "ready": true, "checked": true}
   ],
   "clusters": [{"name": "default", "nodes": 3, "slurm_version": "26.11.2",
@@ -1558,7 +1558,7 @@ A realm with a monitored cluster has one monitoring stack (see Monitoring):
 
 | Type | Name Pattern | Example | Image |
 |------|-------------|---------|-------|
-| Grafana container | `<realm>-grafana` | `sind-grafana` | `grafana/grafana:13.4.0` |
+| Grafana container | `<realm>-grafana` | `sind-grafana` | `grafana/grafana:13.4.1` |
 | Prometheus container | `<realm>-prometheus` | `sind-prometheus` | `prom/prometheus:v3.17.0` |
 | Loki container | `<realm>-loki` | `sind-loki` | `grafana/loki:3.7.11` |
 | Alloy container | `<realm>-alloy` | `sind-alloy` | `grafana/alloy:v1.23.0` |
