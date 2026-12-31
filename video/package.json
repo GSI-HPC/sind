@@ -11,11 +11,11 @@
     "sheet": "node tools/shot.mjs sindy/sheet.html sindy/sheet.png mode=expr"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.1",
+    "@fontsource/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "gsap": "^3.15.1",
-    "hyperframes": "0.10.29",
-    "puppeteer-core": "^26.1.0"
+    "hyperframes": "0.10.58",
+    "puppeteer-core": "^26.3.0"
   },
   "overrides": {
     "undici": "^7.30.2"
