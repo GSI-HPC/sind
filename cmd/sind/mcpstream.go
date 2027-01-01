@@ -212,7 +212,7 @@ func mcpStreamToken() (token, path string, release func(), err error) {
 // session: ophis still builds the tools and runs every call, with the
 // selectors and middlewares of mcpConfig.
 func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Command, token string) (http.Handler, func(), error) {
-	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	serverTransport, clientTransport := mcpPipe()
 	cfg.Transport = serverTransport
 	innerCtx, cancel := context.WithCancel(ctx)
 	start.SetContext(innerCtx)
@@ -279,6 +279,17 @@ func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Comma
 
 	handler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, mcpStreamOptions())
 	return requireBearerToken(token, handler), stop, nil
+}
+
+// mcpPipe returns two connected in-memory transports without a limit on
+// the length of a message. Those of mcp.NewInMemoryTransports close at a
+// message over mcp.DefaultMaxLineLength, 16 MiB, and with them every later
+// call of every client would fail. A tool's result can be longer: it holds
+// the output twice, and a byte that is no text takes up to 7 bytes of JSON
+// in the second copy. mcpOutputLimit bounds it.
+func mcpPipe() (server, client *mcp.IOTransport) {
+	s, c := net.Pipe()
+	return &mcp.IOTransport{Reader: s, Writer: s, MaxLineLength: -1}, &mcp.IOTransport{Reader: c, Writer: c, MaxLineLength: -1}
 }
 
 // newMCPStreamServer returns the HTTP server of `sind mcp stream`, which

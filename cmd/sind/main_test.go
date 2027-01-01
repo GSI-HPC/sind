@@ -42,7 +42,8 @@ import (
 // `docker ps` at once, with the output it holds, and fakeDockerNoNetworksEnv
 // `docker network inspect` at once, with a network not found.
 // fakeDockerStdoutEnv makes it write as many bytes as it names to stdout
-// and exit 0, after `docker ps`.
+// and exit 0, after `docker ps`: the letter x, or NUL with
+// fakeDockerBinaryEnv.
 //
 // Adapted from GSI-HPC/clusterctl cmd/clusterctl/signal_test.go.
 const (
@@ -54,6 +55,7 @@ const (
 
 	fakeDockerNoNetworksEnv = "SIND_TEST_DOCKER_NO_NETWORKS"
 	fakeDockerStdoutEnv     = "SIND_TEST_DOCKER_STDOUT_BYTES"
+	fakeDockerBinaryEnv     = "SIND_TEST_DOCKER_STDOUT_BINARY"
 )
 
 // fakeDockerSignals are the signals fakeDockerExitEnv can name.
@@ -152,7 +154,11 @@ func fakeDocker() {
 		os.Exit(0)
 	}
 	if n, err := strconv.Atoi(os.Getenv(fakeDockerStdoutEnv)); err == nil {
-		fmt.Print(strings.Repeat("x", n))
+		char := "x"
+		if os.Getenv(fakeDockerBinaryEnv) != "" {
+			char = "\x00"
+		}
+		fmt.Print(strings.Repeat(char, n))
 		os.Exit(0)
 	}
 	if os.Getenv(fakeDockerNoNetworksEnv) != "" && len(os.Args) > 2 && os.Args[1] == "network" && os.Args[2] == "inspect" {
