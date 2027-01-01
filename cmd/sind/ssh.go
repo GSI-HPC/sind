@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"syscall"
+	"time"
 
 	"github.com/GSI-HPC/go-clikit/cobratree"
 	"github.com/GSI-HPC/go-clikit/progress/cliprogress"
@@ -382,6 +384,10 @@ func completeExecClusterArg(cmd *cobra.Command, args []string, toComplete string
 	return completeClusterNames(cmd, nil, toComplete)
 }
 
+// dockerStopGrace is how long a docker that got SIGTERM has to restore the
+// terminal and end before it is killed.
+const dockerStopGrace = 3 * time.Second
+
 // dockerExec runs a docker command with stdin/stdout/stderr from the cobra
 // command. When docker exits non-zero, the error is a *childExitError, so
 // that sind exits with docker's status, which docker exec takes from the
@@ -412,11 +418,20 @@ func dockerExecTied(cmd *cobra.Command, args []string) error {
 }
 
 // runDocker runs dockerCmd with the cobra command's stdout and stderr, and
-// returns a *childExitError when docker exits non-zero.
+// returns a *childExitError when docker exits non-zero or is interrupted.
+//
+// The end of the command's context stops docker with SIGTERM: docker exec
+// -t puts the terminal in raw mode, and a docker that SIGKILL ends leaves
+// it so, without echo and without Ctrl-C.
 func runDocker(cmd *cobra.Command, dockerCmd *exec.Cmd) error {
 	dockerCmd.Stdout = cmd.OutOrStdout()
 	dockerCmd.Stderr = cmd.ErrOrStderr()
+	dockerCmd.Cancel = func() error { return dockerCmd.Process.Signal(syscall.SIGTERM) }
+	dockerCmd.WaitDelay = dockerStopGrace
 	err := dockerCmd.Run()
+	if err != nil && cmd.Context().Err() != nil {
+		return &childExitError{err: err, code: exitInterrupted}
+	}
 	if exitErr, ok := errors.AsType[*exec.ExitError](err); ok {
 		return newChildExitError(exitErr)
 	}

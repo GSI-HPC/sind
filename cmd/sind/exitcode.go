@@ -112,11 +112,12 @@ func withUsageLine(cmd *cobra.Command, err error) error {
 }
 
 // childExitError is the error of a program that sind ran on the user's
-// terminal, docker exec or docker logs, that exited non-zero. The program
+// terminal, docker exec or docker logs, that exited non-zero or that an
+// interrupt ended. The program
 // has written its own diagnostics, so sind exits with its status and adds
 // no error line.
 type childExitError struct {
-	err  *exec.ExitError
+	err  error
 	code int
 }
 
