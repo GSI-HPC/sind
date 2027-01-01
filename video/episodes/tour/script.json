@@ -9,7 +9,7 @@
  { "id": "hw", "text": "Drivers and speed? You still test them there. But most tests don't need that hardware." },
  { "id": "need", "text": "They need a cluster for minutes, not for years. So let's leave the test cluster to the hardware." },
  { "id": "twin", "text": "That's sind. It builds small twins of your cluster, on your own machine. Real Slurm, one twin for each setup, side by side." },
- { "id": "fresh", "text": "Break one? No problem. Make a new one." },
+ { "id": "fresh", "text": "Break one? No problem. Just make a new one." },
  { "id": "ci1", "text": "And then there's CI, continuous integration: a robot tests every change, before it can do any harm." },
  { "id": "ci2", "text": "Each time, it needs a fresh cluster, just for a few minutes. A test cluster can't keep up. A twin can." },
  { "id": "node", "text": "So how does it work? Every node is a container. It boots like a machine, and runs the real Slurm services." },
