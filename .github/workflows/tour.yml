@@ -38,7 +38,7 @@ jobs:
   record:
     name: Record
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     outputs:
       videos: ${{ steps.plan.outputs.videos }}
     steps:
@@ -116,7 +116,7 @@ jobs:
     if: needs.record.outputs.videos != '[]'
     # The FFmpeg of Ubuntu 24.04 has every encoder that the render needs.
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
