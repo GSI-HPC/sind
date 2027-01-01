@@ -5,7 +5,7 @@
 # archives a release. Zenodo takes the version and the date from the
 # release, so this file names neither.
 cff-version: 1.2.0
-message: If you use sind, please cite it as below.
+message: If you use sind, please cite it.
 type: software
 title: "sind: Slurm in Docker"
 abstract: >-
