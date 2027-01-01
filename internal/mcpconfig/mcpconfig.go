@@ -55,6 +55,7 @@ type File struct {
 	root    hujson.Value
 	newline string // the file's line break: \r\n if it has one, else \n
 	bom     bool   // whether the file starts with a byte order mark
+	openEnd bool   // whether the file ends in a // comment without a line break
 }
 
 // bom is the byte order mark of UTF-8, which some editors write at the
@@ -109,6 +110,13 @@ func Load(path, key string) (*File, error) {
 		data = slices.Concat(data, []byte("{}"+f.newline))
 	}
 	f.root, err = hujson.Parse(data)
+	if err != nil && !bytes.HasSuffix(data, []byte("\n")) {
+		// A // comment ends with a line break, which the last line of a
+		// file may lack.
+		if root, lineErr := hujson.Parse(slices.Concat(data, []byte(f.newline))); lineErr == nil {
+			f.root, f.openEnd, err = root, true, nil
+		}
+	}
 	if err != nil {
 		return nil, fmt.Errorf("parsing %s: %w", path, err)
 	}
@@ -543,6 +551,9 @@ func (f *File) indentUnit() string {
 // file as it was, and removes the backup.
 func (f *File) Save(now time.Time) (backup string, err error) {
 	data := f.root.Pack()
+	if f.openEnd {
+		data = bytes.TrimSuffix(data, []byte(f.newline))
+	}
 	if f.bom {
 		data = slices.Concat(bom, data)
 	}

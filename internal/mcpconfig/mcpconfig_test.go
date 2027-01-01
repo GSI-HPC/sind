@@ -530,6 +530,23 @@ func TestLoad_OnlyComments(t *testing.T) {
 	require.EqualError(t, err, "parsing "+path+": not a JSON object")
 }
 
+// TestLoad_OpenEnd checks that a file whose last line is a comment without
+// a line break loads, and ends the same after a change.
+func TestLoad_OpenEnd(t *testing.T) {
+	for _, br := range []string{"\n", "\r\n"} {
+		in := "{" + br + "  \"mcpServers\": {}" + br + "}" + br + "// vim: ft=jsonc"
+		path, f := load(t, &in, "mcpServers")
+		backup, err := f.Save(now)
+		require.NoError(t, err)
+		assert.Empty(t, backup, "an unchanged file is not written")
+
+		f.Set(sindEntry)
+		_, err = f.Save(now)
+		require.NoError(t, err)
+		assert.Equal(t, strings.ReplaceAll(newServers, "\n", br)+"// vim: ft=jsonc", read(t, path))
+	}
+}
+
 func TestLoad_ReadErrors(t *testing.T) {
 	dir := t.TempDir()
 	_, err := mcpconfig.Load(dir, "mcpServers")
