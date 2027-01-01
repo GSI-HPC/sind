@@ -560,7 +560,8 @@ func (c *Client) WriteFile(ctx context.Context, container ContainerName, path, c
 // (rename(2)) only once it holds all of content. A reader sees the old or
 // the new content, never a part of it, even when the docker CLI dies
 // mid-write and the shell in the container reads an early end of input.
-// The file is a new one, owned by the exec user, with its umask's mode.
+// The file is a new one, owned by the exec user, with mode 0644: a dockerd
+// that runs its own containerd gives docker exec a umask of 0.
 func (c *Client) ReplaceFile(ctx context.Context, container ContainerName, path, content string) error {
 	return c.ExecWithStdin(ctx, container, strings.NewReader(content),
 		"sh", "-c", replaceFileScript, "sh", path, strconv.Itoa(len(content)))
@@ -569,7 +570,7 @@ func (c *Client) ReplaceFile(ctx context.Context, container ContainerName, path,
 // replaceFileScript writes its input to a temporary file next to $1, named
 // after the shell's PID, and moves it over $1 if it holds $2 bytes, or
 // removes it and fails.
-const replaceFileScript = `tmp="$1.tmp.$$"; cat > "$tmp" && [ $(wc -c < "$tmp") -eq "$2" ] && mv -f "$tmp" "$1" || { rm -f "$tmp"; exit 1; }`
+const replaceFileScript = `umask 022; tmp="$1.tmp.$$"; cat > "$tmp" && [ $(wc -c < "$tmp") -eq "$2" ] && mv -f "$tmp" "$1" || { rm -f "$tmp"; exit 1; }`
 
 // FileContents maps file paths to their raw content for copying into containers.
 type FileContents map[string][]byte

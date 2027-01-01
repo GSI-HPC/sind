@@ -25,8 +25,10 @@ import (
 
 func TestInjectKeyScript(t *testing.T) {
 	// One command per line, so that sh -e stops at the first that fails;
-	// the key is the shell's argument $1.
+	// the key is the shell's argument $1. The umask keeps the file from
+	// others, as sshd requires, where docker exec has a umask of 0.
 	assert.Equal(t, []string{
+		"umask 077",
 		"mkdir -p /root/.ssh",
 		`printf '%s\n' "$1" >> /root/.ssh/authorized_keys`,
 		"ssh-keyscan -t ed25519 localhost",
