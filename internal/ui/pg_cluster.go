@@ -24,7 +24,7 @@ var pgClusterPage = Page{
 		if err != nil {
 			return err
 		}
-		if !d.Found {
+		if !d.Found && d.Unread == "" {
 			return pgClusterMiss(v.Snap, d.Realm, d.Name, "")
 		}
 		v.Title = pgClusterTitle(d)
@@ -154,8 +154,10 @@ type pgCmd struct {
 
 // pgClusterView is what a cluster page shows.
 type pgClusterView struct {
-	// Found is false when the snapshot knows no such cluster.
+	// Found is false when the snapshot knows no such cluster. Unread then
+	// says why it may be there all the same (pgUnread).
 	Found   bool
+	Unread  string
 	Realm   string
 	Name    string
 	Tab     string
@@ -209,6 +211,7 @@ func pgClusterViewOf(sn store.Snapshot, realm, name, tab string, now time.Time, 
 	}
 	summary, ok := sn.Cluster(realm, name)
 	if !ok {
+		d.Unread = pgUnread(sn, realm, name)
 		return d, nil
 	}
 	if !pgValidTab(d.Tab) {

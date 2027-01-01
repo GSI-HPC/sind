@@ -109,8 +109,11 @@ func (s *Sind) pass(ctx context.Context, all bool, pending map[string]bool) (dow
 		}
 		return true
 	}
-	s.Store.SetDocker(s.dockerState(ctx))
+	// The realms first: a page that waits for Docker looks for its realm
+	// once Docker answers.
+	docker := s.dockerState(ctx)
 	s.Store.SetRealms(deref(realms))
+	s.Store.SetDocker(docker)
 
 	present := map[string]bool{}
 	for _, r := range realms {

@@ -29,6 +29,10 @@ var pgNodePage = Page{
 	Params: []string{"tab"}, Fragments: []string{"pg-node-head", "pg-node-body"},
 	Load: func(v *View) error {
 		d := pgLoadNode(v)
+		if d.Unread != "" {
+			v.Title = pgArg(d.Cluster, d.Short)
+			return nil
+		}
 		if !d.Found {
 			return pgNodeMiss(v.Snap, d.Realm, d.Cluster, d.Short)
 		}
@@ -66,8 +70,10 @@ func pgNodeFragments() []Fragment {
 
 // pgNodeView is what a node page shows.
 type pgNodeView struct {
-	// Found is false when the snapshot knows no such node.
+	// Found is false when the snapshot knows no such node. Unread then says
+	// why it may be there all the same (pgUnread).
 	Found                 bool
+	Unread                string
 	Realm, Cluster, Short string
 	Node                  pgNode
 	// Tab is overview or logs, Tabs the links to both.
@@ -140,6 +146,7 @@ func pgLoadNode(v *View) *pgNodeView {
 		d.Slurm = pgSlurmOf(v.Snap.Slurm(realm, name), nodes)
 	}
 	if !d.Found {
+		d.Unread = pgUnread(v.Snap, realm, pgArg(name, short))
 		return d
 	}
 	if c, ok := v.Snap.Cluster(realm, name); ok {

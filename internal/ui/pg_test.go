@@ -498,6 +498,7 @@ func TestPgClusterSummary(t *testing.T) {
 
 func TestPgClusterNotFound(t *testing.T) {
 	ts := pgServer(t)
+	ts.st.SetDocker(store.DockerState{Checked: true})
 	assert.Contains(t, pgBody(t, ts, "/clusters/sind/dev", 404), "Not found")
 	pgFillStore(ts.st)
 	ts.st.SetClusters("ci", []cluster.Summary{{Name: "default"}, {Name: "dev"}})
@@ -893,6 +894,7 @@ func TestPgLiveCluster(t *testing.T) {
 	c.quiet(60 * time.Millisecond)
 
 	// The cluster goes away: the page says so.
+	ts.st.SetRealms(nil)
 	ts.st.SetClusters("sind", nil)
 	got := map[string]string{}
 	for range 3 { // head, body and rail
@@ -901,6 +903,45 @@ func TestPgLiveCluster(t *testing.T) {
 	}
 	assert.Contains(t, got["pg-cluster-head"], "no longer exists")
 	assert.NotContains(t, got["pg-cluster-body"], "<table")
+}
+
+// While Docker does not answer, or sind ui still reads the realm, the page
+// of a cluster or a node waits in place of saying that it is gone, and
+// fills in when the answer comes.
+func TestPgUnread(t *testing.T) {
+	ts := pgServer(t)
+	ts.srv.coalesce = 10 * time.Millisecond
+	waits := func(what string) {
+		t.Helper()
+		for path, name := range map[string]string{"/clusters/sind/dev": "dev", "/nodes/sind/dev/worker-3": "worker-3.dev"} {
+			body := pgBody(t, ts, path, 200)
+			assert.Contains(t, body, "so it cannot say whether "+name+" exists.", what)
+			assert.Contains(t, body, "<h1>"+name+"</h1>", what)
+			assert.NotContains(t, body, "no longer exists", what)
+		}
+	}
+	ts.st.SetDocker(store.DockerState{})
+	waits("before the first read")
+	ts.st.SetDocker(store.DockerState{Checked: true, Err: "no daemon"})
+	waits("Docker is down")
+	ts.st.SetRealms([]cluster.RealmSummary{{Name: "sind", Clusters: 1}})
+	ts.st.SetDocker(store.DockerState{Checked: true})
+	waits("the realm is not read")
+
+	m := regexp.MustCompile(`sse-connect="/events\?([^"]+)"`).FindStringSubmatch(pgBody(t, ts, "/clusters/sind/dev", 200))
+	require.NotNil(t, m)
+	c := ts.connect(strings.ReplaceAll(m[1], "&amp;", "&"))
+	pgFillStore(ts.st)
+	for {
+		if e := c.next(); e.name == "pg-cluster-head" && strings.Contains(e.data, `class="tabs"`) {
+			break
+		}
+	}
+
+	ts.st.SetClusters("sind", nil)
+	ts.st.SetNodes("sind", nil)
+	ts.st.SetRealms(nil)
+	assert.Contains(t, pgBody(t, ts, "/clusters/sind/dev", 404), "There is no realm sind.")
 }
 
 func TestPgLiveLogsTabIsLeftAlone(t *testing.T) {
@@ -926,6 +967,7 @@ func TestPgLiveNode(t *testing.T) {
 	m := regexp.MustCompile(`sse-connect="/events\?([^"]+)"`).FindStringSubmatch(body)
 	require.NotNil(t, m)
 	c := ts.connect(strings.ReplaceAll(m[1], "&amp;", "&"))
+	ts.st.SetRealms(nil)
 	ts.st.SetNodes("sind", nil)
 	got := map[string]string{}
 	for range 3 { // head, body and rail

@@ -6,7 +6,7 @@
 <div hx-swap="morph:innerHTML" sse-swap="pg-cluster-body">{{fragment "pg-cluster-body" .}}</div>
 {{end}}
 
-{{define "pg-cluster-head"}}{{with .Data}}{{if not .Found}}{{template "pg-gone" .Name}}{{else}}
+{{define "pg-cluster-head"}}{{with .Data}}{{if .Unread}}<div class="head"><div class="t"><h1>{{.Name}}</h1></div></div>{{template "pg-unread" .Unread}}{{else if not .Found}}{{template "pg-gone" .Name}}{{else}}
 <div class="head"><div class="t"><h1>{{.Name}} {{with .Cluster.Pill}}<span class="pill {{.Class}}" data-say="{{$.Data.Name}} is {{.Text}}.">{{.Text}}</span>{{end}}</h1>
   <div class="sub">{{with .Cluster.Life}}<span>started {{.Started}} {{.Source}}</span>{{end}}{{with .Cluster.Slurm}}<span class="mono">Slurm {{.}}</span>{{end}}<span>{{with .Cluster.Roles}}{{.}}{{else}}no nodes{{end}}</span>{{if .Cluster.Monitoring}}<span class="chip brand">monitoring</span>{{end}}</div></div>
   <div class="actions">{{range .Actions}}{{template "pg-action" .}}{{end}}{{with .Cluster.Life}}{{with .Stop}}{{template "run-stop" .}}{{end}}{{end}}</div></div>

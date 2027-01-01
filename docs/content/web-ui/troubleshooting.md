@@ -27,7 +27,7 @@ If `XDG_RUNTIME_DIR` is not set, sind ui keeps no record, so each `sind ui` star
 
 ## Docker is not reachable
 
-The Overview shows **Docker is not reachable**. The pages show the data that sind ui read last. Open **Doctor** for the cause and the fix. Or run `sind doctor` in a terminal, as described in [Diagnostics]({{< relref "/usage/diagnostics" >}}).
+The Overview shows **Docker is not reachable**. The pages show the data that sind ui read last. If sind ui never read a cluster, its page says so and fills in when Docker answers. Open **Doctor** for the cause and the fix. Or run `sind doctor` in a terminal, as described in [Diagnostics]({{< relref "/usage/diagnostics" >}}).
 
 ## The page says the link is old or wrong
 
