@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/GSI-HPC/sind/internal/detach"
 	"github.com/GSI-HPC/sind/pkg/config"
@@ -14,6 +15,55 @@ import (
 	sindlog "github.com/GSI-HPC/sind/pkg/log"
 	"github.com/GSI-HPC/sind/pkg/mesh"
 )
+
+// readdressTimeout bounds the scontrol reconfigure of readdressWorkers,
+// which retries for a slurmctld that does not answer.
+const readdressTimeout = 30 * time.Second
+
+// readdressWorkers makes slurmctld resolve the addresses of its nodes again
+// after a power command started managed workers. slurmctld keeps the address
+// of a node once it has used it, and Docker can give a started node another
+// one: slurmctld would send the jobs of worker-0 to the worker that has its
+// old address now. A controller that started with the workers resolves them
+// anew, so this asks one that ran before, and does nothing without one. The
+// nodes are up by then, so failures are warnings (meshMgr.Warn).
+func readdressWorkers(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager, clusterName string, started []powerTarget) {
+	if !slices.ContainsFunc(started, func(t powerTarget) bool { return config.Role(t.role) == config.RoleWorker }) {
+		return
+	}
+	warn := func(err error) {
+		meshMgr.Warn(ctx, fmt.Sprintf("slurmctld of cluster %q may send jobs to the old addresses of the started workers, until `scontrol reconfigure` runs on a controller: %v", clusterName, err))
+	}
+	realm := meshMgr.Realm
+	containers, err := clusterContainers(ctx, client, realm, clusterName)
+	if err != nil {
+		warn(err)
+		return
+	}
+	managedWorker := false
+	var others []docker.ContainerListEntry // the containers that ran before
+	for _, c := range containers {
+		if slices.ContainsFunc(started, func(t powerTarget) bool { return t.container == c.Name }) {
+			managedWorker = managedWorker || managedWorkerLabels(c.Labels)
+		} else {
+			others = append(others, c)
+		}
+	}
+	if !managedWorker {
+		return
+	}
+	controller, ok := findController(others, realm, clusterName)
+	if !ok || controller.State != docker.StateRunning || !isManaged(controller.Labels) {
+		return
+	}
+	rctx, cancel := context.WithTimeout(ctx, readdressTimeout)
+	defer cancel()
+	if err := reconfigureSlurmctld(rctx, client, controller.Name); err != nil {
+		warn(err)
+		return
+	}
+	prepareFailover(ctx, client, meshMgr, clusterName, others)
+}
 
 // reconfigureSlurmctld makes the slurmctld in control read the Slurm
 // configuration again. The standby of a controller pair needs more, see

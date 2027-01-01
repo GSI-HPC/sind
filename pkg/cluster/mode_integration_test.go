@@ -384,6 +384,64 @@ slurm:
 	t.Logf("docker I/O:\n%s", rec.Dump())
 }
 
+// TestPowerOnNewAddresses powers two workers off and on in the other order,
+// which makes Docker give them other addresses, and runs a batch job on
+// each: slurmctld has to send it to the node's new address. A job that lands
+// on the wrong node never leaves the queue.
+func TestPowerOnNewAddresses(t *testing.T) {
+	t.Parallel()
+	c, rec := testutil.NewClient(t)
+	ctx := t.Context()
+
+	clusterName := "it-addr"
+	meshMgr, realm := testMesh(ctx, t, c, clusterName, clusterName)
+	cfg := testConfig(t, clusterName, `
+nodes:
+  - controller
+  - worker: 2
+`)
+	require.NoError(t, Create(ctx, c, meshMgr, cfg, CreateOptions{Interval: probeInterval}))
+
+	controller := ContainerName(realm, clusterName, "controller")
+	workers := []string{"worker-0", "worker-1"}
+	addresses := func() (ips []string) {
+		for _, w := range workers {
+			info, err := c.InspectContainer(ctx, ContainerName(realm, clusterName, w))
+			require.NoError(t, err)
+			ips = append(ips, info.IPs[NetworkName(realm, clusterName)])
+		}
+		return ips
+	}
+
+	// slurmctld keeps the address of a node once it has sent it a job.
+	_, err := c.Exec(ctx, controller, "srun", "-N2", "true")
+	require.NoError(t, err)
+	before := addresses()
+
+	require.NoError(t, PowerShutdown(ctx, c, realm, clusterName, workers))
+	for _, w := range []string{"worker-1", "worker-0"} {
+		require.NoError(t, PowerOn(ctx, c, meshMgr, clusterName, []string{w}))
+	}
+	require.NoError(t, WaitNodes(ctx, c, realm, clusterName, workers, WaitOptions{Wait: 2 * time.Minute, Interval: probeInterval}))
+	t.Logf("addresses before %v, after %v", before, addresses())
+
+	for _, w := range workers {
+		_, err := c.Exec(ctx, controller, "sbatch", "-w", w, "-o", "/tmp/out", "--wrap", "hostname")
+		require.NoError(t, err)
+	}
+	assert.Eventually(t, func() bool {
+		out, err := c.Exec(ctx, controller, "squeue", "-h")
+		return err == nil && strings.TrimSpace(out) == ""
+	}, time.Minute, time.Second, "the jobs leave the queue")
+	for _, w := range workers {
+		out, err := c.Exec(ctx, ContainerName(realm, clusterName, w), "cat", "/tmp/out")
+		require.NoError(t, err)
+		assert.Equal(t, w, strings.TrimSpace(out))
+	}
+
+	t.Logf("docker I/O:\n%s", rec.Dump())
+}
+
 // assertDNSRecord checks that the mesh DNS record of a node points at the
 // node's current address on its cluster network.
 func assertDNSRecord(t *testing.T, c *docker.Client, meshMgr *mesh.Manager, clusterName, shortName string) {

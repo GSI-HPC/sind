@@ -167,3 +167,65 @@ func TestWorkerRemove_BackupController(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, failoverCalls, controllerCalls(m))
 }
+
+// --- readdressWorkers ---
+
+func TestReaddressWorkers(t *testing.T) {
+	entry := func(name string, state docker.ContainerState, role, managed string) testutil.PsEntry {
+		return testutil.PsEntry{ID: name, Names: "sind-dev-" + name, State: string(state), Image: "img:1",
+			Labels: "sind.realm=sind,sind.cluster=dev,sind.role=" + role + ",sind.managed=" + managed}
+	}
+	controller := entry("controller", docker.StateRunning, "controller", "true")
+	worker := entry("worker-0", docker.StateRunning, "worker", "true")
+	reconfigure := []string{"controller scontrol reconfigure"}
+	tests := []struct {
+		name        string
+		containers  []testutil.PsEntry
+		started     []string
+		psErr, err  error
+		want        []string
+		wantWarning string
+	}{
+		{name: "worker", containers: []testutil.PsEntry{controller, worker}, started: []string{"worker-0"}, want: reconfigure},
+		{name: "no worker", containers: []testutil.PsEntry{controller, worker}, started: []string{"controller"}},
+		{name: "nothing started", containers: []testutil.PsEntry{controller, worker}},
+		{name: "unmanaged worker", containers: []testutil.PsEntry{controller, entry("worker-0", docker.StateRunning, "worker", "false")}, started: []string{"worker-0"}},
+		{name: "unmanaged cluster", containers: []testutil.PsEntry{entry("controller", docker.StateRunning, "controller", "false"), worker}, started: []string{"worker-0"}},
+		{name: "controller started too", containers: []testutil.PsEntry{controller, worker}, started: []string{"controller", "worker-0"}},
+		{name: "controller stopped", containers: []testutil.PsEntry{entry("controller", docker.StateExited, "controller", "true"), worker}, started: []string{"worker-0"}},
+		{name: "primary started too, backup in control",
+			containers: []testutil.PsEntry{controller, entry("controller-backup", docker.StateRunning, "controller", "true"), worker},
+			started:    []string{"controller", "worker-0"}, want: []string{"controller-backup scontrol reconfigure", "controller-backup scontrol reconfigure"}},
+		{name: "list fails", started: []string{"worker-0"}, psErr: errors.New("no daemon"), wantWarning: "no daemon"},
+		{name: "reconfigure fails", containers: []testutil.PsEntry{controller, worker}, started: []string{"worker-0"}, err: errors.New("no answer"),
+			want: reconfigure, wantWarning: "old addresses of the started workers, until `scontrol reconfigure` runs on a controller: reconfiguring slurmctld: no answer"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m mock.Executor
+			m.OnCall = func(args []string, _ string) mock.Result {
+				if args[0] == "ps" {
+					return mock.Result{Stdout: testutil.NDJSON(tt.containers...), Err: tt.psErr}
+				}
+				return mock.Result{Err: tt.err}
+			}
+			client := docker.NewClient(&m)
+			mgr, warned := warningManager(client)
+			var started []powerTarget
+			for _, name := range tt.started {
+				role, _, _ := strings.Cut(name, "-")
+				started = append(started, powerTarget{container: docker.ContainerName("sind-dev-" + name), node: name, role: role})
+			}
+
+			readdressWorkers(t.Context(), client, mgr, "dev", started)
+
+			assert.Equal(t, tt.want, slurmctldCalls(&m))
+			if tt.wantWarning == "" {
+				assert.Empty(t, *warned)
+				return
+			}
+			assert.Len(t, *warned, 1)
+			assert.Contains(t, strings.Join(*warned, ""), tt.wantWarning)
+		})
+	}
+}
