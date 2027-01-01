@@ -53,7 +53,7 @@ disablePathToLower = true
       icon = "github"
 
 [params]
-  description = "sind — create and manage containerized Slurm clusters for development, testing, and CI/CD workflows"
+  description = "sind — create and manage containerized Slurm clusters for development, testing, teaching, and CI/CD workflows"
   displayUpdatedDate = true
   [params.navbar]
     displayTitle = true

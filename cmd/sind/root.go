@@ -25,7 +25,7 @@ func NewRootCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "sind",
 		Short: "Slurm in Docker",
-		Long:  "sind creates and manages containerized Slurm clusters for development, testing, and CI/CD workflows.",
+		Long:  "sind creates and manages containerized Slurm clusters for development, testing, teaching, and CI/CD workflows.",
 
 		// --version prints what `sind version` does; sind version --json
 		// stays the machine-readable form that sind-action reads.

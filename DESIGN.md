@@ -23,7 +23,7 @@ A CLI tool for running local Slurm clusters using Docker containers, inspired by
 
 ## Overview
 
-sind creates and manages containerized Slurm clusters for development, testing, and CI/CD workflows. Each node runs as a separate Docker container with systemd as init, providing a realistic multi-node Slurm environment without requiring bare-metal infrastructure.
+sind creates and manages containerized Slurm clusters for development, testing, teaching, and CI/CD workflows. Each node runs as a separate Docker container with systemd as init, providing a realistic multi-node Slurm environment without requiring bare-metal infrastructure.
 
 ### Operational Model
 

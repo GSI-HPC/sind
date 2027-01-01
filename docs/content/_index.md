@@ -1,6 +1,6 @@
 ---
 title: "sind"
-description: "Create and manage containerized Slurm clusters for development, testing, and CI/CD workflows"
+description: "Create and manage containerized Slurm clusters for development, testing, teaching, and CI/CD workflows"
 layout: landing
 cascade:
   type: docs
