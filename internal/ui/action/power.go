@@ -141,6 +141,7 @@ func buildPower(f Form, c Context) (Command, error) {
 	if err != nil {
 		return Command{}, err
 	}
+	picked, left := fits(op.ID, picked)
 	shorts := shortNames(picked)
 	argv := SindArgv
 	if op.ID == "cycle" || op.ID == "cut" {
@@ -149,6 +150,7 @@ func buildPower(f Form, c Context) (Command, error) {
 	}
 	cmd := NewCommand(argv(realm, append([]string{"power", op.ID}, nodeWords(cl.Name, shorts)...)...)...)
 	cmd.OK = op.Heading(countOr(shorts, NodesNoun(picked)))
+	cmd.Warns = append(cmd.Warns, left...)
 	if stops(op.ID) {
 		all, st := c.Snap.ClusterNodes(realm, cl.Name), c.Snap.Status(realm, cl.Name)
 		cmd.Warns = append(cmd.Warns, powerWarnings(all, picked, st, cl.Name)...)
@@ -158,6 +160,40 @@ func buildPower(f Form, c Context) (Command, error) {
 		cmd.Warns = append(cmd.Warns, "Cannot be undone: processes on these nodes stop without warning.")
 	}
 	return cmd, nil
+}
+
+// fits returns the picked nodes that the op can act on, and a warning for
+// each state of the others, which the command leaves out: docker pause and
+// docker unpause fail for a container in the wrong state, while the other
+// subcommands of sind power take a node in any state. When no node fits, it
+// returns them all.
+func fits(id string, picked []cluster.NodeSummary) ([]cluster.NodeSummary, []string) {
+	want := map[string]cluster.State{"freeze": cluster.StateRunning, "unfreeze": cluster.StatePaused}[id]
+	if want == "" {
+		return picked, nil
+	}
+	var fit []cluster.NodeSummary
+	var states []string
+	out := map[string][]string{}
+	for _, n := range picked {
+		if n.State == want {
+			fit = append(fit, n)
+			continue
+		}
+		s := string(n.State)
+		if out[s] == nil {
+			states = append(states, s)
+		}
+		out[s] = append(out[s], ShortName(n))
+	}
+	if len(fit) == 0 {
+		return picked, nil
+	}
+	var warns []string
+	for _, s := range states {
+		warns = append(warns, fmt.Sprintf("The command leaves out %s: %s.", strings.Join(out[s], ", "), s))
+	}
+	return fit, warns
 }
 
 // NodesNoun is the word for several of the nodes: "workers" when they are

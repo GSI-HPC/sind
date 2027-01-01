@@ -674,6 +674,41 @@ func TestBuildPower(t *testing.T) {
 	assert.Equal(t, "sind power on controller.dev", cmd.Display)
 }
 
+// Freeze and Unfreeze fail for a node in the wrong state: the command
+// leaves these nodes out, and a warning names them.
+func TestBuildPower_LeavesOutNodes(t *testing.T) {
+	st := store.New()
+	st.SetClusters("sind", []cluster.Summary{{Name: "dev"}})
+	var nodes []cluster.NodeSummary
+	for name, state := range map[string]cluster.State{
+		"worker-0": cluster.StateRunning, "worker-1": cluster.StatePaused,
+		"worker-2": cluster.StateStopped, "worker-3": cluster.StateRunning,
+	} {
+		n := node("dev", name, config.RoleWorker)
+		n.State = state
+		nodes = append(nodes, n)
+	}
+	st.SetNodes("sind", nodes)
+	a, _ := Lookup("power")
+	power := func(op, names string) Command {
+		cmd, err := a.Build(form("cluster", "dev", "op", op, "nodes", names), Context{Snap: st.Snapshot()})
+		require.NoError(t, err)
+		return cmd
+	}
+
+	cmd := power("unfreeze", "worker-0,worker-1,worker-2,worker-3")
+	assert.Equal(t, "sind power unfreeze worker-1.dev", cmd.Display)
+	assert.Equal(t, "Unfreeze worker-1", cmd.OK)
+	assert.Equal(t, []string{"The command leaves out worker-0, worker-3: running.", "The command leaves out worker-2: stopped."}, cmd.Warns)
+
+	cmd = power("freeze", "worker-0,worker-1")
+	assert.Equal(t, "sind power freeze worker-0.dev", cmd.Display)
+	assert.Equal(t, "The command leaves out worker-1: paused.", cmd.Warns[0])
+
+	assert.Equal(t, "sind power on 'worker-[0-1].dev'", power("on", "worker-0,worker-1").Display, "sind power on takes a node in any state")
+	assert.Equal(t, "sind power unfreeze worker-0.dev", power("unfreeze", "worker-0").Display, "none fits")
+}
+
 func TestBuildPower_Warnings(t *testing.T) {
 	st := store.New()
 	st.SetRealms([]cluster.RealmSummary{{Name: "sind", Clusters: 1}})
