@@ -138,7 +138,7 @@ func WorkerRemove(ctx context.Context, client *docker.Client, meshMgr *mesh.Mana
 	// deregisterMesh logs its failures; worker removal continues.
 	if updateConf {
 		sctx, end := startStep(ctx, "slurm")
-		err = removeNodesConf(sctx, client, controller.Name, nodesConf, shortNames)
+		err = removeNodesConf(sctx, client, meshMgr, controller.Name, nodesConf, shortNames)
 		if err == nil {
 			prepareFailover(sctx, client, meshMgr, clusterName, containers)
 		}
@@ -173,14 +173,17 @@ func isManagedContainer(c docker.ContainerListEntry) bool {
 }
 
 // removeNodesConf removes node definitions from sind-nodes.conf and
-// reconfigures slurmctld. With none of the nodes in the file, it changes
-// nothing and does not reconfigure. When the update fails, it writes
-// currentConf back: the containers then stay, and a retry finds the nodes
-// in the file again and reconfigures slurmctld, which a file without them
-// would skip.
-func removeNodesConf(ctx context.Context, client *docker.Client, controllerName docker.ContainerName, currentConf string, shortNames []string) error {
+// reconfigures slurmctld. With none of the nodes in the file, as a removal
+// that was killed after it wrote the file leaves them, it only reconfigures
+// slurmctld, which may still have them; a failure of that is a warning, as a
+// slurmctld that is down reads the file when it starts. When the update fails, it writes
+// currentConf back: the containers then stay, and so do their nodes.
+func removeNodesConf(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager, controllerName docker.ContainerName, currentConf string, shortNames []string) error {
 	updated := slurm.RemoveNodesFromConf(currentConf, shortNames)
 	if updated == currentConf {
+		if err := reconfigureSlurmctld(ctx, client, controllerName); err != nil {
+			meshMgr.Warn(ctx, fmt.Sprintf("slurmctld may still have the nodes %s, which sind-nodes.conf lacks, until `scontrol reconfigure` runs on %s: %v", strings.Join(shortNames, ", "), controllerName, err))
+		}
 		return nil
 	}
 	err := writeNodesConfAndReconfigure(ctx, client, controllerName, updated)
