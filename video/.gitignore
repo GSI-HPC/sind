@@ -1,9 +1,12 @@
 node_modules/
-renders/
+__pycache__/
 .hyperframes/
 **/.hyperframes/
-__pycache__/
-# Generated narration (rebuild with voice/sindy_voice.py script ...)
-**/assets/voice/
-vendor/
+# What avatars generates: the vendored library, narration, music, stills and renders
+**/vendor/
+**/assets/
 **/snapshots/
+renders/
+# What record/record.sh records: the terminals and the pages of sind ui
+**/recordings/*.cast
+**/captures/*/

@@ -1,23 +1,20 @@
 {
   "name": "sind-video",
   "private": true,
-  "description": "Sindy: AI-presented tutorial videos for sind, rendered with HyperFrames",
+  "type": "module",
+  "description": "The sind tour: an overview and eight short videos, made with the avatars library",
   "license": "LGPL-3.0-or-later",
+  "engines": {
+    "node": ">=22.19"
+  },
   "scripts": {
-    "episode": "node tools/episode.mjs",
-    "vendor": "node tools/sync-vendor.mjs",
-    "voice:setup": "python3 voice/sindy_voice.py setup",
-    "voice:samples": "python3 voice/sindy_voice.py samples -o renders/voice-samples",
-    "sheet": "node tools/shot.mjs sindy/sheet.html sindy/sheet.png mode=expr"
+    "voice-setup": "avatars voice-setup",
+    "validate": "avatars validate",
+    "voice": "avatars voice --all",
+    "check": "avatars check --all",
+    "render": "avatars render --all"
   },
   "dependencies": {
-    "@fontsource/inter": "^5.3.2",
-    "@fontsource/jetbrains-mono": "^5.3.1",
-    "gsap": "^3.15.1",
-    "hyperframes": "0.10.58",
-    "puppeteer-core": "^26.3.0"
-  },
-  "overrides": {
-    "undici": "^7.30.2"
+    "@dennisklein/avatars": "github:dennisklein/avatars#v0.2.0"
   }
 }
