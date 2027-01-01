@@ -64,7 +64,7 @@ CSRC'
 
 ## Compile
 
-The image includes `mpicc`, which wraps gcc with the correct MPI flags:
+The image includes `mpicc`, which wraps gcc with the correct MPI flags. It has no C++ compiler, and its Open MPI has no Fortran support. For C++, first install `g++` on the node that compiles, with `sind exec -- dnf install -y gcc-c++`.
 
 ```bash
 sind exec -- mpicc -o hello_mpi hello_mpi.c
