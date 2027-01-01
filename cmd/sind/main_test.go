@@ -268,7 +268,7 @@ func waitForFile(t *testing.T, path string, cmd *exec.Cmd, stderr *bytes.Buffer)
 }
 
 // TestSecondInterruptEndsTheProcess checks that the first interrupt cancels
-// the context and the second ends the process. The handler used to stay
+// the context and a later one ends the process. The handler used to stay
 // installed, so every later signal was swallowed and a hung rollback could
 // not be interrupted at all.
 func TestSecondInterruptEndsTheProcess(t *testing.T) {
@@ -289,6 +289,13 @@ func TestSecondInterruptEndsTheProcess(t *testing.T) {
 	expect("ready")
 	require.NoError(t, cmd.Process.Signal(os.Interrupt))
 	expect("cancelled: context canceled")
+	// The same interrupt again, as timeout sends it to the process and to
+	// its process group, does not end it.
+	require.NoError(t, cmd.Process.Signal(os.Interrupt))
+	time.Sleep(repeatedSignalTime / 2)
+	require.NoError(t, cmd.Process.Signal(syscall.Signal(0)), "the process runs")
+	assert.True(t, processRunning(cmd.Process.Pid), "a repeated signal ended the process")
+	time.Sleep(repeatedSignalTime)
 	require.NoError(t, cmd.Process.Signal(os.Interrupt))
 
 	err = waitFor(t, cmd, 5*time.Second)

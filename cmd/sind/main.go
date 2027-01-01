@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/GSI-HPC/go-clikit/cobratree"
 	"github.com/GSI-HPC/go-clikit/termtext"
@@ -28,12 +29,12 @@ func main() {
 // cancels, so that the work in progress stops and deferred cleanup (e.g.
 // Create rollback) runs; `timeout` and `docker stop` send SIGTERM.
 //
-// The handler is removed before the returned context is cancelled, so a
-// second signal gets the default action and ends the process at once, even
-// while a hung rollback does not watch the context. Returning a separate
-// context that is cancelled only after stop, rather than the signal
-// context itself, means nothing that waits on the context can see it end
-// while the handler would still swallow a second signal.
+// The handler is removed repeatedSignalTime after the first signal, so a
+// later one gets the default action and ends the process at once, even
+// while a hung rollback does not watch the context. Until then a signal is
+// ignored: `timeout` signals sind and then its whole process group, which
+// gives sind the same signal twice within microseconds, and the second must
+// not end the rollback.
 //
 // With keep, the handler stays and ignores the later signals: a command
 // that sind ui runs gets one SIGINT from Stop or from sind ui's shutdown,
@@ -45,16 +46,20 @@ func interruptContext(keep bool) (context.Context, context.CancelFunc) {
 	sigCtx, stop := signal.NotifyContext(context.Background(), interruptSignals()...)
 	ctx, cancel := context.WithCancelCause(context.Background())
 	context.AfterFunc(sigCtx, func() {
-		if !keep {
-			stop()
-		}
 		cancel(context.Cause(sigCtx))
+		if !keep {
+			time.AfterFunc(repeatedSignalTime, stop)
+		}
 	})
 	return ctx, func() {
 		stop()
 		cancel(nil)
 	}
 }
+
+// repeatedSignalTime is how long after the first signal another one counts
+// as the same interrupt.
+const repeatedSignalTime = time.Second
 
 // uiChild reports whether sind ui started this process: run.childEnv
 // marks its commands with the tracestate store.UITraceState.
