@@ -90,12 +90,13 @@ Each round runs a node's checks in order and stops at the first that fails. A ch
 | slurmctld ready | `scontrol ping` reports this controller UP (controllers of managed clusters; each controller of a backup pair is checked for its own host); while it does not, a failed slurmctld unit ends the wait |
 | slurmctld HTTP | `GET /metrics/nodes` on port 6817 answers 2xx on `controller`, `GET /livez` on `controller-backup`, whose standby slurmctld redirects the metrics ([monitored]({{< relref "/guides/monitoring" >}}) clusters only, after slurmctld ready) |
 | slurmd ready | slurmd service active (managed workers only) |
+| workers registered | `sinfo` on the controller lists each managed worker as registered with slurmctld (after every slurmd is active) |
 | sackd ready | sackd service active (the submitter of a managed cluster with identity `clientIds`) |
 | slurmrestd ready | slurmrestd service active and port 6820 accepting connections (managed api node) |
 | slurmdbd ready | slurmdbd service active (managed db nodes). mariadb is started before it with `systemctl enable --now`, which returns once the unit is active |
 | cluster registered | `sacctmgr show cluster` on `controller` lists the cluster (`accounts` only, before the accounts are created) |
 
-A unit that has failed does not recover on its own: a failed munge, slurmctld, slurmd, sackd, slurmrestd or slurmdbd unit fails `sind create cluster` and `sind create worker` at once, with the tail of the unit's journal. So does a container that exits.
+A unit that has failed does not recover on its own: a failed munge, slurmctld, slurmd, sackd, slurmrestd or slurmdbd unit fails `sind create cluster` and `sind create worker` at once, with the tail of the unit's journal. So do a container that exits and a worker whose registration slurmctld rejects.
 
 With a managed [db node]({{< relref "/configuration/node-definitions#database-node" >}}), mariadb and slurmdbd are started and slurmdbd must be ready before slurmctld and slurmd are enabled.
 

@@ -9,6 +9,8 @@ toc: true
 
 {{< tour-link 1 >}}
 
+Install sind first (see [Installation]({{< relref "/getting-started/installation" >}})), and run `sind doctor` to check your machine.
+
 ## Create a cluster
 
 sind mounts the working directory read-write into every node, and the Slurm jobs write their output there as root. Work in a scratch directory, not in your home directory:
@@ -100,6 +102,8 @@ The rest of this section shows the same with `sind get`.
 NAME     NODES (S/C/D/A/W)  SLURM    STATUS
 default  2 (0/1/0/0/1)      26.11.2  running
 ```
+
+`NODES` is the total, then the number of submitter, controller, db, api and worker nodes.
 
 View individual nodes:
 
@@ -245,6 +249,8 @@ sind delete cluster --all
 
 When the last cluster is deleted, sind automatically cleans up the shared mesh infrastructure.
 
+If you keep a cluster, it is stopped after a reboot of your machine. See [Power on]({{< relref "/usage/power-control#power-on" >}}) to start it again.
+
 ## Going further
 
 ### Named clusters with custom configuration
@@ -271,4 +277,13 @@ Or use a configuration file:
 sind create cluster --config cluster.yaml
 ```
 
-Multiple clusters can run side by side — each gets its own network, volumes, and DNS namespace. See [Cluster Configuration](../../configuration/cluster-config/) for all available options.
+Multiple clusters can run side by side: each gets its own network, volumes and DNS namespace.
+
+## Next steps
+
+- [Web UI]({{< relref "/web-ui" >}}): watch and change your clusters in the browser
+- [Node Access]({{< relref "/usage/node-access" >}}): shells, commands, SSH and your files
+- [Running MPI Jobs]({{< relref "/guides/mpi-jobs" >}}): compile and run a program on several nodes
+- [Official images]({{< relref "/container-images/building-images#official-images" >}}): choose the Slurm version
+- [Cluster Configuration]({{< relref "/configuration/cluster-config" >}}): all options of the config file
+- [Troubleshooting]({{< relref "/troubleshooting" >}}): when something fails

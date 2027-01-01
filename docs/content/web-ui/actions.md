@@ -12,7 +12,7 @@ Action buttons open a dialog, or for **New cluster** a page of its own. The dial
 - the fields of the action, such as the number of workers or the wait limit;
 - the **Runs** line, which is the exact `sind` command;
 - a **Copy** button for that command;
-- whether you can undo the action.
+- a warning when you cannot undo the action. The **?** button of the dialog says how to undo the others.
 
 Press the button of the dialog, such as **Create hpc**, **Add 3 workers**, **Reboot worker-0** or **Delete cluster dev**, or press Ctrl+Enter (Cmd+Enter on macOS), to start the command. The button names what it changes. Enter in a field does not start it, unless the dialog has only that field, such as the name to type for a delete. The UI checks the fields against the cluster as it is now. It also builds the command again when you press the button. If that command differs from the one in the dialog, the UI refuses to start it.
 
@@ -35,7 +35,7 @@ Each action runs one command:
 | Delete cluster | `sind --realm REALM delete cluster NAME` | Cannot be undone |
 | Delete clusters | `sind --realm REALM delete cluster NAME`, once for each | Cannot be undone |
 | Delete workers | `sind --realm REALM delete worker NODES` | Cannot be undone |
-| Power | `sind power VERB NODES`; cycle and cut add `--realm REALM` | Use the opposite verb |
+| Power | `sind power VERB NODES`; cycle and cut add `--realm REALM` | Use the opposite verb, such as Start after Shut down; power-cycle and cut cannot be undone |
 | Drain or resume workers | `sind exec CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY` | Resume, or drain |
 | Restart a service | `sind ssh NODE -- systemctl restart UNIT` | Nothing to undo |
 | Connect or disconnect a container | `sind connect container NAME` | Disconnect or connect it again |

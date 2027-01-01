@@ -11,6 +11,7 @@ webuiNote: "sind ui is a command of sind: install sind first. Its [Doctor page](
 
 - Linux on x86-64 or ARM64, with the unified cgroup v2 hierarchy at `/sys/fs/cgroup`, mounted with `nsdelegate`.
 - Docker Engine 28.0 or later on that host, rootful and without `userns-remap`, with a Docker CLI of the same release.
+- A user that can run `docker ps` without `sudo`, usually as a member of the `docker` group. This access amounts to root on the host.
 - For 10 or more nodes on the host, in one cluster or in several: `fs.inotify.max_user_instances` of at least 1024. The kernel's default is 128, and raising it takes root (see [Container exits with code 255]({{< relref "/troubleshooting/container-exit-255" >}})).
 
 `sind doctor` checks the Docker Engine, the daemon, cgroup v2 with `nsdelegate` and the inotify limit (see [Verify](#verify)).

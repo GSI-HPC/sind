@@ -23,10 +23,10 @@ Each realm's mesh and each cluster take one Docker network from the daemon's def
 
 ## Setting the realm
 
-Realm is determined by the following precedence (highest first):
-
 {{< ways >}}
 {{< cli >}}
+
+The realm is the first of these that is set:
 
 | Source | Example |
 |--------|---------|
@@ -80,10 +80,12 @@ Mutating operations (`create cluster`, `delete cluster`, `delete realm`, `create
 
 - A lock on the Docker daemon, the network `<realm>-lock`, which exists while a command holds the lock. It serializes every sind client of the daemon: several users of a host, CI jobs that share the host's Docker socket, or containers that mount it. The network is configuration-only: it takes no subnet from Docker's address pools and no bridge device, and `sind get networks` does not list it.
 
-If another operation already holds the lock, sind prints `Warning: waiting for another sind command in realm "<realm>" to finish` to stderr and waits until it completes. For a command of another client the warning names it, and names the next one when the lock changes hands while sind waits, for example:
+If another operation already holds the lock, sind prints `Warning: waiting for another sind command in realm "<realm>" to finish` to stderr and waits until it completes. For a command of another client the warning names it, and names the next one when the lock changes hands while sind waits.
 
 {{< ways >}}
 {{< cli >}}
+
+For example:
 
 ```
 Warning: waiting for another sind command in realm "sind" to finish: sind create cluster dev (pid 4242 on build-07, since 2026-10-04 10:02:03)
@@ -99,7 +101,7 @@ A dialog that changes a realm while another command holds its lock names that co
 
 On a terminal, the [progress display]({{< relref "/usage/progress" >}}) shows the wait as `realm lock`, with how long it has lasted and, for another client's lock, the command it waits for, below the warning, which stays.
 
-The wait has no timeout; Ctrl-C ends it. sind releases the lock when the command ends, also when it fails or is interrupted with Ctrl+C or SIGTERM.
+The wait has no timeout; Ctrl-C ends it. sind releases the lock when the command ends, also when it fails or is interrupted with Ctrl-C or SIGTERM.
 
 A command killed with SIGKILL leaves the daemon lock behind. When the killed command ran on the same host, in the same container and since the last boot, the next sind command finds that its process is gone, also when another process has its PID now, removes the lock and says so (`Warning: removing the realm lock of ..., which no longer runs`). A lock from another host or container is never removed automatically, as its command may still be running, nor a lock of an earlier sind version whose PID another process has now; once one command has held it for a minute of the wait, sind prints the command that removes it:
 

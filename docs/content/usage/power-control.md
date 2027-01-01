@@ -5,6 +5,8 @@ description: "Simulate power events on cluster nodes"
 toc: true
 ---
 
+`sind power` stops, starts, freezes and kills nodes, so that you can test how Slurm and your jobs react to a node that fails.
+
 {{< tour-link 3 >}}
 
 ## Commands
@@ -109,7 +111,7 @@ sind power on 'controller,worker-[0-1]'
 This is useful for simulating:
 
 - Hung or unreachable nodes
-- Network partitions (from the node's perspective)
+- A network partition, as slurmctld and the other nodes see it. On the node itself the jobs stand still, where a real partition lets them run on
 - Slurm's node health detection and `SlurmdTimeout` behavior
 
 ## Drain and resume
