@@ -47,7 +47,13 @@ slurmrestd listens on port 6820 of the api node:
 http://api.<cluster>.<realm>.sind:6820
 ```
 
-The name resolves on the host when sind could point systemd-resolved at the realm's DNS (see [Host DNS resolution]({{< relref "/architecture/networking#host-dns-resolution" >}})), and on the nodes of its cluster. Otherwise, use the node's address:
+The name resolves on the host when sind could point systemd-resolved at the realm's DNS (see [Host DNS resolution]({{< relref "/architecture/networking#host-dns-resolution" >}})), and on the nodes of its cluster:
+
+```bash
+API=http://api.default.sind.sind:6820
+```
+
+Otherwise, use the node's address:
 
 ```bash
 API=http://$(sind get node api -o json | jq -r .ip):6820
@@ -61,7 +67,6 @@ Every request carries a user name and a JSON Web Token in the headers `X-SLURM-U
 
 ```bash
 TOKEN=$(sind exec -- scontrol token username=root lifespan=600 | cut -d= -f2)
-API=http://api.default.sind.sind:6820
 
 curl -s -H "X-SLURM-USER-NAME: root" -H @<(echo "X-SLURM-USER-TOKEN: $TOKEN") \
   $API/slurm/v0.0.45/ping/
@@ -105,7 +110,7 @@ accounts: [physics]
 ```bash
 TOKEN=$(sind exec -- scontrol token username=alice | cut -d= -f2)
 curl -s -H "X-SLURM-USER-NAME: alice" -H @<(echo "X-SLURM-USER-TOKEN: $TOKEN") \
-  http://api.default.sind.sind:6820/slurmdb/v0.0.45/jobs/
+  $API/slurmdb/v0.0.45/jobs/
 ```
 
 ## Identity modes
