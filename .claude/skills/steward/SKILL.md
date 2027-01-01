@@ -136,8 +136,9 @@ seeds.
 - The workflows pin every action to a commit SHA, which Dependabot updates, and the
   versions of goreleaser, golangci-lint, gotestsum, govulncheck, zizmor, and Hugo (in `ci.yml`
   and `docs.yml`), which it does not: bump those by hand. Dependabot also updates the Go modules at the root and
-  in `tools/screenshots` and the npm packages of `video/`, all against `next`, each release 7 days after it
-  came out (`cooldown`; security updates do not wait). It leaves out the Hextra docs
+  in `tools/screenshots`, each release 7 days after it came out (`cooldown`; security updates do not wait).
+  It puts all of these updates in one weekly pull request against `next` (the multi-ecosystem group `deps`);
+  a version in `ignore` of `.github/dependabot.yml` is left out. It does not update the npm packages of `video/`. It leaves out the Hextra docs
   theme, a Hugo module in `docs/go.mod`, because its `go mod tidy` drops the
   requirement: bump it by hand with `hugo mod get github.com/imfing/hextra@<version>` in
   `docs/`, as the markdownlint-cli2 version that `make lint-docs` runs (`Makefile`).
