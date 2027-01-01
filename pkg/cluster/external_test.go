@@ -5,6 +5,7 @@ package cluster
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -377,6 +378,33 @@ func TestConnectExternal(t *testing.T) {
 	connectExternal(t.Context(), c, mesh.NewManager(c, "sind"), "sind-new-net")
 
 	assert.Equal(t, []string{"network connect sind-new-net kind-control-plane"}, callsWithPrefix(m, "network connect"))
+}
+
+// TestConnectExternal_Interrupted checks that a create that is interrupted
+// while it connects the external containers warns about none of them.
+func TestConnectExternal_Interrupted(t *testing.T) {
+	for _, call := range []string{"ps", "network connect"} {
+		t.Run(call, func(t *testing.T) {
+			f, _, m := newExternalFake(t)
+			f.containers["kind-control-plane"] = externalContainer{networks: []string{"sind-mesh"}}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			answer := m.OnCall
+			m.OnCall = func(args []string, stdin string) mock.Result {
+				if strings.HasPrefix(strings.Join(args, " "), call) {
+					cancel()
+					return mock.Result{Err: errors.New("signal: killed")}
+				}
+				return answer(args, stdin)
+			}
+			c := docker.NewClient(m)
+			mgr, warnings := warningManager(c)
+
+			connectExternal(ctx, c, mgr, "sind-new-net")
+
+			assert.Empty(t, *warnings)
+		})
+	}
 }
 
 func TestConnectExternal_Warnings(t *testing.T) {
