@@ -7,6 +7,8 @@ toc: true
 
 A [kind](https://kind.sigs.k8s.io/) cluster runs on its own Docker network, so its pods can neither resolve nor reach the nodes of a sind cluster. This guide connects one kind cluster to every cluster of a sind realm: `sind connect container` attaches the kind nodes to the realm's networks, CoreDNS forwards the realm's zone to sind's DNS server, and a Kubernetes secret holds sind's SSH key, so that a pod can run Slurm commands on a controller over SSH.
 
+{{< tour-link 7 >}}
+
 The commands below need `kind`, `kubectl` and `jq`. They read every name and address from sind, so they work for any realm and any number of clusters.
 
 ## Create the clusters

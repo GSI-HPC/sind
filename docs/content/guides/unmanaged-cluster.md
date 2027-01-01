@@ -7,6 +7,8 @@ toc: true
 
 An unmanaged cluster gives you sind's nodes (systemd containers with networking, DNS, SSH access and a shared munge key) and leaves Slurm to you. Use it to test Chef or Ansible code that provisions Slurm end to end, or to debug a configuration by running `slurmctld -Dvvvvvv` by hand.
 
+{{< tour-link 5 >}}
+
 ## Create an unmanaged cluster
 
 {{< ways >}}

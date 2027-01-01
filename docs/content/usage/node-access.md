@@ -5,6 +5,8 @@ description: "SSH, interactive shells, and command execution"
 toc: true
 ---
 
+{{< tour-link 2 >}}
+
 ## ssh
 
 {{< ways >}}

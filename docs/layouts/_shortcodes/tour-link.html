@@ -1,0 +1,8 @@
+{{- /*
+  A link to a part of the sind tour, for the pages with the details:
+  {{< tour-link 3 >}}. The number is the part's place in data/tour.yaml.
+*/ -}}
+{{- $n := int (.Get 0) -}}
+{{- if or (lt $n 1) (gt $n (len hugo.Data.tour)) }}{{ errorf "%s: the tour has no part %d" .Position $n }}{{ end -}}
+{{- $part := index hugo.Data.tour (sub $n 1) -}}
+<p class="sind-tour-link"><a href="{{ relref .Page "/tour" }}#part-{{ $n }}"><span aria-hidden="true">▶</span> Watch it in the tour, part {{ $n }}: {{ $part.title }}</a></p>

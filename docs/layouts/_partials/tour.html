@@ -1,0 +1,26 @@
+{{- /*
+  The sind tour on the landing page: the player of the overview, and a card
+  for each part that leads to its section of the tour page.
+
+  The Tour workflow renders the videos (video/README.md) into
+  static/videos/<id>.{webm,jpg,vtt} and data/videos/<id>.json before Hugo
+  runs. Without them, as in a local build, the partial renders nothing.
+*/ -}}
+{{- $videos := hugo.Data.videos | default dict -}}
+{{- if and (index $videos "tour") (fileExists "static/videos/tour.webm") }}
+<section class="sind-sec sind-tour" id="tour">
+  <h2>Take the tour</h2>
+  <p class="sind-sec__blurb">What sind is for, in two minutes. Then eight short parts show it at work.</p>
+  {{ .RenderString "{{< video \"tour\" >}}" }}
+  <ol class="sind-tour__parts">
+    {{- range $i, $part := hugo.Data.tour }}
+    {{- with index $videos $part.id }}
+    <li><a href="{{ relref $ "/tour" }}#part-{{ add $i 1 }}">
+      <img src="{{ printf "videos/%s.jpg" $part.id | relURL }}" alt="" width="1280" height="720" loading="lazy">
+      <b>{{ add $i 1 }}. {{ $part.title }} <small>{{ .length }}</small></b><span>{{ $part.text }}</span>
+    </a></li>
+    {{- end }}
+    {{- end }}
+  </ol>
+</section>
+{{- end -}}

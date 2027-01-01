@@ -1,0 +1,28 @@
+# The parts of the sind tour, in order. The landing page shows a card for each
+# one, and the shortcode tour-link names it on the pages with the details. `id`
+# is the directory of the video in video/episodes, and part N is the section
+# #part-N of content/tour.md.
+- id: tour-1-first-cluster
+  title: Your first cluster
+  text: Create a cluster, run jobs on it, and delete it.
+- id: tour-2-reach-your-nodes
+  title: Reach your nodes
+  text: With a shell, over SSH, by name, or many at once.
+- id: tour-3-break-things
+  title: Break things
+  text: Freeze a worker, and cut the power of a controller.
+- id: tour-4-slurm-services
+  title: Slurm services
+  text: Accounting, users, the REST API, MPI and monitoring.
+- id: tour-5-your-own-setup
+  title: Your own setup
+  text: Your Slurm version, your config, your automation.
+- id: tour-6-web-ui
+  title: The web UI
+  text: Your clusters, nodes and errors in the browser.
+- id: tour-7-automate
+  title: Automate
+  text: Clusters in CI, next to Kubernetes, and for scripts.
+- id: tour-8-ai-assistant
+  title: With an AI assistant
+  text: Ask a question, and the assistant runs sind.

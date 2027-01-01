@@ -7,6 +7,8 @@ toc: true
 
 An [`api` node]({{< relref "/configuration/node-definitions#api-node" >}}) runs slurmrestd, Slurm's REST API daemon, so that tooling can drive the cluster over HTTP: a portal, a workflow engine, or a controller under test that submits jobs and reads their accounting.
 
+{{< tour-link 4 >}}
+
 ## Create a cluster with an api node
 
 {{< ways >}}

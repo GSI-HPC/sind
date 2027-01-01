@@ -9,6 +9,8 @@ webuiNote: "The web UI has no terminal to run jobs in. The steps on this page ar
 
 The default sind-node image ships with a full MPI stack (OpenMPI, PMIx, PRRTE, UCX) and Slurm configured with `MpiDefault=pmix`. This guide walks through compiling and running a simple MPI program across multiple nodes.
 
+{{< tour-link 4 >}}
+
 ## Create a multi-node cluster
 
 Create a cluster with 3 workers:
