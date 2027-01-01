@@ -76,7 +76,8 @@ except the ones that name `ha` or Grafana.
 - Leave enough time to read: `avatars check` measures it. Give a line a pause
   with `read`, or show less.
 - Keep "tour" in the names: `series: "sind tour"`, "part N" in the intro, and
-  TOUR N on the poster. The overview shows the posters of the parts
+  TOUR N on the poster. Keep the middle of the overview's poster free for the play
+  button, and its bottom for the controls. The overview shows the posters of the parts
   (`episodes/tour/covers/` has a copy of each, because the renderer follows no symlinks).
 - `lexicon.json` has the pronunciation of `sind`; words of Slurm and Linux are
   in the packs of the library.
