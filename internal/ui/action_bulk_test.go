@@ -50,6 +50,7 @@ func TestActDeleteClusters_Dialog(t *testing.T) {
 	assert.Contains(t, body, `<form class="modal wide"`, "the table of what goes needs the room")
 	assert.Contains(t, body, `Type <b class="mono" id="act-confirm-word">2</b><span id="act-confirm-what">, the number of clusters,</span> to confirm`)
 	assert.Contains(t, body, `hx-post="/actions/delete-clusters/run"`)
+	assert.Contains(t, body, `hx-sync="this:drop"`, "a double click starts one run")
 
 	// One cluster is one.
 	body = f.get("/dialogs/delete-clusters?clusters=sind/dev&clusters=sind/gone&clusters=sind/old").Body.String()

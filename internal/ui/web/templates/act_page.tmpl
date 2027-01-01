@@ -22,7 +22,7 @@ A form ignores the morph extension of the page, as a dialog does. */}}
 {{define "act-page-form"}}{{with .Data}}
 <div class="act-page" id="act-dialog" data-act-page hx-ext="ignore:morph">
 <form class="act-pform" autocomplete="off" aria-labelledby="act-title" data-act-draft="{{.ID}}"{{if .Draft}} data-act-restored{{end}} data-act-back="/clusters"
-  hx-post="/actions/{{.ID}}/run" hx-target="#act-preview" hx-swap="innerHTML">
+  hx-post="/actions/{{.ID}}/run" hx-target="#act-preview" hx-swap="innerHTML" hx-sync="this:drop">
   {{template "csrf-field" .View}}
   {{if .Draft}}<div class="callout act-draftbar" id="act-draftbar"><span>This is your draft from before.</span><button type="button" class="btn sm" data-act-restart>Start over</button></div>
   <div class="callout warn act-draftbar" id="act-ask-restart" role="group" aria-labelledby="act-ask-rq" hidden><span id="act-ask-rq">Start over and lose your changes?</span><button type="button" class="btn sm" data-act-keep>Keep editing</button><button type="button" class="btn sm danger solid" data-act-discard>Discard</button></div>{{end}}
