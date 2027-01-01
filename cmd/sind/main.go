@@ -82,7 +82,8 @@ func interruptSignals() []os.Signal {
 // written its own diagnostics.
 //
 // Docker that cannot be reached (docker.UnreachableError) is reported by
-// its own message alone, the same for every command.
+// its own message alone, the same for every command, unless the command was
+// interrupted: the error may then hold that of the rollback too.
 //
 // cobratree.FlagError words the error of a flag value that pflag cannot
 // parse, also for a flag of a parent that cobra traverses
@@ -118,7 +119,7 @@ func run(ctx context.Context, args []string, stderr io.Writer) int {
 		return child.code
 	}
 	shown := err
-	if unreachable, ok := errors.AsType[*docker.UnreachableError](err); ok {
+	if unreachable, ok := errors.AsType[*docker.UnreachableError](err); ok && ctx.Err() == nil {
 		shown = unreachable
 	}
 	msg := termtext.EscapeLines(shown.Error())

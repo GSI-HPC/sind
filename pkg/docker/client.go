@@ -193,7 +193,11 @@ func (c *Client) call(ctx context.Context, args []string, exec func(context.Cont
 		runCtx = execopt.WithStdoutAsData(ctx)
 	}
 	stdout, stderr, err := exec(runCtx)
-	err = ClassifyUnreachable(err)
+	// A docker that the end of ctx killed can say that it could not reach
+	// the daemon ("error during connect: ... context canceled").
+	if ctx.Err() == nil {
+		err = ClassifyUnreachable(err)
+	}
 	var end []progress.Option
 	if exitErr, ok := errors.AsType[*cmdexec.ExitError](err); ok {
 		end = append(end, progress.Exit(exitErr.ExitCode()))

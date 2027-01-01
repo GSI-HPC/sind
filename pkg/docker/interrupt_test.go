@@ -4,6 +4,7 @@ package docker
 
 import (
 	"context"
+	"os/exec"
 	"testing"
 
 	"github.com/GSI-HPC/sind/internal/mock"
@@ -56,4 +57,18 @@ func TestCreate_OutlivesAnInterrupt(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCall_InterruptedIsNotUnreachable checks that a docker that the
+// interrupt ended does not count as a daemon that cannot be reached.
+func TestCall_InterruptedIsNotUnreachable(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	m := mock.Executor{OnCall: func([]string, string) mock.Result {
+		cancel()
+		return mock.Result{Stderr: "error during connect: Post \"http://docker/start\": context canceled\n", Err: &exec.ExitError{ProcessState: exitCode1(t)}}
+	}}
+	err := NewClient(&m).StartContainer(ctx, "c")
+	require.ErrorContains(t, err, "error during connect")
+	assert.NotErrorIs(t, err, ErrUnreachable)
 }
