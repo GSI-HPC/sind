@@ -59,8 +59,39 @@ func (c *Client) StopContainer(ctx context.Context, name ContainerName) error {
 // /data as volumes, so a container that mounts no named volume there, such
 // as a config helper or the SSH relay, gets anonymous ones. Named volumes
 // are left alone.
+//
+// While another removal of the container runs, as one that a killed sind
+// started, Docker refuses a second one. RemoveContainer then tries again
+// until the container is gone, which is success, or removalTimeout is over.
 func (c *Client) RemoveContainer(ctx context.Context, name ContainerName) error {
-	return c.do(ctx, "rm", "-f", "-v", string(name))
+	deadline := time.Now().Add(removalTimeout)
+	for waited := false; ; waited = true {
+		err := c.do(ctx, "rm", "-f", "-v", string(name))
+		if waited && IsNotFound(err) {
+			return nil
+		}
+		if !isRemovalInProgress(err) || time.Now().After(deadline) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(removalInterval):
+		}
+	}
+}
+
+// removalTimeout and removalInterval are how long RemoveContainer waits for
+// a removal that already runs, and how often it looks.
+const (
+	removalTimeout  = 30 * time.Second
+	removalInterval = 200 * time.Millisecond
+)
+
+// isRemovalInProgress reports whether err says that the daemon is already
+// removing the container.
+func isRemovalInProgress(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "is already in progress")
 }
 
 // KillContainer sends SIGKILL to a running container (docker kill).
