@@ -1432,6 +1432,31 @@ func TestDelete_FinishesAnEarlierDelete_Monitoring(t *testing.T) {
 		assert.True(t, f.called("cp - sind-alloy:"), "Alloy is synced")
 		assert.Empty(t, f.journals, "the journal directory is removed")
 	})
+	t.Run("containers go between the listings", func(t *testing.T) {
+		// The containers of a delete that was killed are still there for
+		// the first listing, and gone for that of the monitored ones.
+		f := newStackFake(t).withStack()
+		f.journals["/var/log/sind/dev"] = true
+		m := &mock.Executor{OnCall: stackFirst(f, deleteOnCall(t, testutil.ExitCode1(t), "dev", deleteOnCallOpts{
+			containers:    []testutil.PsEntry{{ID: "w", Names: "sind-dev-worker-0", State: "running", Image: "img", Labels: "sind.realm=sind,sind.cluster=dev,sind.role=worker,sind.monitoring=true"}},
+			otherClusters: true,
+		}))}
+		answer := m.OnCall
+		m.OnCall = func(args []string, stdin string) mock.Result {
+			if args[0] == "ps" && slices.Contains(args, "volume=sind-journal") && slices.Contains(args, "label=sind.cluster=dev") {
+				return mock.Result{}
+			}
+			return answer(args, stdin)
+		}
+		c := docker.NewClient(m)
+		mgr, warnings := stackMesh(c)
+
+		require.NoError(t, Delete(t.Context(), c, mgr, "dev"))
+
+		assert.Empty(t, *warnings)
+		assert.True(t, f.called("cp - sind-alloy:"), "Alloy is synced")
+		assert.Empty(t, f.journals, "the journal directory is removed")
+	})
 	t.Run("only a helper left", func(t *testing.T) {
 		// A create cut short can leave its config helper, which is no
 		// node and mounts no journal volume.
