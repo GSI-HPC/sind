@@ -786,7 +786,7 @@ sind power unfreeze NODES [--wait DURATION]  # resume frozen node
 |---------|----------------|
 | shutdown | `docker stop` (the image's stop signal, `SIGRTMIN+3` for sind-node, then SIGKILL after 10 s) |
 | cut | `docker kill` (immediate SIGKILL) |
-| on | `docker start` |
+| on | `docker start`, for the primary of a controller pair with the backup's `slurmctld` stopped (see Backup Controller) |
 | reboot | `docker stop`, then as `on` |
 | cycle | `docker kill`, then as `on` |
 | freeze | `docker pause` (cgroup freezer) |
@@ -1334,11 +1334,11 @@ Resource names join realm and cluster with `-`, so realm `ci` with cluster `42-d
 - A second controller container, `controller-backup` (compose container number 2), gets the same image, resources, volumes, capabilities, devices and security options as `controller`.
 - `slurm.conf` lists `SlurmctldHost=controller` followed by `SlurmctldHost=controller-backup`, and `SlurmctldTimeout=20` unless `slurm.main` sets it.
 - `StateSaveLocation` (`/var/spool/slurmctld`) is the shared volume `<realm>-<cluster>-state`, mounted on both controllers; it only exists for clusters with a backup.
-- `slurmctld` is enabled on both controllers in parallel. The backup starts in backup mode because of its `SlurmctldHost` position, and takes over when the primary does not respond for `SlurmctldTimeout` seconds. A starting primary reclaims control from the backup. `sind create cluster` fails unless both controllers answer `scontrol ping` for their own host.
+- `slurmctld` is enabled on both controllers in parallel. The backup starts in backup mode because of its `SlurmctldHost` position, and takes over when the primary does not respond for `SlurmctldTimeout` seconds. A starting primary reclaims control from the backup, which Slurm does not do safely: `slurmctld` replaces a state file with two renames, and a primary that reads the state while the backup writes it can find no `job_state` and start without the jobs. `on`, `reboot` and `cycle` of the primary therefore stop a running `slurmctld` of the backup first, wait up to a minute after the start until the primary has written the heartbeat, and start the backup's again (`holdBackup`); failures are warnings. `sind create cluster` fails unless both controllers answer `scontrol ping` for their own host.
 - The controller in control is the one that wrote the `heartbeat` file in `StateSaveLocation` (its `SlurmctldHost` index and a timestamp) within the last 60 seconds and whose `slurmctld` answers. `sind get cluster`, `sind get node`, `sind enter` and `sind exec` use this.
 - `sind create worker` and `sind delete worker` edit `sind-nodes.conf` and run `scontrol reconfigure` through the primary, or through the backup when the primary container is gone or stopped. They then prepare the next failover (`prepareFailover`). A takeover uses the node state that the slurmctld in control saved, and a reconfigure saves the nodes from before it, so sind reconfigures a second time. `scontrol reconfigure` does not reach the standby, which would exit when it takes over with other nodes than it read at its start, so sind restarts its `slurmctld` (`systemctl try-restart`). The heartbeat tells which controller is the standby. A failure here is a warning, as the change itself is done.
 
-Failover is triggered with `scontrol takeover` (graceful; the primary's `slurmctld` exits and is restarted with `systemctl start slurmctld` to hand control back) or by an outage of the primary, e.g. `sind power cut controller`, `sind power shutdown controller` or `sind power freeze controller`.
+Failover is triggered with `scontrol takeover` (graceful; the primary's `slurmctld` exits; to hand control back, stop the backup's `slurmctld`, start the primary's, and start the backup's again) or by an outage of the primary, e.g. `sind power cut controller`, `sind power shutdown controller` or `sind power freeze controller`.
 
 ### Unmanaged Cluster
 

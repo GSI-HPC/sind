@@ -101,7 +101,7 @@ nodes:
 - `controller-backup` uses the same image, resources, volumes, capabilities, devices and security options as `controller`.
 - `slurm.conf` lists both hosts (`SlurmctldHost=controller`, then `SlurmctldHost=controller-backup`) and sets `SlurmctldTimeout=20` unless the `main` section sets it.
 - Both controllers mount the shared state volume `<realm>-<cluster>-state` at `/var/spool/slurmctld` (`StateSaveLocation`).
-- `slurmctld` runs on both. The backup takes over when the primary stops responding for `SlurmctldTimeout` seconds, and hands control back when the primary's `slurmctld` starts again.
+- `slurmctld` runs on both. The backup takes over when the primary stops responding for `SlurmctldTimeout` seconds, and the primary takes control back when it starts again with `sind power on`.
 
 `SlurmctldHost` and `StateSaveLocation` cannot be set in `slurm.main` when the backup is enabled. See [Controller Failover]({{< relref "/guides/controller-failover" >}}) for checking which controller is in control and triggering a failover.
 

@@ -3,10 +3,13 @@
 package cluster
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/GSI-HPC/sind/internal/mock"
 	"github.com/GSI-HPC/sind/internal/testutil"
@@ -228,4 +231,134 @@ func TestReaddressWorkers(t *testing.T) {
 			assert.Contains(t, strings.Join(*warned, ""), tt.wantWarning)
 		})
 	}
+}
+
+// --- holdBackup ---
+
+func TestHoldBackup(t *testing.T) {
+	entry := func(name string, state docker.ContainerState, managed string) testutil.PsEntry {
+		return testutil.PsEntry{ID: name, Names: "sind-dev-" + name, State: string(state), Image: "img:1",
+			Labels: "sind.realm=sind,sind.cluster=dev,sind.role=controller,sind.managed=" + managed}
+	}
+	down, up := entry("controller", docker.StateExited, "true"), entry("controller", docker.StateRunning, "true")
+	backup := entry("controller-backup", docker.StateRunning, "true")
+	stop, start := "controller-backup sh -c "+stopBackupScript, "controller-backup systemctl start slurmctld"
+	failed := errors.New("failed")
+	tests := []struct {
+		name       string
+		containers []testutil.PsEntry
+		targets    []string
+		notStarted bool
+		// booted is how long the primary takes to write its heartbeat, 0
+		// for never.
+		booted      time.Duration
+		idle        bool // the backup's slurmctld does not run
+		psErr       error
+		fail        string // the command on the backup that fails
+		want        []string
+		wantWait    time.Duration
+		wantWarning string
+	}{
+		{name: "primary starts", containers: []testutil.PsEntry{down, backup}, targets: []string{"controller", "worker-0"},
+			booted: 3 * time.Second, want: []string{stop, start}, wantWait: 3 * time.Second},
+		{name: "worker starts", containers: []testutil.PsEntry{down, backup}, targets: []string{"worker-0"}},
+		{name: "backup starts", containers: []testutil.PsEntry{up, backup}, targets: []string{"controller-backup"}},
+		{name: "primary runs", containers: []testutil.PsEntry{up, backup}, targets: []string{"controller"}},
+		{name: "no backup", containers: []testutil.PsEntry{down}, targets: []string{"controller"}},
+		{name: "backup down", containers: []testutil.PsEntry{down, entry("controller-backup", docker.StateExited, "true")}, targets: []string{"controller"}},
+		{name: "unmanaged", containers: []testutil.PsEntry{entry("controller", docker.StateExited, "false"), entry("controller-backup", docker.StateRunning, "false")},
+			targets: []string{"controller"}},
+		{name: "slurmctld of the backup does not run", containers: []testutil.PsEntry{down, backup}, targets: []string{"controller"}, idle: true, want: []string{stop}},
+		{name: "primary does not start", containers: []testutil.PsEntry{down, backup}, targets: []string{"controller"}, notStarted: true, want: []string{stop, start}},
+		{name: "primary never runs the cluster", containers: []testutil.PsEntry{down, backup}, targets: []string{"controller"}, want: []string{stop, start},
+			wantWait: handBackTimeout, wantWarning: "waiting for slurmctld on sind-dev-controller: context deadline exceeded"},
+		{name: "list fails", targets: []string{"controller"}, psErr: failed, wantWarning: "failed"},
+		{name: "stop fails", containers: []testutil.PsEntry{down, backup}, targets: []string{"controller"}, notStarted: true, fail: "sh",
+			want: []string{stop, start}, wantWarning: "stopping slurmctld on sind-dev-controller-backup: failed"},
+		{name: "start fails", containers: []testutil.PsEntry{down, backup}, targets: []string{"controller"}, notStarted: true, fail: "systemctl",
+			want: []string{stop, start}, wantWarning: "starting slurmctld on sind-dev-controller-backup: failed"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				begin := time.Now()
+				var m mock.Executor
+				m.OnCall = func(args []string, _ string) mock.Result {
+					switch {
+					case args[0] == "ps":
+						return mock.Result{Stdout: testutil.NDJSON(tt.containers...), Err: tt.psErr}
+					case isHeartbeatRead(args):
+						// Until the primary runs the cluster, the file has the
+						// heartbeat from before its outage.
+						written := begin
+						if tt.booted > 0 && time.Since(begin) >= tt.booted {
+							written = begin.Add(tt.booted)
+						}
+						return mock.Result{Stdout: heartbeatOutput(uint64(time.Now().Unix()), uint64(written.Unix()), 0)}
+					case args[2] == tt.fail:
+						return mock.Result{Err: failed}
+					case args[2] == "sh" && !tt.idle:
+						return mock.Result{Stdout: "stopping\n"}
+					}
+					return mock.Result{}
+				}
+				client := docker.NewClient(&m)
+				mgr, warned := warningManager(client)
+				var targets []powerTarget
+				for _, name := range tt.targets {
+					targets = append(targets, powerTarget{container: docker.ContainerName("sind-dev-" + name), node: name})
+				}
+
+				release := holdBackup(t.Context(), client, mgr, "dev", targets)
+				if tt.notStarted {
+					targets = nil
+				}
+				release(targets)
+
+				var got []string
+				for _, c := range m.Calls {
+					if c.Args[0] == "exec" && !isHeartbeatRead(c.Args) {
+						got = append(got, strings.TrimPrefix(strings.Join(c.Args[1:], " "), "sind-dev-"))
+					}
+				}
+				assert.Equal(t, tt.want, got)
+				assert.InDelta(t, tt.wantWait.Seconds(), time.Since(begin).Seconds(), 1.5)
+				if tt.wantWarning == "" {
+					assert.Empty(t, *warned)
+					return
+				}
+				assert.Len(t, *warned, 1)
+				assert.Contains(t, strings.Join(*warned, ""), tt.wantWarning)
+			})
+		})
+	}
+}
+
+// TestHoldBackup_Interrupted checks that an interrupt ends the wait for the
+// primary, and not the start of the backup.
+func TestHoldBackup_Interrupted(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	var m mock.Executor
+	m.OnCall = func(args []string, _ string) mock.Result {
+		switch {
+		case args[0] == "ps":
+			label := "sind.realm=sind,sind.cluster=dev,sind.role=controller"
+			return mock.Result{Stdout: testutil.NDJSON(
+				testutil.PsEntry{ID: "a", Names: "sind-dev-controller", State: "exited", Labels: label},
+				testutil.PsEntry{ID: "b", Names: "sind-dev-controller-backup", State: "running", Labels: label})}
+		case isHeartbeatRead(args):
+			cancel()
+		case args[2] == "sh":
+			return mock.Result{Stdout: "stopping\n"}
+		}
+		return mock.Result{}
+	}
+	client := docker.NewClient(&m)
+	mgr, warned := warningManager(client)
+	targets := []powerTarget{{container: "sind-dev-controller"}}
+
+	holdBackup(ctx, client, mgr, "dev", targets)(targets)
+
+	assert.Equal(t, []string{"exec", "sind-dev-controller-backup", "systemctl", "start", "slurmctld"}, m.Calls[len(m.Calls)-1].Args)
+	assert.Len(t, *warned, 1)
 }

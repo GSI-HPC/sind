@@ -330,6 +330,12 @@ slurm:
 	out, err = c.Exec(ctx, worker, "sbatch", "--parsable", "--wrap", "sleep 600")
 	require.NoError(t, err)
 	jobID := strings.TrimSpace(out)
+	requireJob := func(after string) {
+		t.Helper()
+		out, err := c.Exec(ctx, worker, "squeue", "-h", "-j", jobID, "-o", "%i")
+		require.NoError(t, err, "after %s", after)
+		require.Equal(t, jobID, strings.TrimSpace(out), "the job after %s", after)
+	}
 
 	// Graceful: the backup takes over and the primary's slurmctld exits.
 	_, err = c.Exec(ctx, worker, "scontrol", "takeover")
@@ -338,14 +344,19 @@ slurm:
 	target, _, err := EnterTarget(ctx, c, realm, clusterName)
 	require.NoError(t, err)
 	assert.Equal(t, ControllerBackupShortName, target)
-	out, err = c.Exec(ctx, worker, "squeue", "-h", "-j", jobID, "-o", "%i")
-	require.NoError(t, err)
-	assert.Equal(t, jobID, strings.TrimSpace(out))
+	requireJob("the takeover")
 
-	// Hand-back: starting the primary's slurmctld reclaims control.
-	_, err = c.Exec(ctx, primary, "systemctl", "start", "slurmctld")
-	require.NoError(t, err)
+	// Hand-back: the primary's slurmctld takes control while the backup's
+	// is stopped, as both at once can lose the jobs (see holdBackup).
+	for _, step := range []struct {
+		node docker.ContainerName
+		verb string
+	}{{backup, "stop"}, {primary, "start"}, {backup, "start"}} {
+		_, err = c.Exec(ctx, step.node, "systemctl", step.verb, "slurmctld")
+		require.NoError(t, err)
+	}
 	waitInControl(t, c, realm, clusterName, "controller")
+	requireJob("the hand-back")
 
 	// A change of the workers before the outage: the backup has to take
 	// over with the nodes of the changed sind-nodes.conf.
@@ -357,9 +368,7 @@ slurm:
 	// Outage: the backup takes over after SlurmctldTimeout.
 	require.NoError(t, PowerCut(ctx, c, realm, clusterName, []string{"controller"}))
 	waitInControl(t, c, realm, clusterName, ControllerBackupShortName)
-	out, err = c.Exec(ctx, worker, "squeue", "-h", "-j", jobID, "-o", "%i")
-	require.NoError(t, err)
-	assert.Equal(t, jobID, strings.TrimSpace(out))
+	requireJob("the outage")
 
 	out, err = c.Exec(ctx, backup, "sinfo", "-h", "-N", "-o", "%N")
 	require.NoError(t, err)
@@ -376,6 +385,7 @@ slurm:
 	// Recovery: the restarted primary takes control back.
 	require.NoError(t, PowerOn(ctx, c, meshMgr, clusterName, []string{"controller"}))
 	waitInControl(t, c, realm, clusterName, "controller")
+	requireJob("the recovery")
 
 	// The new worker may have taken the primary's old address: the mesh
 	// DNS record follows the address the primary has now.

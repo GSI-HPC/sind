@@ -84,7 +84,7 @@ sind power reboot 'worker-[0-3]' --wait 5m
 
 ## Wait for the nodes
 
-`on`, `reboot`, `cycle` and `unfreeze` return once Docker has started or resumed the containers. The nodes then still boot, and slurmd still has to register with slurmctld. With `--wait DURATION`, the command waits for the nodes as [`sind create cluster`]({{< relref "/usage/cluster-lifecycle#what-happens-during-creation" >}}) does: systemd, sshd, munge and the node's Slurm daemon on each node, then until slurmctld has the registration of each worker where sind manages Slurm. `--wait 0` waits without a limit. Without `--wait`, the command takes `SIND_WAIT`, and does not wait when it is not set (see [Environment Variables]({{< relref "/usage/environment#wait-and-pull" >}})).
+`on`, `reboot`, `cycle` and `unfreeze` return once Docker has started or resumed the containers, and for the primary of a [controller pair]({{< relref "/guides/controller-failover" >}}) once it is in control, for at most a minute. The nodes then still boot, and slurmd still has to register with slurmctld. With `--wait DURATION`, the command waits for the nodes as [`sind create cluster`]({{< relref "/usage/cluster-lifecycle#what-happens-during-creation" >}}) does: systemd, sshd, munge and the node's Slurm daemon on each node, then until slurmctld has the registration of each worker where sind manages Slurm. `--wait 0` waits without a limit. Without `--wait`, the command takes `SIND_WAIT`, and does not wait when it is not set (see [Environment Variables]({{< relref "/usage/environment#wait-and-pull" >}})).
 
 | Flag | Default | Description |
 |------|---------|-------------|
