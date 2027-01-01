@@ -325,9 +325,12 @@
         return;
       }
       if (btn.dataset.pgCopySay) { toast(btn.dataset.pgCopySay); return; }
-      const old = btn.textContent;
+      // A second click finds the button at Copied: its label is the first.
+      const label = btn.dataset.pgLabel || btn.textContent;
+      btn.dataset.pgLabel = label;
       btn.textContent = 'Copied';
-      setTimeout(() => { btn.textContent = old; }, 1200);
+      clearTimeout(btn.pgTimer);
+      btn.pgTimer = setTimeout(() => { btn.textContent = label; delete btn.dataset.pgLabel; }, 1200);
     });
   }
 
