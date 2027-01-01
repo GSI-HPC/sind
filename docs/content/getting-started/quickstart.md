@@ -9,6 +9,8 @@ toc: true
 
 {{< tour-link 1 >}}
 
+Install sind first (see [Installation]({{< relref "/getting-started/installation" >}})), and run `sind doctor` to check your machine.
+
 ## Create a cluster
 
 sind mounts the working directory read-write into every node, and the Slurm jobs write their output there as root. Work in a scratch directory, not in your home directory:
