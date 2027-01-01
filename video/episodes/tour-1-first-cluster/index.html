@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"captions","type":"boolean","label":"Burned-in captions","default":true}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>sind tour: Your first cluster</title>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/avatars.js"></script>
+<script src="assets/voice/lines.js"></script>
+<link rel="stylesheet" href="vendor/avatars.css" />
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("vendor/fonts/inter-400.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("vendor/fonts/inter-600.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700 800; src: url("vendor/fonts/inter-800.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("vendor/fonts/jetbrains-mono-400.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("vendor/fonts/jetbrains-mono-700.woff2") format("woff2"); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080"></div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  const ROLES = [["controller", "slurmctld", "gear"], ["db", "accounting", "db"], ["api", "REST API", "globe"], ["submitter", "login node", "terminal"]];
+  const grid = (at) => [
+    ...ROLES.map(([id, text, icon], i) => ({ id, title: id, text, icon, pos: [0, i], ...(at ? { at: at[id] } : {}) })),
+    ...[0, 1, 2, 3].map((n) => ({ id: `worker-${n}`, title: `worker-${n}`, text: "slurmd", icon: "server", pos: [1, n], ...(at ? { at: `${at.worker}+${n * 0.15}` } : {}) })),
+  ];
+  const ALL = ["controller", "db", "api", "submitter", "worker-0", "worker-1", "worker-2", "worker-3"];
+  Episode.create({ tl, id: "tour-1-first-cluster", title: "Your first cluster", series: "sind tour" })
+    .intro({ chapter: "Hello", kicker: "sind tour, part 1", title: "Your first cluster", say: "intro" })
+    .terminal({
+      chapter: "Install", wide: true, recording: "install",
+      say: { id: "install", mood: "happy", read: 1.8 },
+      steps: [{ run: 0, at: "install:one-0.6", maxReal: 1.2 }],
+    })
+    .terminal({
+      chapter: "Check", wide: true, recording: "doctor",
+      say: [{ id: "doctor", mood: "neutral", gap: 1 }, { id: "checks", mood: "happy", read: 1.8 }],
+      steps: [{ run: 0, at: "doctor:sind-0.4" }, { mark: "✓", at: "checks:check" }],
+    })
+    .effect({
+      chapter: "Create a cluster", title: "One file, one command",
+      say: [{ id: "file", mood: "neutral", gap: 1 }, { id: "create", mood: "happy", cues: { container: "joy" } }, { id: "steps", mood: "neutral", read: 1.8 }],
+      recording: "create",
+      steps: [{ run: 0, recording: "config", at: "file:file-0.5" }, { run: 0, at: "create:One", show: "end", maxReal: 4.5, clear: true }],
+      grid: [2, 4],
+      nodes: grid({ controller: "file:controller", db: "file:database", api: "file:REST", submitter: "file:submitter", worker: "file:four" }),
+      changes: [
+        { on: "controller", state: "accent", at: "create:creates+0.6", until: "create:configuration", cause: true, point: true },
+        ...ALL.map((on, i) => ({ on, state: "ok", at: `create:configuration+${(i * 0.06).toFixed(2)}` })),
+      ],
+    })
+    .terminal({
+      chapter: "Enter it", wide: true, recording: "enter",
+      say: [{ id: "enter", mood: "happy" }, { id: "idle", mood: "neutral", read: 1.5 }],
+      steps: [{ run: 0, at: "enter:enter-0.3" }, { run: 1, at: "enter:Slurm-0.4" }, { mark: "worker-[0-3]", at: "idle:Four" }],
+    })
+    .canvas({
+      chapter: "Run jobs",
+      say: [{ id: "submit", mood: "happy" }, { id: "data", mood: "neutral", cues: { own: "happy" }, read: 1.4 }],
+      nodes: [
+        { id: "shell", pos: [0, 0], size: [760, 420], terminal: { title: "submitter.dev", recording: "submit", steps: [{ run: 0, at: "submit:Submit" }] } },
+        { id: "queue", title: "Queue", text: "on the controller", place: true, pos: [720, 0], size: [430, 560] },
+        ...[0, 1, 2, 3].map((n) => ({ id: `w${n}`, title: `worker-${n}`, place: true, pos: [1205, -315 + n * 210], size: [300, 120] })),
+        { id: "dir", title: "Your directory", text: "/data", place: true, pos: [1690, 0], size: [430, 560] },
+      ],
+      edges: [{ from: "shell", to: "queue" }, ...[0, 1, 2, 3].flatMap((n) => [{ from: "queue", to: `w${n}` }, { from: `w${n}`, to: "dir", at: "data:output" }])],
+      items: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `t${n}`, title: `task ${n}`, in: "shell", size: [165, 72], at: `submit:tasks+${(n * 0.07).toFixed(2)}` })),
+      moves: [
+        { item: ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8"], to: "queue", at: "submit:wait", stagger: 0.08 },
+        ...[1, 2, 3, 4].map((n) => ({ item: `t${n}`, to: `w${n - 1}`, at: `submit:each+${(n * 0.12).toFixed(2)}` })),
+        ...[1, 2, 3, 4].map((n) => ({ item: `t${n}`, to: "dir", at: `data:output+${(n * 0.06).toFixed(2)}` })),
+        ...[5, 6, 7, 8].map((n) => ({ item: `t${n}`, to: `w${n - 5}`, at: `data:own+${(n * 0.06 - 0.3).toFixed(2)}` })),
+        { item: ["t5", "t6", "t7", "t8"], to: "dir", at: "data:mounts", stagger: 0.1 },
+      ],
+      changes: [
+        ...[1, 2, 3, 4].map((n) => ({ on: `t${n}`, state: "accent", at: `submit:each+${(n * 0.12 + 0.7).toFixed(2)}`, until: "data:output" })),
+        ...[1, 2, 3, 4].map((n) => ({ on: `t${n}`, state: "ok", at: "data:output" })),
+        ...[5, 6, 7, 8].map((n) => ({ on: `t${n}`, state: "ok", at: "data:mounts" })),
+        { on: "dir", state: "accent", at: "data:own" },
+      ],
+      camera: [{ to: ["shell"] }, { to: ["shell", "queue"], at: "submit:wait-0.4" }, { to: ["queue", "w0", "w3", "dir"], at: "submit:each-0.2" }],
+    })
+    .terminal({
+      chapter: "Job history", wide: true, recording: "history", title: "submitter.dev",
+      say: [{ id: "history", mood: "smug" }, { id: "rows", mood: "neutral", read: 1.8 }],
+      steps: [{ run: 0, at: "history:sacct-0.4" }, { mark: "COMPLETED", at: "rows:state" }],
+    })
+    .browser({
+      chapter: "In the web UI", capture: "new", wide: true,
+      say: [{ id: "ui", mood: "neutral" }, { id: "plan", mood: "neutral", gap: 1 }, { id: "cmd", mood: "neutral", read: 1.4 }, { id: "run", mood: "neutral", read: 1.2 }, { id: "ready", mood: "joy", gap: 1 }],
+      steps: [
+        { point: "history", at: "ui:pick" },
+        { shot: "plan", at: "plan:plan-0.3" },
+        { zoom: "command", at: "cmd:this-0.4", scale: 1.9 },
+        { zoom: false, at: "run:Press-0.6" },
+        { click: "create", at: "run:Create", then: "run" },
+        { shot: "ready", at: "ready:At" },
+      ],
+    })
+    .effect({
+      chapter: "Delete it", title: "Only your files stay",
+      lead: 1.4, say: { id: "del", mood: "happy", read: 1.8 },
+      recording: "delete",
+      steps: [{ run: 0, at: "del:one", show: "end" }],
+      grid: [2, 5],
+      nodes: [...grid().map((n, i) => ({ ...n, until: `del:Only+${(i * 0.05).toFixed(2)}` })), { id: "files", title: "~/sind-demo", text: "your files", icon: "disk", pos: [0.5, 4] }],
+      changes: [
+        ...ALL.map((on, i) => ({ on, state: "warn", text: "stops", at: `del:deletes+${(i * 0.09).toFixed(2)}`, ...(i === 0 ? { cause: true } : {}) })),
+        { on: "files", state: "ok", at: "del:files", point: true },
+      ],
+    })
+    .outro({ chapter: "Next", title: "See you there!", next: "Part 2: Reach your nodes", say: { id: "outro", gestures: { there: "thumbs-up" } } })
+    .done({ tail: 3 });
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

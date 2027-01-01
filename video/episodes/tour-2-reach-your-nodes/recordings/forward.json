@@ -1,0 +1,15 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 100,
+  "rows": 26,
+  "prompt": "~/sind-demo $ ",
+  "teardown": [
+    "pkill -f '^ssh -fN -L 8080'"
+  ],
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "ssh -fN -L 8080:localhost:6820 api.dev" }
+  ]
+}

@@ -1,0 +1,20 @@
+{ "lines": [
+ { "id": "intro", "text": "Hi, I'm Sindy! Welcome to the tour of sind: Slurm, in Docker. First, we look at what it's for, and how it works." },
+ { "id": "one", "text": "A production cluster is busy, so your test has to wait. And it's shared, so a bad test can harm everybody's jobs." },
+ { "id": "admin", "text": "An admin works on its configuration management. One mistake there, and all jobs stop." },
+ { "id": "user", "text": "A user wants to know if an app works with batch jobs and MPI. But every try waits in the queue." },
+ { "id": "tool", "text": "A tool developer needs a Slurm API that behaves like the real one. But test code is a risk here." },
+ { "id": "newuser", "text": "And a new user learns Slurm by trying things, and breaking them. But please, not here!" },
+ { "id": "test", "text": "That's why many sites have a test cluster. But it has one setup at a time, and it's slow to change. So your test waits again." },
+ { "id": "hw", "text": "Drivers and speed? You still test them there. But most tests don't need that hardware." },
+ { "id": "need", "text": "They need a cluster for minutes, not for years. So let's leave the test cluster to the hardware." },
+ { "id": "twin", "text": "That's sind. It builds small twins of your cluster, on your own machine. Real Slurm, one twin for each setup, side by side." },
+ { "id": "fresh", "text": "Break one? No problem. Make a new one." },
+ { "id": "ci1", "text": "And then there's CI, continuous integration: a robot tests every change, before it can do any harm." },
+ { "id": "ci2", "text": "Each time, it needs a fresh cluster, just for a few minutes. A test cluster can't keep up. A twin can." },
+ { "id": "node", "text": "So how does it work? Every node is a container. It boots like a machine, and runs the real Slurm services." },
+ { "id": "roles", "text": "You pick the nodes: a controller and some workers, and if you like, a submitter, a database, and the REST API." },
+ { "id": "mesh", "text": "A mesh connects your clusters, and gives every node a name. A realm keeps them apart from all others." },
+ { "id": "tease", "text": "Next, see it for real: create a cluster, reach its nodes, and break them. Add services, shape your setup, watch it in the browser, let CI do the work, or ask an AI assistant." },
+ { "id": "outro", "text": "Pick a part of the tour, and I'll see you there!" }
+] }

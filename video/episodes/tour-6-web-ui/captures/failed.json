@@ -1,0 +1,12 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/activity" },
+    { "click": "tr:has(.pill.bad) a[href^=\"/runs/\"]" },
+    { "wait": ".rout.bad" },
+    { "wait": 800 },
+    { "shot": "fail", "marks": { "err": ".rout.bad" } }
+  ]
+}

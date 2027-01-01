@@ -1,0 +1,23 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/topology" },
+    { "scroll": 420 },
+    { "wait": 800 },
+    { "shot": "topo" },
+    { "goto": "/" },
+    { "wait": 800 },
+    { "press": "/" },
+    { "wait": 400 },
+    { "type": "worker-3" },
+    { "wait": 1500 },
+    { "shot": "jump", "marks": { "box": "#jump .box" } },
+    { "press": "Escape" },
+    { "wait": 400 },
+    { "click": "button[data-theme-toggle]" },
+    { "wait": 800 },
+    { "shot": "dark" }
+  ]
+}

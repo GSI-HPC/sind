@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"captions","type":"boolean","label":"Burned-in captions","default":true}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>sind tour: With an AI assistant</title>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/avatars.js"></script>
+<script src="assets/voice/lines.js"></script>
+<link rel="stylesheet" href="vendor/avatars.css" />
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("vendor/fonts/inter-400.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("vendor/fonts/inter-600.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700 800; src: url("vendor/fonts/inter-800.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("vendor/fonts/jetbrains-mono-400.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("vendor/fonts/jetbrains-mono-700.woff2") format("woff2"); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080"></div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  const SHELL = "~/sind-demo — bash";
+  Episode.create({ tl, id: "tour-8-ai-assistant", title: "With an AI assistant", series: "sind tour" })
+    .intro({ chapter: "Hello", kicker: "sind tour, part 8", title: "With an AI assistant", say: "intro" })
+    .diagram({
+      chapter: "Connect it", title: "One command connects them",
+      say: { id: "mcp", mood: "happy", read: 1.5 },
+      shot: "mini", grid: [3, 2], nodeWidth: 400,
+      nodes: [
+        { id: "cmd", title: "claude mcp add sind -- sind mcp start", text: "in your terminal", icon: "terminal", pos: [1, 0], width: 760, accent: true, at: "mcp:One" },
+        { id: "ai", title: "AI assistant", text: "Claude, Copilot, Cursor", icon: "user", pos: [0, 1], at: "mcp:assistant" },
+        { id: "mcp", title: "MCP server", text: "part of sind", icon: "gear", pos: [1, 1], at: "mcp:connects" },
+        { id: "dev", title: "Your clusters", text: "real Slurm", icon: "nodes", pos: [2, 1], at: "mcp:connects+0.4" },
+      ],
+      edges: [{ from: "ai", to: "mcp", at: "mcp:connects+0.2" }, { from: "mcp", to: "dev", at: "mcp:connects+0.6" }],
+    })
+    .effect({
+      chapter: "Ask it", title: "Ask in your own words", window: "AI assistant",
+      say: [{ id: "ask", mood: "happy", gap: 1 }, { id: "pick", mood: "neutral", gap: 1 }, { id: "job", mood: "neutral", read: 1.8 }, { id: "yes", mood: "joy", read: 1.8 }],
+      messages: [
+        { ask: "Does job.sh run on Slurm 25.11? Try it.", at: "ask:does" },
+        { tool: "sind_create_cluster", args: "try --config slurm-25.11.yaml", at: "pick:First", done: "pick:version" },
+        { tool: "sind_exec", args: "try -- sbatch --wait job.sh", at: "job:submits", done: "job:ends", out: "Submitted batch job 1" },
+        { tool: "sind_exec", args: "try -- sacct -X --format=JobName,State", at: "job:looks", done: "job:result", out: "JobName  State\njob.sh   COMPLETED" },
+        { tool: "sind_delete_cluster", args: "try", at: "yes:deletes", done: "yes:answers" },
+        { answer: "Yes, job.sh completed on Slurm 25.11.", at: "yes:answers+0.3" },
+      ],
+      grid: [2, 3],
+      nodes: [
+        ...[["controller", "Slurm 25.11", "gear", 0, 0], ["db", "accounting", "db", 1, 0], ["submitter", "login node", "terminal", 0, 1], ["worker-0", "slurmd", "server", 1, 1]].map(([id, text, icon, x, y], i) => ({ id, title: id, text, icon, pos: [x, y], at: `pick:creates+${(i * 0.15).toFixed(2)}`, until: `yes:again+${(i * 0.1).toFixed(1)}` })),
+        { id: "job", title: "job.sh", text: "runs", icon: "job", pos: [0.5, 2], at: "job:submits+0.4", until: "yes:again" },
+      ],
+      edges: [{ from: "worker-0", to: "job", at: "job:submits+0.6", until: "yes:again" }],
+      changes: [
+        { on: "controller", state: "accent", at: "pick:creates+0.6", until: "pick:version", cause: true, point: true },
+        { on: "job", state: "accent", at: "job:submits+0.6", until: "job:ends" },
+        { on: "job", state: "ok", text: "completed", at: "job:ends" },
+        ...["controller", "db", "submitter", "worker-0"].map((on, i) => ({ on, state: "warn", text: "stops", at: `yes:deletes+${(0.3 + i * 0.1).toFixed(1)}` })),
+      ],
+    })
+    .compare({
+      chapter: "What it can do", title: "sind marks each tool", shot: "mini",
+      say: [{ id: "look", mood: "neutral", read: 1.2 }, { id: "change", mood: "neutral", read: 1.8 }],
+      columns: [
+        { title: "only looks", code: false, icon: "check", at: "look:look", rows: [{ text: "sind_get_cluster", at: "look:status" }, { text: "sind_get_nodes", at: "look:nodes" }, { text: "sind_logs", at: "look:logs" }, { text: "sind_doctor", at: "look:doctor" }] },
+        { title: "changes", code: false, icon: "warn", accent: true, at: "change:change", rows: [{ text: "sind_create_cluster", at: "change:create" }, { text: "sind_delete_cluster", at: "change:delete" }, { text: "sind_power_reboot", at: "change:reboot" }, { text: "sind_exec", at: "change:run" }] },
+      ],
+    })
+    .outro({ chapter: "Start", title: "Now it's your turn!", next: "Install sind", say: { id: "outro", gestures: { turn: "thumbs-up" } } })
+    .done({ tail: 3 });
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

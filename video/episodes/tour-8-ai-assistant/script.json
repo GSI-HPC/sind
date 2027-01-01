@@ -1,0 +1,11 @@
+{ "lines": [
+ {"id": "intro", "text": "Hi, I'm Sindy! In this part of the tour, an AI assistant uses sind. We ask a question, and it creates a cluster to find the answer."},
+ {"id": "mcp", "text": "The assistant can use sind like you do. One command connects them, here for Claude Code. Then it sees the commands of sind as tools."},
+ {"id": "ask", "text": "Now ask in your own words. For example: does this job script run on Slurm twenty-five eleven?"},
+ {"id": "pick", "text": "The assistant picks the tools that it needs. First, it creates a cluster with that version."},
+ {"id": "job", "text": "Then it submits the job, and waits until it ends. After that, it looks at the job history for the result."},
+ {"id": "yes", "text": "At the end, it deletes the cluster again, and answers your question."},
+ {"id": "look", "text": "sind marks each tool. Some only look: at the status, the nodes, the logs, or your machine with sind doctor."},
+ {"id": "change", "text": "Others change something. They create, delete, reboot, or run a command. So your assistant can ask you first."},
+ {"id": "outro", "text": "That was the tour. And now, it's your turn!"}
+] }

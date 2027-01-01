@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"captions","type":"boolean","label":"Burned-in captions","default":true}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>sind tour: Break things</title>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/avatars.js"></script>
+<script src="assets/voice/lines.js"></script>
+<link rel="stylesheet" href="vendor/avatars.css" />
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("vendor/fonts/inter-400.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("vendor/fonts/inter-600.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700 800; src: url("vendor/fonts/inter-800.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("vendor/fonts/jetbrains-mono-400.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("vendor/fonts/jetbrains-mono-700.woff2") format("woff2"); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080"></div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  const W = [0, 1, 2, 3];
+  Episode.create({ tl, id: "tour-3-break-things", title: "Break things", series: "sind tour" })
+    .intro({ chapter: "Hello", kicker: "sind tour, part 3", title: "Break things", say: { id: "intro", mood: "excited" } })
+    .diagram({
+      chapter: "Four ways to fail", title: "sind power", shot: "mini",
+      say: { id: "ways", mood: "smug", read: 1.2 },
+      grid: [2, 2], nodeWidth: 520,
+      nodes: [
+        { id: "freeze", title: "freeze", text: "it hangs", icon: "lock", accent: true, pos: [0, 0], at: "ways:hang" },
+        { id: "cut", title: "cut", text: "power loss", icon: "warn", pos: [1, 0], at: "ways:lose" },
+        { id: "down", title: "shutdown", text: "clean stop", icon: "check", pos: [0, 1], at: "ways:shut" },
+        { id: "reboot", title: "reboot", text: "and back", icon: "gear", pos: [1, 1], at: "ways:reboot" },
+      ],
+    })
+    .effect({
+      chapter: "A node hangs", title: "Freeze worker-2",
+      say: [{ id: "freeze", mood: "smug", gap: 1 }, { id: "star", mood: "concerned" }, { id: "means", read: 1.5, mood: "neutral" }, { id: "thaw", read: 1.5, mood: "neutral", cues: { back: "joy" } }],
+      recording: "freeze",
+      steps: [{ run: 0, at: "freeze:Freeze" }, { run: 1, at: "star:Slurm-0.9" }, { mark: "idle*", at: "star:star" }, { run: 2, at: "thaw:Unfreeze" }],
+      grid: [2, 3],
+      nodes: [0, 1, 2, 3, 4, 5].map((id) => ({ id: `worker-${id}`, title: `worker-${id}`, text: "idle", icon: "server", pos: [id % 2, Math.floor(id / 2)] })),
+      changes: [
+        { on: "worker-2", state: "info", text: "frozen", icon: "lock", at: "freeze:two+0.5", cause: true, point: true, until: "star:star" },
+        { on: "worker-2", state: "danger", text: "idle*, no answer", icon: "warn", at: "star:star", until: "thaw:back" },
+        { on: "worker-2", state: "ok", at: "thaw:back" },
+      ],
+    })
+    .browser({
+      chapter: "Read the logs", capture: "logs", wide: true,
+      say: [{ id: "logs", mood: "thinking", read: 1.5 }, { id: "follow", mood: "neutral", gap: 1 }, { id: "red", mood: "neutral", read: 1.8 }],
+      steps: [{ zoom: "cmd", at: "logs:sind-0.4", scale: 1.22 }, { zoom: false, at: "follow:In#0-0.4" }, { point: "follow", at: "follow:Follow" }, { zoom: "log", at: "red:The#0-0.4", scale: 1.22 }],
+    })
+    .talk({
+      chapter: "The controller fails", kicker: "Now the big one", title: "Cut the controller", sub: "This cluster has a backup controller.",
+      say: { id: "big", gap: 1, mood: "excited", gestures: { controller: { name: "point", at: ".headline" } } },
+    })
+    .canvas({
+      label: "The controller fails",
+      say: [{ id: "ha", mood: "neutral", cues: { cut: "surprised" }, read: 1.8 }, { id: "takeover", mood: "concerned", cues: { takes: "joy" }, read: 1.5 }],
+      nodes: [
+        { id: "shell", pos: [-860, 0], size: [760, 260], terminal: { recording: "cut", steps: [{ run: 0, at: "ha:cut-0.5" }] } },
+        { id: "c1", title: "controller", text: "primary, in control", icon: "gear", pos: [0, -190], size: [440, 130] },
+        { id: "c2", title: "controller-backup", text: "waits", icon: "gear", pos: [0, 190], size: [440, 130] },
+        { id: "st", title: "shared state", text: "jobs and nodes", icon: "disk", pos: [560, -190], size: [380, 130] },
+        { id: "w", title: "worker-0", text: "slurmd", icon: "server", pos: [560, 190], size: [380, 130] },
+      ],
+      edges: [{ from: "c1", to: "st", id: "e1" }, { from: "c1", to: "w", id: "e2" }, { from: "shell", to: "c1", at: "ha:cut", accent: true }, { from: "c2", to: "st", accent: true, at: "takeover:reads" }, { from: "c2", to: "w", accent: true, at: "takeover:takes" }],
+      changes: [
+        { on: "c1", state: "accent", at: "ha:primary", until: "ha:cut" },
+        { on: "c1", state: "danger", text: "stopped", icon: "warn", at: "ha:cut+0.5", point: true },
+        { on: "e1", state: "off", at: "ha:cut+0.6" }, { on: "e2", state: "off", at: "ha:cut+0.6" },
+        { on: "c2", state: "warn", text: "no answer from the primary", at: "takeover:seconds", until: "takeover:takes" },
+        { on: "c2", state: "ok", text: "in control", at: "takeover:takes", point: true },
+      ],
+      camera: [{ to: ["c1", "c2", "st", "w"] }, { to: "all", at: "ha:cut-1.1" }, { to: ["c1", "c2", "st", "w"], at: "takeover:After-0.2" }],
+    })
+    .browser({
+      chapter: "What needs you", capture: "needs", wide: true,
+      say: [{ id: "ui", mood: "neutral", gap: 1 }, { id: "says", mood: "neutral", read: 1.8 }, { id: "fix", mood: "happy", read: 1.5 }],
+      steps: [{ lens: "node", at: "says:It-0.3", until: "fix:Press-0.3" }, { point: "start", at: "fix:Press" }],
+    })
+    .outro({ chapter: "Next", title: "See you there!", next: "Part 4: Slurm services", say: { id: "outro", gestures: { there: "thumbs-up" } } })
+    .done({ tail: 3 });
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

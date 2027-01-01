@@ -1,0 +1,14 @@
+{
+  "title": "submitter.dev",
+  "cols": 100,
+  "rows": 26,
+  "prompt": "[root@submitter data]# ",
+  "setup": [
+    "cd ~/sind-demo",
+    "sind enter dev",
+    "set +o emacs +o vi; stty -echo; PROMPT_COMMAND="
+  ],
+  "steps": [
+    { "run": "sbatch --array=1-8 job.sh" }
+  ]
+}

@@ -1,0 +1,14 @@
+{ "lines": [
+ {"id": "intro", "text": "Hi, I'm Sindy! In this part of the tour, we look at automation: clusters in CI, clusters next to Kubernetes, and logs that a program can read."},
+ {"id": "ci", "text": "In GitHub Actions, one step installs sind, and creates the cluster from your file."},
+ {"id": "test", "text": "Then your tests run, on real Slurm, for every change."},
+ {"id": "realm", "text": "Do many jobs share one machine? Give each job its own realm. Then the same names don't clash, and all stays apart."},
+ {"id": "see", "text": "In the realm ci, there is one cluster, with two nodes: a controller and a worker."},
+ {"id": "mine", "text": "Without that realm, you see two others: dev, with eight nodes, and a small one, with two controllers."},
+ {"id": "log", "text": "In a CI log, a progress bar doesn't help. So sind can also write plain lines, each with the time since the start."},
+ {"id": "says", "text": "The arrow means that a step starts, or that it waits, here for up to five minutes. The check mark means that it's done. So both nodes are up after two seconds."},
+ {"id": "json", "text": "It also writes every step as JSON."},
+ {"id": "scripts", "text": "So your scripts can read the name of each step, and its status. Here, all five are okay."},
+ {"id": "kind", "text": "Do you also use Kubernetes? With kind, one command lets your pods reach the Slurm nodes."},
+ {"id": "outro", "text": "Last stop: we ask an AI assistant. See you there!"}
+] }

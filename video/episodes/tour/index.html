@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"captions","type":"boolean","label":"Burned-in captions","default":true}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>sind tour: Meet sind: a cluster you can break</title>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/avatars.js"></script>
+<script src="assets/voice/lines.js"></script>
+<link rel="stylesheet" href="vendor/avatars.css" />
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("vendor/fonts/inter-400.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("vendor/fonts/inter-600.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700 800; src: url("vendor/fonts/inter-800.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("vendor/fonts/jetbrains-mono-400.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("vendor/fonts/jetbrains-mono-700.woff2") format("woff2"); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080"></div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  const JOBS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const COST = [["n", "nodes", "server", "nodes"], ["f", "network", "network", "network"], ["s", "storage", "db", "storage"], ["p", "power", "power", "power"], ["c", "cooling", "cooling", "cooling"]];
+  const jobs = (o) => JOBS.map((n) => ({ id: `j${n}`, title: "job", icon: "job", in: "big", size: [180, 84], ...o }));
+  const twin = (id, title, text, y, node, item, icon, d) => ({
+    node: { id, title, text, place: true, pos: [1080, y], size: [960, 150], at: `twin:twins+${d}` },
+    items: [["c", "controller"], ["w", node], ["x", item]].map(([k, name], slot) => ({
+      id: `${id}-${k}`, title: name, in: id, slot, size: [280, 84], at: `twin:twins+${(d + 0.3 + slot * 0.15).toFixed(2)}`,
+    })),
+  });
+  const TWINS = [
+    twin("ta", "Admin", "configuration", -375, "worker", "Ansible run", "gear", 0),
+    twin("tu", "User", "application", -125, "worker", "MPI job", "job", 0.2),
+    twin("td", "Tool developer", "Slurm API", 125, "api", "API call", "globe", 0.4),
+    twin("ts", "New user", "try and break", 375, "worker", "exercise", "user", 0.6),
+  ];
+  Episode.create({ tl, id: "tour", title: "Meet sind: a cluster you can break", series: "sind tour" })
+    .intro({ chapter: "Meet sind", kicker: "The sind tour", title: "A cluster you can break", say: "intro" })
+    .canvas({
+      chapter: "The production cluster",
+      say: [
+        { id: "one", mood: "neutral", cues: { bad: "concerned" }, gap: 1 },
+        { id: "admin", mood: "neutral", cues: { mistake: "concerned" } },
+        { id: "user", mood: "neutral", cues: { waits: "sleepy" } },
+        { id: "tool", mood: "neutral", cues: { risk: "concerned" } },
+        { id: "newuser", mood: "neutral", cues: { please: "surprised" } },
+      ],
+      nodes: [
+        { id: "big", title: "The production cluster", text: "shared by everybody", place: true, pos: [0, 0], size: [860, 370] },
+        { id: "admin", title: "Admin", text: "configuration management", icon: "gear", pos: [-960, 0], size: [500, 120], at: "admin:admin-0.3" },
+        { id: "queue", title: "Queue", place: true, pos: [760, 0], size: [320, 370], at: "user:user-0.4" },
+        { id: "user", title: "User", text: "batch jobs and MPI", icon: "user", pos: [1320, 0], size: [420, 120], at: "user:user-0.3" },
+        { id: "tool", title: "Tool developer", text: "Slurm API", icon: "terminal", pos: [0, -440], size: [430, 120], at: "tool:tool-0.3" },
+        { id: "newuser", title: "New user", text: "learns Slurm", icon: "user", pos: [0, 440], size: [400, 120], at: "newuser:new-0.3" },
+      ],
+      edges: [
+        { from: "queue", to: "big", at: "user:user" },
+        { from: "user", to: "queue", at: "user:app" },
+        { from: "tool", to: "big", dashed: true, at: "tool:API" },
+        { from: "newuser", to: "big", dashed: true, at: "newuser:breaking" },
+      ],
+      items: [
+        ...jobs({}).map((o, n) => ({ ...o, at: `one:production+${(n * 0.04).toFixed(2)}` })),
+        ...[1, 2].map((n) => ({ id: `q${n}`, title: "job", icon: "job", in: "queue", size: [180, 84], at: "user:user" })),
+        { id: "mine", title: "my app", in: "user", size: [220, 84], at: "user:app" },
+      ],
+      moves: [{ item: "mine", to: "queue", at: "user:batch" }],
+      changes: [
+        { on: "big", state: "accent", text: "busy", at: "one:busy", until: "one:shared" },
+        { on: "j6", state: "warn", title: "test", icon: "warn", at: "one:bad", until: "admin:An#0" },
+        ...[2, 5, 7, 10, 1, 3, 9, 11].map((n, i) => ({ on: `j${n}`, state: "danger", at: `one:harm+${(i * 0.12).toFixed(2)}`, until: "admin:An#0" })),
+        { on: "big", state: "danger", at: "admin:mistake", until: "user:A#0", cause: "admin" },
+        ...JOBS.map((n) => ({ on: `j${n}`, state: "danger", at: `admin:all+${(n * 0.03).toFixed(2)}`, until: "user:A#0" })),
+        { on: "mine", state: "warn", text: "waits", at: "user:waits" },
+        { on: "tool", state: "warn", text: "too risky", icon: "warn", at: "tool:risk" },
+        { on: "newuser", state: "warn", text: "not here!", icon: "warn", at: "newuser:please" },
+      ],
+      camera: [
+        { to: "big" },
+        { to: ["admin", "big"], at: "admin:admin-0.5", chapter: "The admin" },
+        { to: ["big", "queue", "user"], at: "user:user-0.6", chapter: "The user" },
+        { to: ["tool", "big"], at: "tool:tool-0.8", chapter: "The tool developer" },
+        { to: ["big", "newuser"], at: "newuser:new-0.7", chapter: "The new user" },
+      ],
+    })
+    .canvas({
+      chapter: "The test cluster",
+      say: [
+        { id: "test", mood: "neutral", cues: { waits: "sleepy" } },
+        { id: "hw", mood: "neutral", cues: { But: "happy" }, read: 1.2 },
+      ],
+      nodes: [
+        { id: "test", title: "The test cluster", text: "one setup at a time", place: true, pos: [0, 0], size: [640, 400], at: "test:test#0-0.3" },
+        { id: "wait", title: "Tests", text: "wait for it", place: true, pos: [860, 0], size: [560, 400], at: "test:But" },
+      ],
+      edges: [{ from: "wait", to: "test", at: "test:one" }],
+      items: [
+        { id: "a", title: "new config", icon: "gear", in: "test", size: [430, 96], at: "test:test#0+0.4" },
+        { id: "b", title: "next Slurm", icon: "nodes", in: "wait", size: [430, 96], at: "test:one" },
+        { id: "c", title: "MPI stack", icon: "job", in: "wait", size: [430, 96], at: "test:one+0.2" },
+        { id: "d", title: "my tool", icon: "terminal", in: "wait", size: [430, 96], at: "test:one+0.4" },
+        { id: "drv", title: "drivers", icon: "server", in: "test", size: [430, 96], at: "hw:Drivers" },
+        { id: "spd", title: "speed", icon: "power", in: "test", size: [430, 96], at: "hw:speed" },
+      ],
+      changes: [
+        { on: "a", state: "accent", at: "test:one", until: "test:slow" },
+        { on: "a", state: "warn", title: "set up again", at: "test:slow", until: "hw:Drivers" },
+        ...["b", "c", "d"].map((id, n) => ({ on: id, state: "warn", at: `test:waits+${(n * 0.1).toFixed(2)}`, until: "hw:But" })),
+        { on: "drv", state: "ok", at: "hw:Drivers+0.5" },
+        { on: "spd", state: "ok", at: "hw:speed+0.5" },
+        { on: "wait", state: "accent", text: "no hardware needed", at: "hw:most" },
+        ...["b", "c", "d"].map((id, n) => ({ on: id, state: "info", at: `hw:most+${(0.2 + n * 0.1).toFixed(2)}` })),
+      ],
+      camera: [{ to: "test" }, { to: ["test", "wait"], at: "test:But-0.4" }, { to: "test", at: "hw:Drivers-0.4" }, { to: ["test", "wait"], at: "hw:But-0.4" }],
+    })
+    .talk({
+      chapter: "Minutes, not years",
+      kicker: "What most tests need",
+      title: "A cluster for minutes, not for years",
+      sub: "The test cluster stays for the hardware.",
+      say: { id: "need", read: 1.8, mood: "determined", cues: { minutes: "excited" }, gestures: { "cluster#0": { name: "present", at: ".headline" } } },
+    })
+    .canvas({
+      chapter: "A local twin",
+      say: [{ id: "twin", mood: "happy", read: 1.6 }, { id: "fresh", mood: "surprised", cues: { Make: "smug" }, read: 1.5 }],
+      nodes: [
+        { id: "big", title: "The production cluster", text: "keeps running", place: true, pos: [0, -230], size: [860, 370] },
+        { id: "test", title: "The test cluster", text: "hardware tests", place: true, pos: [0, 330], size: [860, 160] },
+        ...TWINS.map((t) => t.node),
+      ],
+      items: [
+        ...jobs({}),
+        { id: "drv", title: "drivers", icon: "server", in: "test", size: [360, 96] },
+        { id: "spd", title: "speed", icon: "power", in: "test", size: [360, 96] },
+        ...TWINS.flatMap((t) => t.items),
+      ],
+      changes: [
+        { on: "ta-x", state: "ok", at: "twin:each" },
+        { on: "tu-x", state: "ok", at: "twin:setup" },
+        { on: "td-x", state: "ok", at: "twin:side#0" },
+        { on: "ts-c", state: "danger", at: "fresh:Break" },
+        { on: "ts-w", state: "danger", at: "fresh:Break+0.1" },
+        { on: "ts", state: "danger", text: "broken", at: "fresh:Break", until: "fresh:Make" },
+        { on: "ts", state: "ok", text: "new", at: "fresh:Make", point: true },
+        { on: "ts-c", state: "ok", at: "fresh:Make+0.2" },
+        { on: "ts-w", state: "ok", at: "fresh:Make+0.3" },
+        { on: "ts-x", state: "ok", at: "fresh:new" },
+      ],
+      camera: [{ to: ["big", "test"] }, { to: "all", at: "twin:builds" }, { to: ["ta", "tu", "td", "ts"], at: "twin:Real-0.3" }],
+    })
+    .sequence({
+      chapter: "CI",
+      title: "CI: a robot tests every change",
+      say: [{ id: "ci1", mood: "neutral" }, { id: "ci2", mood: "neutral", cues: { twin: "joy" }, read: 1.4 }],
+      actors: [
+        { id: "you", title: "You", text: "change a file", at: "ci1:there" },
+        { id: "ci", title: "CI", text: "the robot", accent: true, at: "ci1:continuous" },
+        { id: "cl", title: "Twin", text: "new each time", at: "ci2:fresh" },
+      ],
+      messages: [
+        { from: "you", to: "ci", text: "a change", at: "ci1:tests" },
+        { from: "ci", to: "cl", text: "create", at: "ci2:fresh+0.4" },
+        { from: "ci", to: "cl", text: "run the tests", at: "ci2:just" },
+        { from: "cl", to: "ci", text: "passed", reply: true, at: "ci2:minutes" },
+        { from: "ci", to: "cl", text: "delete", at: "ci2:keep" },
+        { from: "ci", to: "you", text: "safe to use", reply: true, at: "ci2:twin", point: true },
+      ],
+    })
+    .compare({
+      chapter: "Node",
+      title: "A node is a container",
+      say: { id: "node", mood: "neutral", cues: { real: "smug" }, gap: 1 },
+      columns: [
+        { title: "In production", code: false, icon: "server", at: "node:So", rows: [{ text: "a machine", at: "node:Every" }, { text: "boots systemd", at: "node:boots" }, { text: "runs slurmd, munge, sshd", at: "node:runs" }] },
+        { title: "In sind", code: false, icon: "docker", accent: true, at: "node:how", rows: [{ text: "a container", at: "node:container" }, { text: "boots systemd", at: "node:boots+0.2" }, { text: "runs slurmd, munge, sshd", at: "node:runs+0.2" }] },
+      ],
+    })
+    .diagram({
+      chapter: "Cluster",
+      title: "Pick your nodes",
+      shot: "mini",
+      say: { id: "roles", mood: "happy", read: 1.4 },
+      grid: [3, 3],
+      nodeWidth: 360,
+      nodes: [
+        { id: "controller", title: "controller", text: "slurmctld", icon: "gear", accent: true, pos: [1, 1], at: "roles:controller" },
+        { id: "w0", title: "worker-0", text: "slurmd", icon: "server", pos: [2, 0.4], at: "roles:workers" },
+        { id: "w1", title: "worker-1", text: "slurmd", icon: "server", pos: [2, 1.6], at: "roles:workers+0.2" },
+        { id: "submitter", title: "submitter", text: "login node", icon: "terminal", pos: [0, 0], at: "roles:submitter" },
+        { id: "db", title: "db", text: "accounting", icon: "db", pos: [0, 1], at: "roles:database" },
+        { id: "api", title: "api", text: "REST API", icon: "globe", pos: [0, 2], at: "roles:REST" },
+      ],
+      edges: [
+        { from: "controller", to: "w0", at: "roles:workers+0.4" }, { from: "controller", to: "w1", at: "roles:workers+0.5" },
+        { from: "submitter", to: "controller", at: "roles:submitter+0.4" }, { from: "controller", to: "db", at: "roles:database+0.4" }, { from: "api", to: "controller", at: "roles:REST+0.4" },
+      ],
+    })
+    .diagram({
+      chapter: "Mesh and realm",
+      title: "Many clusters, side by side",
+      shot: "mini",
+      say: { id: "mesh", mood: "neutral", cues: { apart: "smug" }, read: 1.8 },
+      grid: [4, 2],
+      nodeWidth: 330,
+      nodes: [
+        { id: "dev", title: "cluster dev", text: "worker-0.dev", code: true, icon: "nodes", pos: [0, 0], at: "mesh:A#0-0.5" },
+        { id: "test", title: "cluster test", text: "worker-0.test", code: true, icon: "nodes", pos: [0, 1], at: "mesh:A#0-0.4" },
+        { id: "m1", title: "mesh", text: "names and SSH", icon: "network", accent: true, pos: [1.05, 0.5], at: "mesh:mesh", point: true },
+        { id: "pr", title: "cluster dev", text: "worker-0.dev", code: true, icon: "nodes", pos: [2.6, 0], at: "mesh:apart" },
+        { id: "m2", title: "mesh", text: "names and SSH", icon: "network", accent: true, pos: [2.6, 1], at: "mesh:apart+0.15" },
+      ],
+      groups: [
+        { id: "r1", label: "realm sind", around: ["dev", "test", "m1"], at: "mesh:realm", accent: true },
+        { id: "r2", label: "realm ci", around: ["pr", "m2"], at: "mesh:apart+0.3" },
+      ],
+      edges: [{ from: "dev", to: "m1", at: "mesh:connects" }, { from: "test", to: "m1", at: "mesh:connects+0.2" }, { from: "pr", to: "m2", at: "mesh:apart+0.4" }],
+    })
+    .gallery({
+      chapter: "The next parts", title: "Continue the tour", shot: "mini",
+      say: { id: "tease", mood: "happy", read: 1.5, cues: { break: "smug", watch: "joy" } },
+      items: [
+        { id: "first", src: "covers/1.jpg", title: "Your first cluster", at: "tease:create" },
+        { id: "nodes", src: "covers/2.jpg", title: "Reach your nodes", at: "tease:reach" },
+        { id: "break", src: "covers/3.jpg", title: "Break things", at: "tease:break" },
+        { id: "services", src: "covers/4.jpg", title: "Slurm services", at: "tease:services" },
+        { id: "setup", src: "covers/5.jpg", title: "Your own setup", at: "tease:shape" },
+        { id: "webui", src: "covers/6.jpg", title: "The web UI", at: "tease:watch" },
+        { id: "auto", src: "covers/7.jpg", title: "Automate", at: "tease:CI" },
+        { id: "assist", src: "covers/8.jpg", title: "With an AI assistant", at: "tease:ask" },
+      ],
+    })
+    .outro({ chapter: "Start", next: "Part 1: Your first cluster", title: "See you there!", say: { id: "outro", gestures: { there: "thumbs-up" } } })
+    .done({ tail: 3 });
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

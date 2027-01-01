@@ -1,0 +1,12 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 96,
+  "rows": 13,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "SIND_REALM=ci sind create cluster lab --progress plain --progress-log lab.jsonl", "timeout": 600 }
+  ]
+}

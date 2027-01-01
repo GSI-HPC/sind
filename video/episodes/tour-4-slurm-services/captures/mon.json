@@ -1,0 +1,16 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/monitoring" },
+    { "wait": 800 },
+    { "shot": "mon", "marks": { "open": "a[aria-label=\"Open grafana in a new tab\"]" } },
+    { "goto": "http://grafana.sind.sind:3000/d/sind-slurm-cluster?var-realm=sind&var-cluster=dev&from=now-5m&to=now&kiosk&theme=dark" },
+    { "wait": 8000 },
+    { "shot": "graf" },
+    { "goto": "http://grafana.sind.sind:3000/d/sind-nodes?var-realm=sind&var-cluster=dev&from=now-5m&to=now&kiosk&theme=dark" },
+    { "wait": 8000 },
+    { "shot": "graf2" }
+  ]
+}

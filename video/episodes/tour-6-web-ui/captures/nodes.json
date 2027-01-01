@@ -1,0 +1,15 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/clusters/sind/dev?tab=nodes" },
+    { "wait": 800 },
+    { "shot": "plain" },
+    { "click": "input[data-pg-sel=\"worker-1\"]" },
+    { "click": "input[data-pg-sel=\"worker-2\"]" },
+    { "click": "input[data-pg-sel=\"worker-3\"]" },
+    { "wait": 800 },
+    { "shot": "ticked", "marks": { "bar": "[data-pg-selbar]" } }
+  ]
+}

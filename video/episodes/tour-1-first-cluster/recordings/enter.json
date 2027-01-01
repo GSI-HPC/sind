@@ -1,0 +1,14 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 70,
+  "rows": 11,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "sind enter dev", "wait": "# $" },
+    { "hidden": "set +o emacs +o vi; stty -echo; PROMPT_COMMAND=", "wait": "# $" },
+    { "run": "sinfo", "wait": "# $" }
+  ]
+}
