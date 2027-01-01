@@ -338,6 +338,19 @@ func TestValidate_DataMountPath(t *testing.T) {
 		{name: "home without users", mountPath: "/home"},
 		{name: "home with users", mountPath: "/home", cluster: func(c *Cluster) { c.Users = []User{{Name: "alice"}} },
 			wantErr: "storage.dataStorage.mountPath /home is where the nodes mount the users' home directories"},
+		{name: "home of a user", mountPath: "/home/alice/", cluster: func(c *Cluster) { c.Users = []User{{Name: "alice"}} },
+			wantErr: `storage.dataStorage.mountPath /home/alice/ is in the home directory of user "alice"`},
+		{name: "below the home of the second user, hostPath", mountPath: "/home/bob/src/x", cluster: func(c *Cluster) {
+			c.Users = []User{{Name: "alice"}, {Name: "bob"}}
+			c.Storage.DataStorage.Type = StorageHostPath
+			c.Storage.DataStorage.HostPath = "/srv/x"
+		}, wantErr: `is in the home directory of user "bob"`},
+		{name: "volume in the home of a user", mountPath: "/home/alice/data", cluster: func(c *Cluster) {
+			c.Users = []User{{Name: "alice"}}
+			c.Storage.DataStorage.Type = StorageVolume
+		}},
+		{name: "home of nobody", mountPath: "/home/alice2", cluster: func(c *Cluster) { c.Users = []User{{Name: "alice"}} }},
+		{name: "home of a user without users", mountPath: "/home/alice"},
 		{name: "cvmfs without storage.cvmfs", mountPath: "/cvmfs"},
 		{name: "cvmfs", mountPath: "/cvmfs", cluster: func(c *Cluster) { c.Storage.CVMFS = true }, wantErr: "is where the nodes mount CVMFS"},
 		{name: "state without a backup controller", mountPath: "/var/spool/slurmctld"},
