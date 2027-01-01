@@ -1,7 +1,19 @@
 version: 2
+# One weekly pull request to next with every version update of the Go
+# modules and the GitHub Actions (multi-ecosystem group `deps`). The
+# target branch can only be set on the group.
+multi-ecosystem-groups:
+  deps:
+    target-branch: next
+    schedule:
+      interval: weekly
+
 # cooldown: a version update waits until the release is 7 days old, so that
 # a release that its registry takes back in its first days is not proposed.
 # Security updates do not wait.
+#
+# The npm packages of video/ are left out: its only direct dependency,
+# avatars, is a git dependency that is updated by hand (video/README.md).
 updates:
   # The Hextra theme in docs/go.mod is left out: Dependabot runs
   # `go mod tidy`, which drops the requirement of a Hugo module, as no Go
@@ -10,24 +22,19 @@ updates:
     directories:
       - /
       - /tools/screenshots
-    target-branch: next
-    schedule:
-      interval: weekly
+    multi-ecosystem-group: deps
+    patterns: ["*"]
     cooldown:
       default-days: 7
+    ignore:
+      # pflag 1.1.0 writes [=true|false] after every bool flag in help;
+      # the next release shows it only for a flag that defaults to true.
+      - dependency-name: github.com/spf13/pflag
+        versions: ["1.1.0"]
 
   - package-ecosystem: github-actions
     directory: /
-    target-branch: next
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-
-  - package-ecosystem: npm
-    directory: /video
-    target-branch: next
-    schedule:
-      interval: weekly
+    multi-ecosystem-group: deps
+    patterns: ["*"]
     cooldown:
       default-days: 7
