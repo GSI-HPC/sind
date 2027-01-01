@@ -24,7 +24,8 @@ import (
 // For managed nodes (those present in sind-nodes.conf), the flow is:
 //  1. Read sind-nodes.conf through the controller, which has to run
 //  2. Update sind-nodes.conf to remove the node definitions and
-//     reconfigure slurmctld
+//     reconfigure slurmctld (with a backup controller, see
+//     prepareFailover)
 //  3. Deregister DNS + known_hosts
 //  4. Stop + remove containers
 //  5. On a monitored cluster, sync the monitoring stack and remove the
@@ -138,6 +139,9 @@ func WorkerRemove(ctx context.Context, client *docker.Client, meshMgr *mesh.Mana
 	if updateConf {
 		sctx, end := startStep(ctx, "slurm")
 		err = removeNodesConf(sctx, client, controller.Name, nodesConf, shortNames)
+		if err == nil {
+			prepareFailover(sctx, client, meshMgr, clusterName, containers)
+		}
 		end(err)
 		if err != nil {
 			return err

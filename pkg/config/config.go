@@ -136,7 +136,11 @@ func (d DataStorage) validate() error {
 
 // validateDataMountPath checks that the data storage's mountPath is not a
 // path where every node already has a mount, such as /etc/slurm or /tmp:
-// Docker refuses a container with two mounts at one path.
+// Docker refuses a container with two mounts at one path. Nor may a host
+// directory be mounted at or below the home of one of the cluster's users:
+// sind creates the homes from /etc/skel, which would replace files of that
+// directory and change their owner. Without a type the data is a host
+// directory too, as the default of sind create cluster --data is.
 func (c *Cluster) validateDataMountPath() error {
 	if c.Storage.DataStorage.MountPath == "" {
 		return nil
@@ -158,6 +162,14 @@ func (c *Cluster) validateDataMountPath() error {
 	} {
 		if m.used && mountPath == m.path {
 			return fmt.Errorf("storage.dataStorage.mountPath %s is where the nodes mount %s", c.Storage.DataStorage.MountPath, m.what)
+		}
+	}
+	if c.Storage.DataStorage.Type == StorageVolume {
+		return nil
+	}
+	for _, u := range c.Users {
+		if home := "/home/" + u.Name; mountPath == home || strings.HasPrefix(mountPath, home+"/") {
+			return fmt.Errorf("storage.dataStorage.mountPath %s is in the home directory of user %q, which sind creates: it would change the files of the host directory; use another path, or type %q", c.Storage.DataStorage.MountPath, u.Name, StorageVolume)
 		}
 	}
 	return nil

@@ -347,12 +347,23 @@ slurm:
 	require.NoError(t, err)
 	waitInControl(t, c, realm, clusterName, "controller")
 
+	// A change of the workers before the outage: the backup has to take
+	// over with the nodes of the changed sind-nodes.conf.
+	changed, err := WorkerAdd(ctx, c, meshMgr, WorkerAddOptions{ClusterName: clusterName, Count: 2, Interval: probeInterval})
+	require.NoError(t, err)
+	require.Len(t, changed, 2)
+	require.NoError(t, WorkerRemove(ctx, c, meshMgr, clusterName, []string{changed[0].ShortName()}))
+
 	// Outage: the backup takes over after SlurmctldTimeout.
 	require.NoError(t, PowerCut(ctx, c, realm, clusterName, []string{"controller"}))
 	waitInControl(t, c, realm, clusterName, ControllerBackupShortName)
 	out, err = c.Exec(ctx, worker, "squeue", "-h", "-j", jobID, "-o", "%i")
 	require.NoError(t, err)
 	assert.Equal(t, jobID, strings.TrimSpace(out))
+
+	out, err = c.Exec(ctx, backup, "sinfo", "-h", "-N", "-o", "%N")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"worker-0", changed[1].ShortName()}, strings.Fields(out), "the nodes after the takeover")
 
 	// Managed worker add goes through the backup while the primary is down.
 	added, err := WorkerAdd(ctx, c, meshMgr, WorkerAddOptions{ClusterName: clusterName, Count: 1, Interval: probeInterval})
@@ -369,6 +380,64 @@ slurm:
 	// The new worker may have taken the primary's old address: the mesh
 	// DNS record follows the address the primary has now.
 	assertDNSRecord(t, c, meshMgr, clusterName, "controller")
+
+	t.Logf("docker I/O:\n%s", rec.Dump())
+}
+
+// TestPowerOnNewAddresses powers two workers off and on in the other order,
+// which makes Docker give them other addresses, and runs a batch job on
+// each: slurmctld has to send it to the node's new address. A job that lands
+// on the wrong node never leaves the queue.
+func TestPowerOnNewAddresses(t *testing.T) {
+	t.Parallel()
+	c, rec := testutil.NewClient(t)
+	ctx := t.Context()
+
+	clusterName := "it-addr"
+	meshMgr, realm := testMesh(ctx, t, c, clusterName, clusterName)
+	cfg := testConfig(t, clusterName, `
+nodes:
+  - controller
+  - worker: 2
+`)
+	require.NoError(t, Create(ctx, c, meshMgr, cfg, CreateOptions{Interval: probeInterval}))
+
+	controller := ContainerName(realm, clusterName, "controller")
+	workers := []string{"worker-0", "worker-1"}
+	addresses := func() (ips []string) {
+		for _, w := range workers {
+			info, err := c.InspectContainer(ctx, ContainerName(realm, clusterName, w))
+			require.NoError(t, err)
+			ips = append(ips, info.IPs[NetworkName(realm, clusterName)])
+		}
+		return ips
+	}
+
+	// slurmctld keeps the address of a node once it has sent it a job.
+	_, err := c.Exec(ctx, controller, "srun", "-N2", "true")
+	require.NoError(t, err)
+	before := addresses()
+
+	require.NoError(t, PowerShutdown(ctx, c, realm, clusterName, workers))
+	for _, w := range []string{"worker-1", "worker-0"} {
+		require.NoError(t, PowerOn(ctx, c, meshMgr, clusterName, []string{w}))
+	}
+	require.NoError(t, WaitNodes(ctx, c, realm, clusterName, workers, WaitOptions{Wait: 2 * time.Minute, Interval: probeInterval}))
+	t.Logf("addresses before %v, after %v", before, addresses())
+
+	for _, w := range workers {
+		_, err := c.Exec(ctx, controller, "sbatch", "-w", w, "-o", "/tmp/out", "--wrap", "hostname")
+		require.NoError(t, err)
+	}
+	assert.Eventually(t, func() bool {
+		out, err := c.Exec(ctx, controller, "squeue", "-h")
+		return err == nil && strings.TrimSpace(out) == ""
+	}, time.Minute, time.Second, "the jobs leave the queue")
+	for _, w := range workers {
+		out, err := c.Exec(ctx, ContainerName(realm, clusterName, w), "cat", "/tmp/out")
+		require.NoError(t, err)
+		assert.Equal(t, w, strings.TrimSpace(out))
+	}
 
 	t.Logf("docker I/O:\n%s", rec.Dump())
 }

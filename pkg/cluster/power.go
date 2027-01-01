@@ -61,8 +61,9 @@ func killer(client *docker.Client) func(context.Context, docker.ContainerName) e
 // the realm's mesh DNS and SSH relay if they are stopped, as after a host
 // reboot, and afterwards points the started nodes' mesh DNS records at their
 // addresses: Docker can give a node another address each time it starts.
-// It adds the host keys of started nodes that the relay's known_hosts
-// lacks (see addMissingHostKeys).
+// For the same reason it reconfigures slurmctld after managed workers
+// started (see readdressWorkers). It adds the host keys of started nodes
+// that the relay's known_hosts lacks (see addMissingHostKeys).
 // A stopped monitoring stack of the realm starts with the nodes; one that
 // cannot start or get ready fails the call when the cluster is monitored,
 // and is a warning (meshMgr.Warn) when it is not.
@@ -119,8 +120,9 @@ func powerRestart(ctx context.Context, client *docker.Client, meshMgr *mesh.Mana
 	return errors.Join(downErr, powerOn(ctx, client, meshMgr, clusterName, down))
 }
 
-// powerOn starts the realm's mesh if needed, then the given containers, and
-// re-registers the mesh DNS records of the ones that started. Last it
+// powerOn starts the realm's mesh if needed, then the given containers,
+// makes slurmctld resolve the started workers again (see readdressWorkers),
+// and re-registers the mesh DNS records of the ones that started. Last it
 // starts the realm's monitoring stack if it is stopped, and re-registers
 // its DNS names (see startMonitoring); container IDs stay the same, so
 // Alloy's configuration does too.
@@ -133,6 +135,7 @@ func powerOn(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager, 
 		return fmt.Errorf("starting mesh: %w", err)
 	}
 	started, startErr := forEachContainer(ctx, targets, "starting", client.StartContainer)
+	readdressWorkers(ctx, client, meshMgr, clusterName, started)
 	if !hasDNS {
 		return startErr
 	}

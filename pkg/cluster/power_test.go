@@ -191,7 +191,8 @@ func powerOnCall(t *testing.T, handle func(args []string, stdin string) (mock.Re
 			return mock.Result{Stdout: powerContainers()}
 		case args[0] == "inspect" && (args[1] == "sind-dns" || args[1] == "sind-ssh" || isStackContainer(args[1])):
 			return mock.Result{Stderr: testutil.NoSuchContainer(args[1]), Err: testutil.ExitCode1(t)}
-		case args[0] == "stop", args[0] == "kill", args[0] == "start":
+		case args[0] == "stop", args[0] == "kill", args[0] == "start",
+			strings.Join(args, " ") == "exec sind-dev-controller scontrol reconfigure":
 			return mock.Result{}
 		}
 		return mock.Result{Err: fmt.Errorf("unexpected call: %v", args)}
@@ -574,7 +575,7 @@ func TestPower_On_StartError(t *testing.T) {
 
 	require.ErrorContains(t, err, "starting sind-dev-worker-0")
 	assert.NotContains(t, err.Error(), "worker-1")
-	assert.Len(t, m.Calls, 1+2+2, "ps, two mesh inspects, both starts")
+	assert.Len(t, m.Calls, 1+2+2+2, "ps, two mesh inspects, both starts, ps and scontrol reconfigure for the started one")
 }
 
 // TestPower_On_NothingStarted covers a realm with mesh where no node
