@@ -82,7 +82,7 @@ Besides `sind.realm`, its labels name the command that holds it (`sind.lock.comm
 | `<realm>-journal`, directory `<cluster>/<node>` | `/var/log/journal` | rw | rw | rw | rw | rw (`monitoring` only) |
 | tmpfs | `/tmp` | configurable | configurable | configurable | configurable | configurable |
 | tmpfs | `/run` | exec,mode=755,size=64m | exec,mode=755,size=64m | exec,mode=755,size=64m | exec,mode=755,size=64m | exec,mode=755,size=64m |
-| tmpfs | `/run/lock` | — | — | — | — | — |
+| tmpfs | `/run/lock` | default options | default options | default options | default options | default options |
 | shm | `/dev/shm` | half the memory | half the memory | half the memory | half the memory | half the memory |
 
 Files in the tmpfs mounts and `/dev/shm` count against the node's `memory` limit, as do its services. Nodes get no swap: `--memory-swap` equals `--memory`.
