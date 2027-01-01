@@ -509,7 +509,10 @@ func usersDashboard() dashboard {
 // logsDashboard is the journal browser the other dashboards link into.
 func logsDashboard() dashboard {
 	stream := `{` + selNodes + `, unit=~"$unit", level=~"$level"}`
-	filter := ` |~ "(?i)$search"`
+	// The search text is literal: Grafana escapes it for a regular
+	// expression, and in backticks LogQL takes the backslashes and double
+	// quotes as they are.
+	filter := " |~ `(?i)${search:regex}`"
 	volume := series("Log volume", "short", 24,
 		query{expr: `sum by (level) (count_over_time(` + stream + filter + ` [$__auto]))`, legend: "{{level}}", loki: true})
 	volume.h = 6

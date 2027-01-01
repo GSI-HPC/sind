@@ -121,7 +121,7 @@ The dashboards are in the folder `sind`. Each one picks the realm and the cluste
 | Nodes | Each node's CPU, memory, processes and disk I/O next to what Slurm has allocated on it, and the use of each unit |
 | Service health | The Slurm daemons' probes as a node by service matrix, which controller is in control, and the errors and warnings in the logs |
 | Users and accounts | Running and pending jobs and allocated CPUs per user and per account, and the CPU and memory of each running job |
-| Logs | The journals of the cluster's nodes, filtered by node, unit, level and a search text |
+| Logs | The journals of the cluster's nodes, filtered by node, unit, level and a search text (plain text, any case) |
 
 The node panels link to the Logs dashboard for the same node. The dashboards refresh every 30 s, and at most every 15 s, the shortest scrape interval. They cannot be changed in place: save a copy to change one. Explore queries Prometheus and Loki directly, for example the slurmctld errors of cluster `dev`:
 
