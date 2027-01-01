@@ -56,7 +56,7 @@ Add your user to the docker group, then log in again (or run newgrp docker):
 sudo usermod -aG docker $USER
 ```
 
-A missing `docker` CLI and a daemon that is not running get their own hint. Every other command fails on such a host with one line that points here:
+A missing `docker` CLI and a daemon that is not running get their own hint. Every other command that needs Docker fails on such a host with one line that points here:
 
 ```console
 $ sind get cluster
@@ -604,7 +604,7 @@ Open **Mesh and DNS**. It shows the mesh network, the DNS and SSH containers, an
 
 Shows the realm's mesh infrastructure: network name, DNS container/IP/zone/image, and the SSH container/volume/image. Useful for external consumers that need to connect to sind networks without reimplementing the naming conventions. The DNS IP is pinned for as long as the mesh exists (see [Networking]({{< relref "/architecture/networking#after-a-host-reboot-or-a-docker-daemon-restart" >}})), so a DNS server outside sind, such as a [kind cluster]({{< relref "/guides/kind" >}})'s CoreDNS, can forward the `<realm>.sind` zone to it; it is `-` while the DNS container is stopped (`""` with `-o json`).
 
-If no mesh has been created yet, the command returns a friendly `no mesh found for realm "<name>"` error.
+If no mesh has been created yet, the command fails with `no mesh found for realm "<name>"`.
 
 ## CoreDNS stub zone
 
