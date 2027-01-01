@@ -10,7 +10,8 @@ Personal, uncommitted instructions belong in `CLAUDE.local.md` (gitignored).
 - Feature and fix PRs target `next`. `main` only moves at release, when the maintainer
   updates it from `next` and pushes a tag `vX.Y.Z`. The Release workflow builds and
   attests the binaries into a draft release (`.goreleaser.yaml`), which the maintainer
-  publishes.
+  publishes. Then the maintainer starts the Deploy docs workflow once: part 1 of the
+  tour is recorded again, because it installs the latest release.
 - The release prep PR also sets `softwareVersion` and `datePublished` of `codemeta.json`
   to the new release; the Release workflow fails for a tag that `softwareVersion` does
   not name.
