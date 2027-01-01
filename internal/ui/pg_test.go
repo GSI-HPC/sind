@@ -782,7 +782,7 @@ func TestPgNodePage(t *testing.T) {
 	assert.Contains(t, body, `<dd class="mono pg-fqdn">worker-3.dev.sind.sind <button type="button" class="btn sm" data-pg-copy-text="worker-3.dev.sind.sind">Copy</button></dd>`)
 	assert.Contains(t, body, "Nothing changed on worker-3 since sind ui started.")
 	assert.Contains(t, body, "<code>sind ssh worker-3.dev</code>")
-	assert.Contains(t, body, "<code>sind logs worker-3.dev slurmd -f -n 200</code>")
+	assert.Contains(t, body, "<code>sind logs worker-3.dev -f -n 200</code>")
 
 	pgFillStatus(ts.st)
 	body = pgBody(t, ts, "/nodes/sind/dev/worker-3", 200)

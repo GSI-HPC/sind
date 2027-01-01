@@ -825,6 +825,25 @@ func TestPgNodeWorkspace(t *testing.T) {
 	assert.NotContains(t, body, "data-show-at")
 }
 
+// The journal of a stopped node cannot be read: its page offers the output
+// of the container, which Docker keeps.
+func TestPgNodeStoppedFollowsItsOutput(t *testing.T) {
+	st := store.New()
+	st.SetClusters("sind", []cluster.Summary{{Name: "dev"}})
+	n := actNode("dev", "worker-0", config.RoleWorker)
+	follow := func(state cluster.State) pgCmd {
+		n.State = state
+		st.SetNodes("sind", []cluster.NodeSummary{n})
+		v := &View{Snap: st.Snapshot(), Now: pgNow, Params: Params{}}
+		v.Params.Set("realm", "sind")
+		v.Params.Set("cluster", "dev")
+		v.Params.Set("node", "worker-0")
+		return pgLoadNode(v).Commands[1]
+	}
+	assert.Equal(t, pgCmd{"Follow its journal", "sind logs worker-0.dev slurmd -f -n 200"}, follow(cluster.StateRunning))
+	assert.Equal(t, pgCmd{"Follow its output", "sind logs worker-0.dev -f -n 200"}, follow(cluster.StateStopped))
+}
+
 // A node whose status lacks the Slurm service of its role, as a submitter
 // without sackd under the identity local: no command, unit or restart
 // names that service.
