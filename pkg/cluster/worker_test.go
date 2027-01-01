@@ -1370,13 +1370,13 @@ func TestWorkerAdd_ExplicitImage(t *testing.T) {
 
 // An image that the daemon has is not pulled without --pull, and nothing
 // says that images are pulled.
-func TestPullWorkerImage_ImagePresent(t *testing.T) {
+func TestPullWorkerImages_ImagePresent(t *testing.T) {
 	var m mock.Executor
 	m.AddResult("sha256:0123\n", "", nil) // image inspect: the image is local
 	var logs bytes.Buffer
 	ctx := sindlog.With(t.Context(), slog.New(slog.NewTextHandler(&logs, nil)))
 
-	require.NoError(t, pullWorkerImage(ctx, docker.NewClient(&m), WorkerAddOptions{Image: "custom:v1"}))
+	require.NoError(t, pullWorkerImages(ctx, docker.NewClient(&m), WorkerAddOptions{Image: "custom:v1"}, false))
 
 	require.Len(t, m.Calls, 1)
 	assert.Equal(t, []string{"image", "inspect", "--format", "{{.Id}}", "custom:v1"}, m.Calls[0].Args)
