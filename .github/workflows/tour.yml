@@ -146,7 +146,7 @@ jobs:
       # video/package.json.
       - name: Render
         id: render
-        uses: dennisklein/avatars/integrations/github/render@0c64c872dedefb4d0a174d7dc22dcd93749f50df # v0.2.0
+        uses: dennisklein/avatars/integrations/github/render@b3bb68f160e4affc4f90df145867b6bfb8231f3b # v0.2.1
         with:
           project: video
           episodes: ${{ matrix.video }}

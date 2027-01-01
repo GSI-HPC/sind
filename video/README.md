@@ -52,9 +52,9 @@ pull request records it, and look at its videos.
 ## Change a video
 
 The avatars guides cover [the scenes and the
-acting](https://github.com/dennisklein/avatars/blob/v0.2.0/docs/authoring.md),
-[the narration](https://github.com/dennisklein/avatars/blob/v0.2.0/docs/voice.md)
-and [the commands](https://github.com/dennisklein/avatars/blob/v0.2.0/docs/pipeline.md).
+acting](https://github.com/dennisklein/avatars/blob/v0.2.1/docs/authoring.md),
+[the narration](https://github.com/dennisklein/avatars/blob/v0.2.1/docs/voice.md)
+and [the commands](https://github.com/dennisklein/avatars/blob/v0.2.1/docs/pipeline.md).
 Claude Code gets the library's skills from `.claude/settings.json`.
 
 ```bash
@@ -84,7 +84,8 @@ except the ones that name `ha` or Grafana.
 
 ## Update avatars
 
-Change the tag in `package.json`, run `npm install`, and set the same version
+Run `npm install 'github:dennisklein/avatars#vX.Y.Z'` in `video/` (after an edit of
+`package.json` alone, npm keeps the old commit in the lock file), and set the same version
 in `.github/workflows/tour.yml` (the commit of the tag), `docs/go.mod`
 (`hugo mod get github.com/dennisklein/avatars@vX.Y.Z` in `docs/`) and
 `.claude/settings.json`. Every video is then rendered again.
