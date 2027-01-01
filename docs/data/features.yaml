@@ -5,7 +5,7 @@
   items:
     - icon: nodes
       title: Multi-node, multi-cluster & multi-realm
-      text: Run controller, database, REST API, submitter, and worker nodes side by side — or spin up multiple clusters across isolated realms with shared networking.
+      text: Run controller, database, REST API, submitter, and worker nodes side by side — or run several clusters side by side, and keep independent ones apart in realms, each with its own network, DNS and SSH key.
       link: configuration/realms
     - icon: server
       title: System containers

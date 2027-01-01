@@ -109,7 +109,7 @@ sind power on 'controller,worker-[0-1]'
 This is useful for simulating:
 
 - Hung or unreachable nodes
-- Network partitions (from the node's perspective)
+- A network partition, as slurmctld and the other nodes see it. On the node itself the jobs stand still, where a real partition lets them run on
 - Slurm's node health detection and `SlurmdTimeout` behavior
 
 ## Drain and resume
