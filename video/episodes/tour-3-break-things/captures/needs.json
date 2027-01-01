@@ -1,0 +1,11 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/" },
+    { "wait": "[id='need-node-sind-controller.ha']" },
+    { "wait": 800 },
+    { "shot": "over", "marks": { "node": "[id='need-node-sind-controller.ha']", "start": "a[aria-label^=\"Start controller.ha\"]" } }
+  ]
+}

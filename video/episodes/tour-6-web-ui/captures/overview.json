@@ -1,0 +1,14 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/" },
+    { "wait": "#needs" },
+    { "wait": 800 },
+    { "shot": "over", "marks": { "ready": "tr[data-href=\"/clusters/sind/dev\"] .pill", "needs": "#needs" } },
+    { "goto": "/clusters/sind/dev" },
+    { "wait": 800 },
+    { "shot": "dev", "marks": { "tabs": "a.tab[href$=\"tab=logs\"]" } }
+  ]
+}

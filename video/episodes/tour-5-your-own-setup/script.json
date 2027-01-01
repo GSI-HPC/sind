@@ -1,0 +1,14 @@
+{ "lines": [
+ {"id": "intro", "text": "Hi, I'm Sindy! In this part of the tour, we make a cluster look like yours: with your Slurm version, your config, and your own automation."},
+ {"id": "image", "text": "The image sets the Slurm version, here twenty-five eleven. You can also build your own."},
+ {"id": "conf", "text": "Add your own lines to slurm.conf. This one binds each task to CPU cores."},
+ {"id": "cvmfs", "text": "And mount your software from CVMFS."},
+ {"id": "ui", "text": "In the web UI, a form does the same: the image, the node sizes, and the Slurm config."},
+ {"id": "yaml", "text": "Or press Edit YAML, and write it by hand. Here, you see the complete config of the cluster."},
+ {"id": "add", "text": "Add two workers while the cluster runs."},
+ {"id": "remove", "text": "And delete them, when you need them no more."},
+ {"id": "admin", "text": "Now the big one for admins: your configuration management."},
+ {"id": "bare", "text": "sind can start bare nodes, with no Slurm configuration at all."},
+ {"id": "run", "text": "Then your own tool sets up Slurm. It's the same playbook that runs in production, so you test it here first."},
+ {"id": "outro", "text": "Next, a tour of the web UI. See you there!"}
+] }

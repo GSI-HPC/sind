@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://gsi-hpc.github.io/sind/#video-overview"><img src="https://gsi-hpc.github.io/sind/videos/overview-thumb.jpg" alt="Watch a tour of sind: the CLI and the web UI, recorded from real runs" width="720" /></a>
+  <a href="https://gsi-hpc.github.io/sind/tour/"><img src="https://gsi-hpc.github.io/sind/videos/tour.jpg" alt="The video tour of sind" width="720" /><br /><strong>▶ Watch the tour</strong></a>
 </p>
 
 ---

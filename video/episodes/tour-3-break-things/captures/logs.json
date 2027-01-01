@@ -1,0 +1,13 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/clusters/sind/dev?tab=logs" },
+    { "select": "#logs-node", "value": "worker-0" },
+    { "wait": 1200 },
+    { "select": "#logs-source", "value": "journal" },
+    { "wait": 2500 },
+    { "shot": "logs", "marks": { "cmd": ".cmd:has([data-logs-cmd])", "follow": "button[data-logs-follow]", "log": "[data-logs-box]" } }
+  ]
+}

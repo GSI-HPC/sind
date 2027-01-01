@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"captions","type":"boolean","label":"Burned-in captions","default":true}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>sind tour: Slurm services</title>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/avatars.js"></script>
+<script src="assets/voice/lines.js"></script>
+<link rel="stylesheet" href="vendor/avatars.css" />
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("vendor/fonts/inter-400.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("vendor/fonts/inter-600.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700 800; src: url("vendor/fonts/inter-800.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("vendor/fonts/jetbrains-mono-400.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("vendor/fonts/jetbrains-mono-700.woff2") format("woff2"); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080"></div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  Episode.create({ tl, id: "tour-4-slurm-services", title: "Slurm services", series: "sind tour" })
+    .intro({ chapter: "Hello", kicker: "sind tour, part 4", title: "Slurm services", say: "intro" })
+    .code({
+      chapter: "Accounts and users", title: "In the same file",
+      say: [{ id: "file", mood: "neutral" }, { id: "who", mood: "happy", read: 1.6 }],
+      file: "dev.yaml", lang: "yaml",
+      text: "nodes: [controller, db, api, submitter, worker: 4]\ngroups:\n  - name: physics\naccounts:\n  - name: physics\nusers:\n  - name: alice\n    groups: [physics]\n    accounts: [physics]",
+      marks: [{ text: "db", at: "file:database", until: "file:Slurm" }, { text: "accounts:", at: "file:Slurm", until: "file:users" }, { text: "users:", at: "file:users", until: "who:Alice" }, { text: "alice", at: "who:Alice" }, { text: "groups: [physics]", at: "who:group" }, { text: "accounts: [physics]", at: "who:account" }],
+    })
+    .terminal({
+      chapter: "A job for Alice", wide: true, recording: "users",
+      say: [{ id: "alice", mood: "happy", gap: 0.8 }, { id: "queue", mood: "neutral", read: 1.8 }],
+      cps: 60,
+      steps: [{ run: 0, at: "alice:Alice-0.4" }, { run: 1, at: "queue:The#0-0.4" }, { mark: "physics", at: "queue:physics" }],
+    })
+    .effect({
+      chapter: "The REST API", title: "Ask Slurm over HTTP", window: "submitter.dev", cps: 55,
+      say: [{ id: "rest", mood: "neutral", gap: 1 }, { id: "token", mood: "neutral", gap: 0.6 }, { id: "ask", mood: "neutral", read: 1.2 }, { id: "same", mood: "smug", read: 1.5 }],
+      steps: [
+        { cmd: "API=http://api.dev.sind.sind:6820/slurm/v0.0.45", at: "rest:This-0.5" },
+        { cmd: "export $(scontrol token lifespan=600)", at: "token:Get-0.4" },
+        { cmd: 'curl -H "X-SLURM-USER-TOKEN: $SLURM_JWT" $API/nodes/', at: "ask:Then-0.6" },
+        { out: '{ "nodes": [\n  { "name": "worker-0", "state": ["IDLE"], …', at: "ask:JSON-0.2" },
+      ],
+      grid: [1, 3],
+      nodes: [
+        { id: "tool", title: "Your tool", text: "HTTP, JSON", icon: "terminal", pos: [0, 0] },
+        { id: "api", title: "api", text: "slurmrestd", icon: "globe", pos: [0, 1], at: "rest:node" },
+        { id: "ctl", title: "controller", text: "slurmctld", icon: "gear", pos: [0, 2] },
+      ],
+      edges: [{ from: "tool", to: "api", at: "ask:ask" }, { from: "api", to: "ctl", at: "ask:nodes" }],
+      changes: [{ on: "api", state: "accent", at: "ask:ask+0.3", cause: true, point: true }, { on: "ctl", state: "ok", at: "ask:nodes+0.4" }, { on: "tool", state: "ok", text: "4 nodes, idle", at: "ask:JSON" }],
+    })
+    .canvas({
+      chapter: "MPI jobs",
+      say: { id: "mpi", mood: "happy", read: 1.5 },
+      nodes: [
+        { id: "shell", pos: [-60, 0], size: [880, 270], terminal: { title: "submitter.dev", prompt: "[root@submitter data]# ", steps: [{ cmd: "srun -N4 ./hello_mpi", at: "mpi:image-0.2" }] } },
+        ...[0, 1, 2, 3].map((n) => ({ id: `w${n}`, title: `worker-${n}`, place: true, pos: [860, -330 + n * 220], size: [340, 130] })),
+      ],
+      edges: [
+        ...[0, 1, 2, 3].map((n) => ({ from: "shell", to: `w${n}`, at: `mpi:starts+${(n * 0.08).toFixed(2)}` })),
+      ],
+      items: [0, 1, 2, 3].map((n) => ({ id: `r${n}`, title: `rank ${n}`, in: "shell", size: [182, 72], at: "mpi:starts-0.1" })),
+      moves: [0, 1, 2, 3].map((n) => ({ item: `r${n}`, to: `w${n}`, at: `mpi:starts+${(0.1 + n * 0.08).toFixed(2)}` })),
+      changes: [0, 1, 2, 3].map((n) => ({ on: `r${n}`, state: "ok", at: `mpi:workers+${(n * 0.08).toFixed(2)}` })),
+      camera: [{ to: ["shell"] }, { to: "all", at: "mpi:srun-0.2" }],
+    })
+    .browser({
+      chapter: "Monitoring", capture: "mon", wide: true,
+      say: [{ id: "mon", mood: "neutral", gap: 1 }, { id: "graf", mood: "happy", read: 1.8 }, { id: "use", mood: "neutral", read: 1.8 }],
+      steps: [{ click: "open", at: "graf:Open-0.4", then: "graf" }, { shot: "graf2", at: "use:And#0-0.3" }],
+    })
+    .outro({ chapter: "Next", title: "See you there!", next: "Part 5: Your own setup", say: { id: "outro", gestures: { there: "thumbs-up" } } })
+    .done({ tail: 3 });
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

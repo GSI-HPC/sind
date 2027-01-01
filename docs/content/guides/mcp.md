@@ -8,6 +8,8 @@ webuiNote: "The MCP server runs the commands of the CLI. The steps on this page 
 
 sind includes a built-in [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) server that exposes its CLI commands as tools for AI assistants. This lets tools like Claude, VS Code Copilot, or Cursor create clusters, check status, manage workers, and control node power states through natural language.
 
+{{< tour-link 8 >}}
+
 ## Quick setup
 
 Register sind with your editor:

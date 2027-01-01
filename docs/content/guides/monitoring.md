@@ -7,6 +7,8 @@ toc: true
 
 A monitored cluster sends its Slurm metrics, its nodes' resource use and their systemd journals to a monitoring stack that belongs to the realm: [Grafana Alloy](https://grafana.com/docs/alloy/) collects them, Prometheus stores the metrics, Loki the logs, and Grafana shows them on dashboards made for sind. The stack runs as four containers on the realm's mesh network and needs no agent in the nodes. Use it to watch a scheduler test, to find which node logged an error, or to see what a job really used next to what Slurm allocated.
 
+{{< tour-link 4 >}}
+
 ## Turn it on
 
 {{< ways >}}

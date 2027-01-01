@@ -1,0 +1,19 @@
+{ "lines": [
+ {"id": "intro", "text": "Hi, I'm Sindy! In this part of the tour, we look at the web UI of sind: your clusters, your nodes, and errors, all in the browser."},
+ {"id": "start", "text": "Run sind ui. It listens only on your own machine, and the link has a token. So open the link as it is."},
+ {"id": "over", "text": "The overview shows if each cluster is ready for jobs."},
+ {"id": "needs", "text": "At the top, you see what needs you: a controller that stopped, and a cluster that didn't start."},
+ {"id": "dev", "text": "Open a cluster, and you see why it's ready. The controller answers, and all workers take jobs."},
+ {"id": "tabs", "text": "The tabs take you to its nodes, its logs, and the commands to connect."},
+ {"id": "do", "text": "So what can you do here? You can create, change, repair, and delete. Only for a shell, you copy the command to your terminal."},
+ {"id": "tick", "text": "These are the nodes of one cluster. Now we tick three workers."},
+ {"id": "bar", "text": "The bar shows what you can do with them: reboot, drain, or delete."},
+ {"id": "same", "text": "Each button runs a sind command, and the page shows it. So you can copy it, and use it in a script."},
+ {"id": "fail", "text": "When a command fails, its page tells you why."},
+ {"id": "why", "text": "Here, Docker didn't find the image. So sind cleaned up, and nothing is left."},
+ {"id": "topo", "text": "The topology shows the networks, and every node on them."},
+ {"id": "jump", "text": "Press slash to jump. Type the name of a node."},
+ {"id": "gets", "text": "You get its page, its logs, and its commands to copy."},
+ {"id": "dark", "text": "And yes, it has a dark theme."},
+ {"id": "outro", "text": "Next, we let the robots work. See you there!"}
+] }

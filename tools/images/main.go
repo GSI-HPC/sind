@@ -2,7 +2,7 @@
 
 // Command images prints the images of the realm services that sind pins,
 // one per line: the mesh's CoreDNS and the monitoring stack's four. CI and
-// the overview video pull them from a mirror of Docker Hub before sind
+// the sind tour pull them from a mirror of Docker Hub before sind
 // runs them. Run it from the repository root: go run ./tools/images.
 package main
 

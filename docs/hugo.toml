@@ -7,6 +7,15 @@ disablePathToLower = true
 [module]
   [[module.imports]]
     path = "github.com/imfing/hextra"
+  # The shortcode video, which plays the videos of the sind tour (video/).
+  [[module.imports]]
+    path = "github.com/dennisklein/avatars"
+    [[module.imports.mounts]]
+      source = "integrations/hugo/layouts"
+      target = "layouts"
+    [[module.imports.mounts]]
+      source = "integrations/hugo/assets"
+      target = "assets"
 
 [markup]
   [markup.goldmark.renderer]

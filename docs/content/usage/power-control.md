@@ -5,6 +5,8 @@ description: "Simulate power events on cluster nodes"
 toc: true
 ---
 
+{{< tour-link 3 >}}
+
 ## Commands
 
 {{< ways >}}

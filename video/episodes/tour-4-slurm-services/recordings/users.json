@@ -1,0 +1,13 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 72,
+  "rows": 11,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "sind exec dev -u alice -- sbatch --wrap 'sleep 30'" },
+    { "run": "sind exec dev -- squeue -o '%.6i %.8u %.10a %.8T %N'" }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 72,
+  "rows": 8,
+  "prompt": "~/sind-demo $ ",
+  "inherit": ["GITHUB_TOKEN"],
+  "setup": [
+    "cd ~/sind-demo",
+    "export PATH=\"$HOME/.local/share/mise/shims:$PATH\""
+  ],
+  "steps": [
+    { "run": "mise use -g github:GSI-HPC/sind", "timeout": 300 }
+  ]
+}

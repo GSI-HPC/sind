@@ -1,0 +1,12 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 100,
+  "rows": 26,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "sind delete worker 'worker-[4-5].dev'", "timeout": 300 }
+  ]
+}

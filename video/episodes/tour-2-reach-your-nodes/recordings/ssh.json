@@ -1,0 +1,15 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 62,
+  "rows": 11,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "sind ssh worker-2.dev", "wait": "# $" },
+    { "hidden": "set +o emacs +o vi; stty -echo; PROMPT_COMMAND=", "wait": "# $" },
+    { "run": "hostname", "wait": "# $" },
+    { "run": "systemctl is-active slurmd munge", "wait": "# $" }
+  ]
+}

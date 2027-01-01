@@ -1,0 +1,15 @@
+{
+  "title": "submitter.dev",
+  "cols": 74,
+  "rows": 14,
+  "prompt": "[root@submitter data]# ",
+  "setup": [
+    "cd ~/sind-demo",
+    "sind enter dev",
+    "set +o emacs +o vi; stty -echo; PROMPT_COMMAND="
+  ],
+  "steps": [
+    { "hidden": "until [ -z \"$(squeue -h)\" ]; do sleep 2; done", "timeout": 300 },
+    { "run": "sacct -X --format=JobID,JobName,State,NodeList" }
+  ]
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"captions","type":"boolean","label":"Burned-in captions","default":true}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>sind tour: Automate</title>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/avatars.js"></script>
+<script src="assets/voice/lines.js"></script>
+<link rel="stylesheet" href="vendor/avatars.css" />
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("vendor/fonts/inter-400.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("vendor/fonts/inter-600.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700 800; src: url("vendor/fonts/inter-800.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("vendor/fonts/jetbrains-mono-400.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("vendor/fonts/jetbrains-mono-700.woff2") format("woff2"); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080"></div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  Episode.create({ tl, id: "tour-7-automate", title: "Automate", series: "sind tour" })
+    .intro({ chapter: "Hello", kicker: "sind tour, part 7", title: "Automate", say: "intro" })
+    .code({
+      chapter: "GitHub Actions", title: "One step in your workflow",
+      say: [{ id: "ci", mood: "happy", gap: 1 }, { id: "test", mood: "neutral", read: 1.8 }],
+      file: ".github/workflows/test.yml", lang: "yaml",
+      text: "steps:\n  - uses: actions/checkout@v7\n  - uses: GSI-HPC/sind-action@v2\n    with:\n      clusters: |\n        - dev.yaml\n  - run: sind exec dev -- srun -N4 hostname",
+      marks: [{ text: "sind-action", at: "ci:one", until: "test:tests" }, { text: "dev.yaml", at: "ci:cluster", until: "test:tests" }, { text: "sind exec", at: "test:tests" }],
+    })
+    .diagram({
+      chapter: "Realms", title: "Jobs that share a machine",
+      say: { id: "realm", mood: "neutral", cues: { apart: "smug" }, read: 1.2 },
+      shot: "mini", grid: [3, 2], nodeWidth: 380,
+      nodes: [
+        { id: "j1", title: "CI job 1", text: "SIND_REALM=job1", code: true, icon: "job", pos: [0, 0], at: "realm:jobs" },
+        { id: "j2", title: "CI job 2", text: "SIND_REALM=job2", code: true, icon: "job", pos: [0, 1], at: "realm:jobs+0.15" },
+        { id: "c1", title: "cluster dev", text: "worker-0.dev", code: true, icon: "nodes", pos: [1.3, 0], at: "realm:realm-0.4" },
+        { id: "c2", title: "cluster dev", text: "worker-0.dev", code: true, icon: "nodes", pos: [1.3, 1], at: "realm:realm-0.3" },
+      ],
+      groups: [{ id: "r1", label: "realm job1", around: ["c1"], at: "realm:realm", accent: true }, { id: "r2", label: "realm job2", around: ["c2"], at: "realm:realm+0.15" }],
+      edges: [{ from: "j1", to: "c1", at: "realm:realm" }, { from: "j2", to: "c2", at: "realm:realm+0.15" }],
+    })
+    .terminal({
+      label: "Realms", wide: true, recording: "realm",
+      say: [{ id: "see", mood: "neutral", gap: 1 }, { id: "mine", mood: "neutral", read: 1.8 }],
+      steps: [{ run: 0, at: "see:In-0.4" }, { run: 1, at: "mine:Without-0.4" }],
+    })
+    .diagram({
+      chapter: "Kubernetes", title: "Together with kind",
+      say: { id: "kind", mood: "neutral", read: 1.6 },
+      shot: "mini", grid: [3, 1], nodeWidth: 400,
+      nodes: [
+        { id: "k", title: "kind", text: "Kubernetes in Docker", icon: "network", pos: [0, 0], at: "kind:kind" },
+        { id: "con", title: "Same network", text: "sind connect container", code: true, icon: "terminal", accent: true, pos: [1, 0], at: "kind:one", width: 440 },
+        { id: "dev", title: "Your clusters", text: "real Slurm", icon: "nodes", pos: [2, 0], at: "kind:reach" },
+      ],
+      edges: [{ from: "k", to: "con", at: "kind:one" }, { from: "con", to: "dev", at: "kind:reach" }],
+    })
+    .terminal({
+      chapter: "Logs for machines", wide: true, recording: "plain",
+      cps: 70,
+      say: [{ id: "log", mood: "neutral", gap: 0.8 }, { id: "says", mood: "neutral", read: 1.8 }],
+      steps: [{ run: 0, at: "log:So-0.5" }, { mark: "nodes: start", at: "says:arrow" }, { mark: "nodes › controller › ready", at: "says:waits" }, { mark: "✓ create cluster › nodes", at: "says:check" }],
+    })
+    .code({
+      label: "Logs for machines", title: "The same steps as JSON", file: "lab.jsonl", lang: "json",
+      text: '{"name":"mesh","status":"ok"}\n{"name":"preflight","status":"ok"}\n{"name":"nodes","status":"ok"}\n{"name":"mesh registration","status":"ok"}\n{"name":"slurm","status":"ok"}',
+      marks: [{ text: '"slurm"', at: "scripts:name" }],
+      say: [{ id: "json", mood: "neutral", gap: 0.6 }, { id: "scripts", mood: "happy", read: 1.8 }],
+    })
+    .outro({ chapter: "Next", title: "See you there!", next: "Part 8: With an AI assistant", say: { id: "outro", gestures: { there: "thumbs-up" } } })
+    .done({ tail: 3 });
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

@@ -7,6 +7,8 @@ toc: true
 
 <!-- Keep in sync with TestQuickstart in cmd/sind/quickstart_test.go -->
 
+{{< tour-link 1 >}}
+
 ## Create a cluster
 
 sind mounts the working directory read-write into every node, and the Slurm jobs write their output there as root. Work in a scratch directory, not in your home directory:

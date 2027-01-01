@@ -1,4 +1,4 @@
-/* sind theme for Hextra: brand colours, fonts, landing page and video episodes.
+/* sind theme for Hextra: brand colours, fonts, landing page and the sind tour.
    Hextra bundles this file into its stylesheet (assets/css/custom.css). */
 
 @font-face {
@@ -351,64 +351,69 @@ body {
   }
 }
 
-/* Video episodes ({{< video >}} shortcode) */
-.sind-video {
-  margin: 1.25rem 0 2rem;
-  overflow: hidden;
-  border: 1px solid rgba(14, 165, 233, 0.35);
-  border-radius: 12px;
-  background: rgba(14, 165, 233, 0.06);
+/* The sind tour: its player (the shortcode video of the avatars library),
+   its parts on the landing page (layouts/_partials/tour.html) and the links to
+   it (the shortcode tour-link) */
+.av-video {
+  --av-video-accent: var(--sind-teal);
+  --av-video-border: rgba(14, 165, 233, 0.35);
+  --av-video-bg: rgba(14, 165, 233, 0.06);
+  --av-video-muted: var(--sind-muted);
+  --av-video-screen: var(--sind-dark);
 }
 
-.sind-video video {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  background: var(--sind-dark);
+.sind-tour .av-video {
+  max-width: 960px;
+  margin: 1.5rem auto;
 }
 
-.sind-video figcaption {
-  padding: 0.75rem 1rem 0.9rem;
-}
-
-.sind-video-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
-}
-
-.sind-video-title span {
-  font-size: 0.875rem;
-  color: var(--sind-muted);
-}
-
-.sind-video .sind-video-chapters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1.25rem;
-  margin: 0.6rem 0 0;
+.sind-tour__parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 45%), 1fr));
+  gap: 1rem;
+  margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.sind-tour__parts a {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--sind-line);
+  border-radius: 12px;
+  text-decoration: none;
+  transition: border-color 0.15s;
+}
+
+.sind-tour__parts a:hover {
+  border-color: var(--sind-blue);
+}
+
+.sind-tour__parts img {
+  width: 100%;
+  height: auto;
+}
+
+.sind-tour__parts b {
+  padding: 0.7rem 0.9rem 0.1rem;
+}
+
+.sind-tour__parts span {
+  padding: 0 0.9rem 0.8rem;
   font-size: 0.9rem;
 }
 
-.sind-video .sind-video-chapters button {
-  margin-right: 0.4rem;
-  padding: 0 0.35rem;
-  border: 1px solid var(--sind-teal);
-  border-radius: 4px;
-  background: none;
-  color: var(--sind-teal);
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  cursor: pointer;
+.sind-tour__parts span,
+.sind-tour__parts small {
+  font-weight: 400;
+  color: var(--sind-dim);
 }
 
-/* The overview video on the landing page (layouts/_partials/overview-video.html) */
-.sind-overview .sind-video {
-  max-width: 960px;
-  margin: 0 auto;
+.sind-tour-link {
+  margin-top: 0.75rem;
+  font-size: 0.9rem;
 }
 
 /* Page list on section pages (layouts/_partials/custom/content-end.html) */

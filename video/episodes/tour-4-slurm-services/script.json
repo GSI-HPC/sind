@@ -1,0 +1,16 @@
+{ "lines": [
+ {"id": "intro", "text": "Hi, I'm Sindy! In this part of the tour, we look at the services around Slurm: accounting, the REST API, and monitoring."},
+ {"id": "file", "text": "The database node gives you accounting. So you can list your Slurm accounts and your users in the config."},
+ {"id": "who", "text": "Alice is one user. She has a group, and an account, both with the name physics."},
+ {"id": "alice", "text": "Here, Alice submits a job. It just sleeps for thirty seconds."},
+ {"id": "queue", "text": "The queue shows the user and the account. The job is new, so it's still pending. And it counts for physics."},
+ {"id": "rest", "text": "The API node runs the REST API. This is its address."},
+ {"id": "token", "text": "Get a token, which is your key for ten minutes."},
+ {"id": "ask", "text": "Then ask for the nodes. The answer is JSON, with the name and the state of each worker."},
+ {"id": "same", "text": "It's the same slurmrestd that you run in production."},
+ {"id": "mpi", "text": "MPI works, too. The image has the full stack, so srun starts one app on many workers."},
+ {"id": "mon", "text": "And one line, monitoring true, adds Prometheus, Loki and Grafana."},
+ {"id": "graf", "text": "Open Grafana, and you see how many nodes are idle, and how many jobs run."},
+ {"id": "use", "text": "And another page shows what each node uses: CPU, memory, and disk."},
+ {"id": "outro", "text": "Next, we shape a cluster like yours. See you there!"}
+] }

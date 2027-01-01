@@ -1,0 +1,15 @@
+{ "lines": [
+ {"id": "intro", "text": "Hi, I'm Sindy! In this part of the tour, we look at the ways to reach a node: with a shell, with SSH, and by its name."},
+ {"id": "ssh", "text": "With sind ssh and the name, you're on the node. Look, the Slurm services run here."},
+ {"id": "relay", "text": "And sind opens no port for that. An SSH relay inside Docker carries the connection."},
+ {"id": "config", "text": "Add one line at the top of your SSH config. It includes the file that sind keeps for you."},
+ {"id": "plain", "text": "Then plain ssh works, too. This one runs sinfo on the controller."},
+ {"id": "scp", "text": "And scp copies a file to a worker, as on every other machine."},
+ {"id": "forward", "text": "It also forwards ports. Port eighty eighty goes the same way to the REST API, and it answers on your machine."},
+ {"id": "dns", "text": "Your host can know the names as well, through systemd-resolved."},
+ {"id": "ping", "text": "So you can ping a node by its full name. That's the node, the cluster, the realm, and then sind."},
+ {"id": "pong", "text": "Two packets go out, and two come back. And the answer is very fast, because it all happens on one machine."},
+ {"id": "set", "text": "One expression can name many nodes. This one reboots four workers at once. A few seconds later, they run again."},
+ {"id": "ui", "text": "In the web UI, the Connect tab has these commands, ready to copy."},
+ {"id": "outro", "text": "Next, we break things. See you there!"}
+] }

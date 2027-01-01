@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[{"id":"captions","type":"boolean","label":"Burned-in captions","default":true}]'>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<title>sind tour: Reach your nodes</title>
+<script src="vendor/gsap.min.js"></script>
+<script src="vendor/avatars.js"></script>
+<script src="assets/voice/lines.js"></script>
+<link rel="stylesheet" href="vendor/avatars.css" />
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("vendor/fonts/inter-400.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("vendor/fonts/inter-600.woff2") format("woff2"); }
+  @font-face { font-family: "Inter"; font-weight: 700 800; src: url("vendor/fonts/inter-800.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("vendor/fonts/jetbrains-mono-400.woff2") format("woff2"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 700; src: url("vendor/fonts/jetbrains-mono-700.woff2") format("woff2"); }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-width="1920" data-height="1080"></div>
+<script>
+  const tl = gsap.timeline({ paused: true });
+  Episode.create({ tl, id: "tour-2-reach-your-nodes", title: "Reach your nodes", series: "sind tour" })
+    .intro({ chapter: "Hello", kicker: "sind tour, part 2", title: "Reach your nodes", say: "intro" })
+    .terminal({
+      chapter: "Log in", wide: true, recording: "ssh",
+      say: { id: "ssh", mood: "happy", read: 1.8 },
+      steps: [{ run: 0, at: "ssh:sind" }, { run: 1, at: "ssh:name-0.2" }, { run: 2, at: "ssh:services-0.6" }],
+    })
+    .diagram({
+      chapter: "How it works", title: "No open port on your machine",
+      say: { id: "relay", mood: "smug", read: 1.2 },
+      grid: [3, 2], nodeWidth: 330,
+      nodes: [
+        { id: "you", title: "Your shell", text: "sind ssh worker-2.dev", code: true, icon: "terminal", pos: [0, 0.5], width: 400, at: "relay:sind-0.4" },
+        { id: "relay", title: "SSH relay", text: "a container", icon: "key", accent: true, pos: [1, 0.5], at: "relay:relay", point: true },
+        { id: "w1", title: "worker-1", icon: "server", pos: [2, 0], at: "relay:Docker" },
+        { id: "w2", title: "worker-2", icon: "server", pos: [2, 1], at: "relay:Docker+0.15" },
+      ],
+      groups: [{ id: "net", label: "Docker", around: ["relay", "w1", "w2"], at: "relay:Docker" }],
+      edges: [{ from: "you", to: "relay", accent: true, at: "relay:carries" }, { from: "relay", to: "w2", accent: true, at: "relay:connection" }],
+      pulse: [{ node: "w2", at: "relay:connection+0.5" }],
+    })
+    .terminal({
+      chapter: "Your own ssh", wide: true, recording: "config",
+      say: [{ id: "config", mood: "neutral", read: 1.2 }, { id: "plain", mood: "neutral", gap: 0.8 }, { id: "scp", mood: "happy", read: 1.8 }],
+      steps: [{ run: 0, at: "config:Add" }, { mark: "Include", at: "config:top", until: "plain:Then-0.4" }, { run: 1, at: "plain:Then-0.4" }, { run: 2, at: "scp:And-0.4" }, { mark: "worker-0.dev:/tmp/", at: "scp:worker" }],
+    })
+    .effect({
+      chapter: "Forward a port", title: "The REST API, on your machine",
+      say: { id: "forward", mood: "neutral", cues: { answers: "joy" }, read: 1.6 },
+      recording: "forward", steps: [{ run: 0, at: "forward:forwards-0.6" }],
+      grid: [1, 3],
+      nodes: [
+        { id: "port", title: "port 8080", text: "your machine", icon: "host", pos: [0, 0], at: "forward:Port#1" },
+        { id: "relay", title: "SSH relay", text: "a container", icon: "key", pos: [0, 1], at: "forward:way" },
+        { id: "api", title: "api.dev", text: "port 6820", icon: "globe", pos: [0, 2], at: "forward:REST" },
+      ],
+      edges: [{ from: "port", to: "relay", at: "forward:way+0.2" }, { from: "relay", to: "api", at: "forward:REST+0.2" }],
+      changes: [
+        { on: "port", state: "accent", at: "forward:way", cause: true },
+        { on: "api", state: "ok", at: "forward:answers", point: true },
+        { on: "port", state: "ok", at: "forward:machine" },
+      ],
+    })
+    .terminal({
+      chapter: "Names on the host", wide: true, recording: "dns",
+      say: [{ id: "dns", mood: "happy" }, { id: "ping", mood: "neutral" }, { id: "pong", mood: "happy", read: 1.8 }],
+      steps: [{ run: 0, at: "dns:Your-0.2", maxReal: 1.5 }, { mark: "controller.dev.sind.sind", at: "ping:full", until: "pong:Two#0-0.2" }, { mark: "2 packets transmitted, 2 received", at: "pong:Two#0" }],
+    })
+    .canvas({
+      chapter: "Many nodes at once",
+      say: { id: "set", mood: "neutral", cues: { four: "joy" }, read: 1.5 },
+      nodes: [
+        { id: "shell", pos: [0, 0], size: [900, 340], terminal: { recording: "reboot", steps: [{ run: 0, at: "set:One#0", show: "end" }] } },
+        ...[0, 1, 2, 3].map((n) => ({ id: `w${n}`, title: `worker-${n}`, text: "running", icon: "server", pos: [870, -270 + n * 180], size: [360, 120] })),
+      ],
+      edges: [0, 1, 2, 3].map((n) => ({ from: "shell", to: `w${n}`, at: `set:reboots+${(n * 0.08).toFixed(2)}` })),
+      changes: [
+        ...[0, 1, 2, 3].map((n) => ({ on: `w${n}`, state: "warn", text: "reboot", at: `set:reboots+${(0.4 + n * 0.08).toFixed(2)}`, until: "set:run" })),
+        ...[0, 1, 2, 3].map((n) => ({ on: `w${n}`, state: "ok", at: `set:run+${(n * 0.08).toFixed(2)}` })),
+      ],
+      camera: [{ to: ["shell"] }, { to: "all", at: "set:many-0.4" }],
+    })
+    .browser({
+      chapter: "In the web UI", capture: "connect", wide: true,
+      say: { id: "ui", mood: "happy", read: 1.8 },
+      steps: [{ zoom: "card", at: "ui:has-0.3", scale: 1.7 }, { point: "ssh", at: "ui:copy" }],
+    })
+    .outro({ chapter: "Next", title: "See you there!", next: "Part 3: Break things", say: { id: "outro", gestures: { there: "thumbs-up" } } })
+    .done({ tail: 3 });
+  window.__timelines["main"] = tl;
+</script>
+</body>
+</html>

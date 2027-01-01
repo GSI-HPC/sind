@@ -107,8 +107,7 @@ only the files below. With Docker, `docker run --rm <new image> slurmctld -V` mu
      not find.
    - every other occurrence of the old version: `grep -rn '<old>' --exclude-dir=.git .`
      The grep is the list. For Slurm it finds `DESIGN.md`, pages under `docs/content/`,
-     the terminal output of the quickstart episode (`video/episodes/quickstart/index.html`;
-     then `npm run episode -- check quickstart` in `video/`), the web UI's demo
+     the web UI's demo
      (`internal/ui/demo/`) and tests in `cmd/sind`, `pkg/cluster`, `internal/slurm` and
      `internal/ui`. For Slurm, grep for the release line too (e.g.
      `grep -rnE '26\.05\.[0-9]+' --exclude-dir=.git .`): it finds a version that an

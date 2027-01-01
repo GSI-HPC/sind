@@ -1,0 +1,10 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/clusters/sind/dev?tab=connect" },
+    { "wait": 800 },
+    { "shot": "connect", "marks": { "card": "section.panel:has(.cmd)", "ssh": ".cmd:has([aria-label=\"Copy sind ssh worker-0.dev\"])" } }
+  ]
+}

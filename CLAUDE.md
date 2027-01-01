@@ -104,17 +104,14 @@ The UI Pages job of CI opens the same shots on each pull request (`make check-ui
 page that throws an exception, calls `console.error` or has a request that fails, fails it.
 See "Documentation" in `docs/content/contributing/conventions.md`.
 
-Guides can embed a video episode with `{{< video "<id>" >}}`. Episodes live in
-`video/episodes/<id>/` (see `video/README.md`); the docs workflow renders them, so never
-commit rendered files. When a guide with an episode changes, check the episode
-(`npm run episode -- check <id>`) and update it in the same PR.
-`.claude/skills/sindy-episode` covers making and updating episodes,
-`.claude/skills/sindy-voice` their narration.
-
-The landing page shows the overview video (`video/overview/README.md`), which the docs
-workflow records from real runs of the CLI and `sind ui` on its runner. When a change
-alters a command, an output or a page that a shot shows, update `video/overview` in the
-same PR.
+The sind tour, nine short videos made with the
+[avatars](https://github.com/dennisklein/avatars) library, is on `docs/content/tour.md`
+and the landing page; `{{< tour-link N >}}` links a page to part N. `video/README.md` has
+its sources, and how a change is made. The Tour workflow records its terminals and its
+pages of `sind ui` from real runs and renders it, so never commit recordings or videos.
+When a change alters a command, an output or a page that the tour shows, update its
+video in the same PR. The library's skills come from the plugin in
+`.claude/settings.json`.
 
 ## Commits
 

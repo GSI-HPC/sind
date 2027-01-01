@@ -10,4 +10,5 @@ rules:
       # zizmor asks for $/ in place of ./ for the workflow of this
       # repository. actionlint v1.7.12, which the Workflow Lint job runs,
       # does not accept that form.
+      - docs.yml
       - image.yml

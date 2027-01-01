@@ -136,15 +136,13 @@ seeds.
 - The workflows pin every action to a commit SHA, which Dependabot updates, and the
   versions of goreleaser, golangci-lint, gotestsum, govulncheck, zizmor, and Hugo (in `ci.yml`
   and `docs.yml`), which it does not: bump those by hand. Dependabot also updates the Go modules at the root and
-  in `tools/screenshots`, the npm packages of `video/` and the pins of
-  `video/voice/requirements.txt`, all against `next`, each release 7 days after it
+  in `tools/screenshots` and the npm packages of `video/`, all against `next`, each release 7 days after it
   came out (`cooldown`; security updates do not wait). It leaves out the Hextra docs
   theme, a Hugo module in `docs/go.mod`, because its `go mod tidy` drops the
   requirement: bump it by hand with `hugo mod get github.com/imfing/hextra@<version>` in
   `docs/`, as the markdownlint-cli2 version that `make lint-docs` runs (`Makefile`).
-- A bump of hyperframes, by Dependabot or by hand, checks the undici override of
-  `video/package.json` (`video/README.md`, Decisions): drop it once hyperframes pins
-  undici 7.30.1 or later.
+- The avatars library of the sind tour is a git dependency with the same version in four
+  places: update it by hand (`video/README.md`, "Update avatars").
 - A bump of go-clikit or go-nodeset, by Dependabot or by hand, also updates their
   version where `DESIGN.md` and `docs/content/` name it, as in the links to their docs.
 - Every other failure is this PR's to root-cause and fix. Never skip, disable or

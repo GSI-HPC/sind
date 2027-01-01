@@ -7,6 +7,8 @@ toc: true
 
 sind can run Slurm's active/passive controller setup: a primary `slurmctld` on `controller` and a backup `slurmctld` on `controller-backup`. This guide shows how to create the pair, check which controller is in control, and trigger a failover gracefully or by simulating an outage.
 
+{{< tour-link 3 >}}
+
 ## Create a cluster with a backup controller
 
 {{< ways >}}

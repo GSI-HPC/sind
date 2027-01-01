@@ -1,0 +1,12 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 88,
+  "rows": 8,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "sind ui", "wait": "Press Ctrl-C to stop\\." }
+  ]
+}

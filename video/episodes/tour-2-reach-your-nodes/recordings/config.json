@@ -1,0 +1,14 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 100,
+  "rows": 13,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "cat ~/.ssh/config" },
+    { "run": "ssh controller.dev sinfo --summarize" },
+    { "run": "scp results.csv worker-0.dev:/tmp/" }
+  ]
+}

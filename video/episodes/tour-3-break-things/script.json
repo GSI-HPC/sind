@@ -1,0 +1,18 @@
+{ "lines": [
+ {"id": "intro", "text": "Hi, I'm Sindy! In this part of the tour, we break a cluster, on purpose! We freeze a worker, and cut the power of a controller."},
+ {"id": "ways", "text": "A node can hang, lose its power, shut down cleanly, or reboot. sind can do all of these."},
+ {"id": "freeze", "text": "Freeze worker two, as if it hangs."},
+ {"id": "star", "text": "Slurm gets no answer, and puts a star at its state."},
+ {"id": "means", "text": "The node still looks idle, but the star means that it doesn't answer. After a while, Slurm sets it to down."},
+ {"id": "thaw", "text": "Unfreeze it, and it's back."},
+ {"id": "logs", "text": "What happened on the node? The command sind logs shows the journal of each service."},
+ {"id": "follow", "text": "In the browser, you see the same lines. Press Follow, and new lines come in live."},
+ {"id": "red", "text": "The red lines are errors. So you find them fast."},
+ {"id": "big", "text": "Now the big one: we take the power from a controller!"},
+ {"id": "ha", "text": "This is the primary. We cut its power, without a clean stop."},
+ {"id": "takeover", "text": "After some seconds without an answer, the backup reads the shared state, and takes over."},
+ {"id": "ui", "text": "The web UI has a list of everything that needs you."},
+ {"id": "says", "text": "For each problem, it says what happened, and who does the work now."},
+ {"id": "fix", "text": "Press Start, and the pair is complete again."},
+ {"id": "outro", "text": "Next, we add Slurm services. See you there!"}
+] }

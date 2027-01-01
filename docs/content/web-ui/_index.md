@@ -8,6 +8,8 @@ aliases:
 
 `sind ui` starts a web UI for sind on your machine. It shows the clusters, nodes and networks of a realm and the runs of sind commands. You can also start the actions that change something: create a cluster, add workers, power nodes, or delete. Each action shows the exact `sind` command first, so the UI also teaches the CLI.
 
+{{< tour-link 6 >}}
+
 The UI runs the same sind commands as your terminal. It does not replace them. Long commands show their progress live, step by step and node by node.
 
 {{< callout type="info" >}}

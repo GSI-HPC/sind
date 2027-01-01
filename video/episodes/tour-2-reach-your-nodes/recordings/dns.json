@@ -1,0 +1,12 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 74,
+  "rows": 11,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "ping -c 2 controller.dev.sind.sind" }
+  ]
+}

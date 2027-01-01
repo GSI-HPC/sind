@@ -1,0 +1,32 @@
+{
+  "url": "${SIND_UI_URL}",
+  "viewport": [1600, 900],
+  "colorScheme": "light",
+  "steps": [
+    { "goto": "/clusters/new" },
+    { "wait": "#act-ok" },
+    { "shot": "form", "marks": { "history": "[data-act-start=\"history\"]" } },
+    { "click": "[data-act-start=\"history\"]" },
+    { "click": "#act-name" },
+    { "press": "End" },
+    { "press": "Backspace" },
+    { "press": "Backspace" },
+    { "press": "Backspace" },
+    { "type": "lab" },
+    { "click": "#act-morenodes > summary" },
+    { "click": "#act-api" },
+    { "click": "#act-w0-count" },
+    { "press": "End" },
+    { "press": "Backspace" },
+    { "type": "3" },
+    { "wait": 1500 },
+    { "shot": "plan", "marks": { "command": "#act-plan .act-run", "create": "#act-ok" } },
+    { "click": "#act-ok" },
+    { "wait": 10000 },
+    { "shot": "run" },
+    { "wait": 20000 },
+    { "wait": ".rout.ok" },
+    { "wait": 1500 },
+    { "shot": "ready" }
+  ]
+}

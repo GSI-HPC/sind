@@ -1,0 +1,15 @@
+{
+  "title": "~/sind-demo — bash",
+  "cols": 100,
+  "rows": 26,
+  "prompt": "~/sind-demo $ ",
+  "setup": [
+    "cd ~/sind-demo"
+  ],
+  "steps": [
+    { "run": "sind power freeze worker-2.dev" },
+    { "hidden": "until sind exec dev -- sinfo -h -n worker-2 -o %t | grep -q '[*]'; do sleep 2; done", "timeout": 180 },
+    { "run": "sind exec dev -- sinfo" },
+    { "run": "sind power unfreeze worker-2.dev" }
+  ]
+}
