@@ -519,6 +519,22 @@ func (b bearerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(req)
 }
 
+// connectMCPStream opens an MCP session with the stream at url, which ends
+// with the test.
+func connectMCPStream(t *testing.T, url, token string) *mcp.ClientSession {
+	t.Helper()
+	client := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil)
+	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
+		Endpoint:             url,
+		HTTPClient:           &http.Client{Transport: bearerTransport{token: token}},
+		DisableStandaloneSSE: true,
+		MaxRetries:           -1,
+	}, nil)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = session.Close() })
+	return session
+}
+
 // postInitialize sends an MCP initialize request with the given
 // Authorization header, if any, and returns the HTTP status.
 func postInitialize(t *testing.T, url, authorization string) int {
@@ -979,6 +995,34 @@ func TestMCPExecute_OutputLimit(t *testing.T) {
 	assert.True(t, out.StdOut == want, "stdout of %d bytes, want %d", len(out.StdOut), len(want))
 }
 
+// TestMCPStream_LargeBinaryOutput checks that the stream still answers after
+// a call that returned the longest output, of bytes that take the most
+// JSON: a result over 16 MiB closed the connection that the calls of all
+// clients share. go-sdk's client also refuses such a result, for its own
+// session alone, so the calls after it come from a new one.
+func TestMCPStream_LargeBinaryOutput(t *testing.T) {
+	mcpToolProcesses(t)
+	t.Setenv(fakeDockerPSEnv, `{"ID":"def","Names":"sind-default-controller","State":"running","Labels":"sind.realm=sind,sind.cluster=default,sind.role=controller"}`+"\n")
+	t.Setenv(fakeDockerStdoutEnv, strconv.Itoa(mcpOutputLimit))
+	t.Setenv(fakeDockerBinaryEnv, "1")
+	t.Setenv(envvar.MCPToken, "s3cret-token-0123456789")
+	url, _, stop := startMCPStream(t)
+
+	_, err := connectMCPStream(t, url, "s3cret-token-0123456789").CallTool(t.Context(), &mcp.CallToolParams{
+		Name:      "sind_logs",
+		Arguments: map[string]any{"flags": map[string]any{}, "args": []string{"controller"}},
+	})
+	require.ErrorContains(t, err, "SSE event exceeded", "the result reaches the client")
+
+	res, err := connectMCPStream(t, url, "s3cret-token-0123456789").CallTool(t.Context(), &mcp.CallToolParams{
+		Name:      "sind_version",
+		Arguments: map[string]any{"flags": map[string]any{}, "args": []string{}},
+	})
+	require.NoError(t, err)
+	assert.False(t, res.IsError)
+	require.NoError(t, stop())
+}
+
 // TestMCPExecute_CancelKillsDocker checks that a cancelled call of a tool
 // that runs docker ends at once, and takes the docker process with it:
 // killed alone, the sind process left docker running, and docker held the
@@ -1142,15 +1186,7 @@ func TestMCPStream_StopEndsCalls(t *testing.T) {
 			t.Setenv(envvar.MCPToken, "s3cret-token-0123456789")
 			url, _, stop := startMCPStream(t)
 
-			client := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil)
-			session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{
-				Endpoint:             url,
-				HTTPClient:           &http.Client{Transport: bearerTransport{token: "s3cret-token-0123456789"}},
-				DisableStandaloneSSE: true,
-				MaxRetries:           -1,
-			}, nil)
-			require.NoError(t, err)
-			defer func() { _ = session.Close() }()
+			session := connectMCPStream(t, url, "s3cret-token-0123456789")
 			called := make(chan struct{})
 			go func() {
 				defer close(called)

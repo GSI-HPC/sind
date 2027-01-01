@@ -251,14 +251,14 @@ func WorkerAdd(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager
 	}
 	shape = shape.override(opts)
 
-	if err := pullWorkerImage(ctx, client, opts); err != nil {
+	monitored := monitored(realm, infra.controller)
+	if err := pullWorkerImages(ctx, client, opts, monitored); err != nil {
 		return nil, err
 	}
 	// The workers of a monitored cluster are monitored too: a managed
 	// worker's slurmd must serve the HTTP endpoint the stack probes. An
 	// image given with --image must have the cluster's Slurm version; the
 	// newest worker's has it already.
-	monitored := monitored(realm, infra.controller)
 	if managed {
 		version := ""
 		if opts.Image != "" {
@@ -583,23 +583,33 @@ func resolveWorkerInfra(ctx context.Context, client *docker.Client, meshMgr *mes
 	return
 }
 
-// pullWorkerImage pulls an image given with --image, once: when opts.Pull
+// pullWorkerImages pulls an image given with --image, once: when opts.Pull
 // asks for it, or else when the daemon does not have it, so that neither
 // the image's check (checkWorkerSlurm) nor a worker container's docker
-// create pulls it (see startPull).
-func pullWorkerImage(ctx context.Context, client *docker.Client, opts WorkerAddOptions) error {
-	if opts.Image == "" {
+// create pulls it (see startPull). For a monitored cluster it also pulls
+// the images of the monitoring stack that the daemon does not have:
+// ensureMonitoring removes the containers of another sind version's stack
+// before it creates them again, and a pull that fails must come first.
+func pullWorkerImages(ctx context.Context, client *docker.Client, opts WorkerAddOptions, monitored bool) error {
+	var pull, check []string
+	switch {
+	case opts.Image == "":
+	case opts.Pull:
+		pull = append(pull, opts.Image)
+	default:
+		check = append(check, opts.Image)
+	}
+	if monitored {
+		check = append(check, observability.Images()...)
+	}
+	missing, err := missingImages(ctx, client, check)
+	if err != nil {
+		return err
+	}
+	if pull = append(pull, missing...); len(pull) == 0 {
 		return nil
 	}
-	images := []string{opts.Image}
-	var err error
-	if !opts.Pull {
-		images, err = missingImages(ctx, client, images)
-	}
-	if err == nil && len(images) > 0 {
-		err = pullImages(ctx, client, images)
-	}
-	return err
+	return pullImages(ctx, client, pull)
 }
 
 // settingLabels are the labels of the controller that give new workers

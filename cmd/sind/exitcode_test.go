@@ -289,9 +289,25 @@ func TestRun_PassesTheChildStatusThrough(t *testing.T) {
 }
 
 // TestRun_InterruptedChildExits130 checks that a program cancelled by an
-// interrupt exits 130, not with the status of the SIGKILL that
-// exec.CommandContext sends it, and silently, like one that failed.
+// interrupt exits 130, whether it ends by the signal or exits 0, and
+// silently, like one that failed.
 func TestRun_InterruptedChildExits130(t *testing.T) {
+	t.Run("killed", func(t *testing.T) { interruptChild(t) })
+
+	// docker exec -t restores the terminal when it gets SIGTERM; a SIGKILL
+	// left the terminal in raw mode.
+	t.Run("stops on SIGTERM", func(t *testing.T) {
+		term := filepath.Join(t.TempDir(), "term")
+		t.Setenv(fakeDockerTermEnv, term)
+		interruptChild(t)
+		assert.FileExists(t, term, "docker got no SIGTERM")
+	})
+}
+
+// interruptChild runs sind ssh with the fake docker, interrupts it once
+// docker runs, and checks its exit status and stderr.
+func interruptChild(t *testing.T) {
+	t.Helper()
 	started := fakeDockerOnPath(t, "")
 	ctx, cancel := context.WithCancel(t.Context())
 	go func() {

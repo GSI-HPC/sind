@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -37,12 +38,15 @@ import (
 // fails at once when fakeDockerEnv is empty. fakeDockerExitEnv makes it end
 // at once instead, with the exit status it names or killed by the signal
 // it names (fakeDockerSignals), like a docker exec whose command failed.
-// fakeDockerArgsEnv names a file the fake docker writes its arguments to,
+// fakeDockerTermEnv names a file that the fake docker that hangs writes
+// when it gets SIGTERM, and then exits 0, as docker exec -t restores the
+// terminal. fakeDockerArgsEnv names a file the fake docker writes its arguments to,
 // one per line, before anything else. fakeDockerPSEnv makes it answer
 // `docker ps` at once, with the output it holds, and fakeDockerNoNetworksEnv
 // `docker network inspect` at once, with a network not found.
 // fakeDockerStdoutEnv makes it write as many bytes as it names to stdout
-// and exit 0, after `docker ps`.
+// and exit 0, after `docker ps`: the letter x, or NUL with
+// fakeDockerBinaryEnv.
 //
 // Adapted from GSI-HPC/clusterctl cmd/clusterctl/signal_test.go.
 const (
@@ -52,8 +56,10 @@ const (
 	fakeDockerArgsEnv = "SIND_TEST_DOCKER_ARGS"
 	fakeDockerPSEnv   = "SIND_TEST_DOCKER_PS"
 
+	fakeDockerTermEnv       = "SIND_TEST_DOCKER_TERM"
 	fakeDockerNoNetworksEnv = "SIND_TEST_DOCKER_NO_NETWORKS"
 	fakeDockerStdoutEnv     = "SIND_TEST_DOCKER_STDOUT_BYTES"
+	fakeDockerBinaryEnv     = "SIND_TEST_DOCKER_STDOUT_BINARY"
 )
 
 // fakeDockerSignals are the signals fakeDockerExitEnv can name.
@@ -152,7 +158,11 @@ func fakeDocker() {
 		os.Exit(0)
 	}
 	if n, err := strconv.Atoi(os.Getenv(fakeDockerStdoutEnv)); err == nil {
-		fmt.Print(strings.Repeat("x", n))
+		char := "x"
+		if os.Getenv(fakeDockerBinaryEnv) != "" {
+			char = "\x00"
+		}
+		fmt.Print(strings.Repeat(char, n))
 		os.Exit(0)
 	}
 	if os.Getenv(fakeDockerNoNetworksEnv) != "" && len(os.Args) > 2 && os.Args[1] == "network" && os.Args[2] == "inspect" {
@@ -173,8 +183,16 @@ func fakeDocker() {
 		fmt.Fprintln(os.Stderr, "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?")
 		os.Exit(1)
 	}
+	term := make(chan os.Signal, 1)
+	if file := os.Getenv(fakeDockerTermEnv); file != "" {
+		signal.Notify(term, syscall.SIGTERM)
+	}
 	_ = os.WriteFile(started, []byte(strconv.Itoa(os.Getpid())+"\n"), 0o600)
-	time.Sleep(time.Minute)
+	select {
+	case <-term:
+		_ = os.WriteFile(os.Getenv(fakeDockerTermEnv), nil, 0o600)
+	case <-time.After(time.Minute):
+	}
 	os.Exit(0)
 }
 

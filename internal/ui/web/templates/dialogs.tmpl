@@ -21,7 +21,7 @@ into its target, not its content. */}}
 <div class="scrim" id="act-dialog" hx-ext="ignore:morph"{{if not .Spec.Draft}} data-act-scrim{{end}}>
 <form class="modal{{if .Spec.Wide}} wide{{end}}" autocomplete="off" role="dialog" aria-modal="true" aria-labelledby="act-title" aria-describedby="act-lead" tabindex="-1"
   {{- if .Spec.Draft}} data-act-draft="{{.ID}}"{{end}}{{if .Draft}} data-act-restored{{end}}
-  hx-post="/actions/{{.ID}}/run" hx-target="#act-preview" hx-swap="innerHTML">
+  hx-post="/actions/{{.ID}}/run" hx-target="#act-preview" hx-swap="innerHTML" hx-sync="this:drop">
   {{template "csrf-field" .View}}
   {{if not .Spec.RealmField}}<input type="hidden" name="realm" value="{{.Realm}}">{{end}}{{if .Cluster}}<input type="hidden" name="cluster" value="{{.Cluster}}">{{end}}
   <div class="mh"><div class="mtop"><h2 id="act-title">{{.Title}}</h2><button type="button" class="iconbtn" data-help-open="{{.ID}}" aria-label="Help for this dialog" title="Help for this dialog">?</button></div>

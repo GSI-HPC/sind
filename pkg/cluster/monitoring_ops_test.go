@@ -90,6 +90,44 @@ func TestWorkerAdd_Monitored(t *testing.T) {
 	assert.True(t, f.called("run --rm --network none --entrypoint /bin/sh sha256:f00d"))
 }
 
+// TestWorkerAdd_MonitoredPullFails checks that an image of the monitoring
+// stack that cannot be pulled fails the command before the upgrade of the
+// stack removes a container, which would be missing from then on.
+func TestWorkerAdd_MonitoredPullFails(t *testing.T) {
+	f := newStackFake(t).withStack()
+	f.containers["sind-prometheus"].labels[observability.LabelVersion] = "older"
+	m, err := addMonitoredWorker(t, f, func(base func([]string, string) mock.Result) func([]string, string) mock.Result {
+		return func(args []string, stdin string) mock.Result {
+			switch {
+			case args[0] == "image" && args[len(args)-1] == observability.PrometheusImage:
+				return mock.Result{Stderr: "Error response from daemon: No such image: " + observability.PrometheusImage, Err: testutil.ExitCode1(t)}
+			case args[0] == "image" && slices.Contains(observability.Images(), args[len(args)-1]):
+				return mock.Result{Stdout: "sha256:0123\n"}
+			case args[0] == "pull":
+				return mock.Result{Stderr: "no route to host", Err: testutil.ExitCode1(t)}
+			}
+			return base(args, stdin)
+		}
+	})
+	require.ErrorContains(t, err, "pulling "+observability.PrometheusImage)
+	assert.Equal(t, 1, countCalls(m.Calls, "pull"), "only the missing image")
+	assert.False(t, f.called("rm"), "no container of the stack is removed")
+	_, created := createArgs(m.Calls, "sind-dev-worker-1")
+	assert.False(t, created)
+
+	// So does a daemon that cannot say which images it has.
+	_, err = addMonitoredWorker(t, f, func(base func([]string, string) mock.Result) func([]string, string) mock.Result {
+		return func(args []string, stdin string) mock.Result {
+			if args[0] == "image" && args[len(args)-1] == observability.PrometheusImage {
+				return mock.Result{Stderr: "Error response from daemon: layer store is broken", Err: testutil.ExitCode1(t)}
+			}
+			return base(args, stdin)
+		}
+	})
+	require.ErrorContains(t, err, "inspecting image "+observability.PrometheusImage)
+	assert.False(t, f.called("rm"))
+}
+
 func TestWorkerAdd_MonitoredUnsupportedImage(t *testing.T) {
 	f := newStackFake(t).withStack()
 	f.version = "25.11.2"
