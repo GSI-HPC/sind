@@ -347,12 +347,23 @@ slurm:
 	require.NoError(t, err)
 	waitInControl(t, c, realm, clusterName, "controller")
 
+	// A change of the workers before the outage: the backup has to take
+	// over with the nodes of the changed sind-nodes.conf.
+	changed, err := WorkerAdd(ctx, c, meshMgr, WorkerAddOptions{ClusterName: clusterName, Count: 2, Interval: probeInterval})
+	require.NoError(t, err)
+	require.Len(t, changed, 2)
+	require.NoError(t, WorkerRemove(ctx, c, meshMgr, clusterName, []string{changed[0].ShortName()}))
+
 	// Outage: the backup takes over after SlurmctldTimeout.
 	require.NoError(t, PowerCut(ctx, c, realm, clusterName, []string{"controller"}))
 	waitInControl(t, c, realm, clusterName, ControllerBackupShortName)
 	out, err = c.Exec(ctx, worker, "squeue", "-h", "-j", jobID, "-o", "%i")
 	require.NoError(t, err)
 	assert.Equal(t, jobID, strings.TrimSpace(out))
+
+	out, err = c.Exec(ctx, backup, "sinfo", "-h", "-N", "-o", "%N")
+	require.NoError(t, err)
+	assert.Equal(t, []string{"worker-0", changed[1].ShortName()}, strings.Fields(out), "the nodes after the takeover")
 
 	// Managed worker add goes through the backup while the primary is down.
 	added, err := WorkerAdd(ctx, c, meshMgr, WorkerAddOptions{ClusterName: clusterName, Count: 1, Interval: probeInterval})

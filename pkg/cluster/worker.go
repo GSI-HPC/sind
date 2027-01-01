@@ -345,6 +345,8 @@ func WorkerAdd(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager
 			if confUpdated {
 				if err := revertNodesConf(cleanupCtx, client, controllerName, nodesConf); err != nil {
 					failed(err)
+				} else {
+					prepareFailover(cleanupCtx, client, meshMgr, opts.ClusterName, containers)
 				}
 			}
 			if err := cleanupWorkers(cleanupCtx, client, meshMgr, realm, opts.ClusterName, nodeConfigs); err != nil {
@@ -384,6 +386,7 @@ func WorkerAdd(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager
 			if err := updateNodesConf(readyCtx, client, controllerName, nodesConf, slurmConf, nodeConfigs); err != nil {
 				return err
 			}
+			prepareFailover(readyCtx, client, meshMgr, opts.ClusterName, containers)
 			return enableSlurm(readyCtx, client, realm, opts.ClusterName, controllerName, nodeConfigs, opts.Interval, watcher)
 		})
 	}
@@ -707,10 +710,7 @@ func writeNodesConfAndReconfigure(ctx context.Context, client *docker.Client, co
 	if err := replaceNodesConf(ctx, client, controllerName, content); err != nil {
 		return fmt.Errorf("updating sind-nodes.conf: %w", err)
 	}
-	if _, err := client.Exec(ctx, controllerName, "scontrol", "reconfigure"); err != nil {
-		return fmt.Errorf("reconfiguring slurmctld: %w", err)
-	}
-	return nil
+	return reconfigureSlurmctld(ctx, client, controllerName)
 }
 
 // replaceNodesConf replaces sind-nodes.conf on the controller with content,

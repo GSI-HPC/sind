@@ -104,7 +104,7 @@ For managed workers (the default), sind:
 
 1. Creates the worker container(s)
 2. Adds node definitions to `sind-nodes.conf`
-3. Reconfigures slurmctld (`scontrol reconfigure`)
+3. Reconfigures slurmctld (`scontrol reconfigure`); with a [backup controller]({{< relref "/guides/controller-failover" >}}), also restarts the slurmctld of the standby, so that it knows the new workers
 4. Starts slurmd on the new node(s)
 
 This requires a running controller and `sind-nodes.conf` in `/etc/slurm`. If you replaced the generated Slurm configuration, use `--unmanaged` instead. If the controller is stopped or frozen, sind fails with an error that says so: run `sind power on` or `sind power unfreeze` on it first.
