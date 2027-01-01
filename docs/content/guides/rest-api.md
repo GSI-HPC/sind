@@ -35,7 +35,7 @@ sind create cluster --config cluster.yaml
 {{< /ui >}}
 {{< /ways >}}
 
-slurmrestd comes with the images of Slurm 26.05 and later, such as the default image and the `26.11` and `26.05` tags. The 25.11 images have none: `sind create cluster` then fails with the image's name. Without a db node, the API serves only the `/slurm/` endpoints; with a managed one, also the `/slurmdb/` endpoints for accounting.
+slurmrestd comes with the images of Slurm 26.05 and later, such as the default image and the `26.11` and `26.05` tags. The 25.11 images have none: `sind create cluster` fails with an error that names the image. Without a db node, the API serves only the `/slurm/` endpoints; with a managed one, also the `/slurmdb/` endpoints for accounting.
 
 sind starts slurmrestd on the api node and sets up JWT authentication for it: a key, `/etc/slurm/jwt_hs256.key`, readable only by `slurm`, and `AuthAltTypes=auth/jwt` with `AuthAltParameters=jwt_key=/etc/slurm/jwt_hs256.key` in `slurm.conf` and `slurmdbd.conf`. `sind get cluster` lists `slurmrestd` on the api node, and `sind logs api slurmrestd` shows its log.
 

@@ -5,6 +5,8 @@ description: "Simulate power events on cluster nodes"
 toc: true
 ---
 
+`sind power` stops, starts, freezes and kills nodes, so that you can test how Slurm and your jobs react to a node that fails.
+
 {{< tour-link 3 >}}
 
 ## Commands
