@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Create and manage containerized <a href="https://slurm.schedmd.com/">Slurm</a> clusters for development, testing, and CI/CD workflows.</strong>
+  <strong>Create and manage containerized <a href="https://slurm.schedmd.com/">Slurm</a> clusters for development, testing, teaching, and CI/CD workflows.</strong>
 </p>
 
 <p align="center">
