@@ -376,7 +376,25 @@ func (f *File) Remove(name string) bool {
 	}
 	closing := indentOf(obj.AfterExtra)
 	ptr := "/" + pointerToken(f.key) + "/" + pointerToken(name)
+	// The patch drops the comments above the entry with it. They need not
+	// be about the entry, as a server that is commented out.
+	i := slices.IndexFunc(obj.Members, func(m hujson.ObjectMember) bool { return m.Name.Value.(hujson.Literal).String() == name })
+	above := obj.Members[i].Name.BeforeExtra
+	comments := bytes.TrimRight(above, " \t\r\n")
+	obj.Members[i].Name.BeforeExtra = above[len(comments):]
 	f.patch("remove", ptr, nil)
+	next := &obj.AfterExtra
+	if i < len(obj.Members) {
+		next = &obj.Members[i].Name.BeforeExtra
+	}
+	f.lineBreaks(next)
+	if len(comments) > 0 {
+		between := ""
+		if bytes.ContainsRune(above[len(comments):], '\n') && !bytes.HasPrefix(bytes.TrimLeft(*next, " \t\r"), []byte("\n")) {
+			between = f.newline
+		}
+		*next = slices.Concat(comments, []byte(between), *next)
+	}
 	// The line break and indentation before the entry are left before the
 	// closing brace when the entry was the last one.
 	after := bytes.TrimRight(obj.AfterExtra, " \t")
@@ -430,9 +448,15 @@ func (f *File) insert(obj *hujson.Object, ptr string, depth int, name string, va
 	}
 	// The patch leaves a \n before the closing brace, even where the file
 	// had \r\n.
+	f.lineBreaks(&obj.AfterExtra)
+}
+
+// lineBreaks gives extra, which a patch may have changed, the line breaks
+// of the file.
+func (f *File) lineBreaks(extra *hujson.Extra) {
 	if f.newline != "\n" {
-		lf := bytes.ReplaceAll(obj.AfterExtra, []byte("\r\n"), []byte("\n"))
-		obj.AfterExtra = bytes.ReplaceAll(lf, []byte("\n"), []byte(f.newline))
+		lf := bytes.ReplaceAll(*extra, []byte("\r\n"), []byte("\n"))
+		*extra = bytes.ReplaceAll(lf, []byte("\n"), []byte(f.newline))
 	}
 }
 
