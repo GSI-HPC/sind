@@ -104,15 +104,19 @@ type toolProgressRelay struct {
 }
 
 // relayed is a call whose progress is carried back: the request of the
-// stream's client and the token it sent.
+// stream's client, its context and the token it sent. go-sdk takes the
+// event stream that answers the request from the context: without it, the
+// notifications go to the session's own GET stream, which a client need not
+// open.
 type relayed struct {
+	ctx   context.Context
 	req   *mcp.CallToolRequest
 	token any
 }
 
-// add registers the call of req, which came with a progress token, and
+// add registers the call of req, whose context is ctx and which came with a progress token, and
 // returns the token to forward it with and the function that forgets it.
-func (r *toolProgressRelay) add(req *mcp.CallToolRequest) (token int, forget func()) {
+func (r *toolProgressRelay) add(ctx context.Context, req *mcp.CallToolRequest) (token int, forget func()) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.calls == nil {
@@ -120,7 +124,7 @@ func (r *toolProgressRelay) add(req *mcp.CallToolRequest) (token int, forget fun
 	}
 	r.next++
 	token = r.next
-	r.calls[token] = relayed{req: req, token: req.Params.GetProgressToken()}
+	r.calls[token] = relayed{ctx: ctx, req: req, token: req.Params.GetProgressToken()}
 	return token, func() {
 		r.mu.Lock()
 		defer r.mu.Unlock()
@@ -130,7 +134,7 @@ func (r *toolProgressRelay) add(req *mcp.CallToolRequest) (token int, forget fun
 
 // handle sends a notification of the inner server on to the client of the
 // call it belongs to. A notification of a call that has ended is dropped.
-func (r *toolProgressRelay) handle(ctx context.Context, n *mcp.ProgressNotificationClientRequest) {
+func (r *toolProgressRelay) handle(_ context.Context, n *mcp.ProgressNotificationClientRequest) {
 	token, ok := n.Params.ProgressToken.(float64)
 	if !ok {
 		if i, isInt := n.Params.ProgressToken.(int); isInt {
@@ -146,7 +150,7 @@ func (r *toolProgressRelay) handle(ctx context.Context, n *mcp.ProgressNotificat
 	if !ok || call.req.Session == nil {
 		return
 	}
-	_ = call.req.Session.NotifyProgress(ctx, &mcp.ProgressNotificationParams{
+	_ = call.req.Session.NotifyProgress(call.ctx, &mcp.ProgressNotificationParams{
 		ProgressToken: call.token,
 		Progress:      n.Params.Progress,
 		Total:         n.Params.Total,
