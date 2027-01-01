@@ -194,6 +194,13 @@ When it creates a [monitored]({{< relref "/guides/monitoring" >}}) cluster, sind
 
 sind provides a working starter configuration. For additional customization after creation, users can:
 
-- Edit config files on the controller (the config volume is writable)
+- Edit config files on the controller. All nodes read the same `/etc/slurm`, so one edit is enough. Then reconfigure, or restart the daemons for a parameter that needs it:
+
+  ```bash
+  sind ssh controller.dev -- 'echo SchedulerParameters=bf_continue >> /etc/slurm/slurm.conf'
+  sind exec dev -- scontrol reconfigure
+  ```
+
+  To keep the change for the next cluster, put it in the [`main` section]({{< relref "/configuration/cluster-config#slurm-section" >}})
 - Add include files for custom configuration
 - Replace the entire configuration (but `sind create worker` will fail for managed nodes without `sind-nodes.conf`)

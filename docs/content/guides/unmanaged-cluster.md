@@ -106,6 +106,15 @@ worker-0.dev.sind.sind
 worker-1.dev.sind.sind
 ```
 
+Then run the playbook:
+
+```bash
+ansible-playbook -i inventory.ini site.yml \
+  --ssh-common-args="-F $(sind get ssh-config)"
+```
+
+With `-F`, ssh reads sind's config only, and your `~/.ssh/config` can stay as it is. For a clean run, delete the cluster and create it again.
+
 Keep in mind:
 
 - Write Slurm files on a controller. On the other nodes `/etc/slurm` is read-only, and every node reads the same files. slurmdbd insists on a `slurmdbd.conf` owned by its `SlurmUser` with mode `0600`.

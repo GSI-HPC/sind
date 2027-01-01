@@ -119,6 +119,7 @@ Watch the takeover and the logs of either controller:
 
 ```bash
 watch sind get cluster dev
+# in a second terminal
 sind logs controller-backup.dev slurmctld --follow
 ```
 
