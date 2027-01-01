@@ -173,7 +173,7 @@ pkg/cmdexec
 pkg/config
   → internal/hostname
 pkg/docker
-  → pkg/cmdexec pkg/log internal/execopt
+  → pkg/cmdexec pkg/log internal/detach internal/execopt
 pkg/log
 pkg/mesh
   → pkg/cmdexec pkg/config pkg/docker pkg/log internal/detach internal/natsort

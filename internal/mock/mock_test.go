@@ -434,3 +434,29 @@ func TestExecutor_EndedContext(t *testing.T) {
 	assert.Equal(t, "ok", stdout)
 	assert.Len(t, ignoring.Calls, 1)
 }
+
+// TestExecutor_Before checks that Before holds back one call while another
+// one goes on.
+func TestExecutor_Before(t *testing.T) {
+	started := make(chan struct{})
+	m := Executor{
+		OnCall: func(args []string, _ string) Result { return Result{Stdout: args[0]} },
+		Before: func(args []string) {
+			if args[0] == "first" {
+				<-started
+				return
+			}
+			close(started)
+		},
+	}
+	held := make(chan string)
+	go func() {
+		out, _, _ := m.Run(context.Background(), "docker", "first")
+		held <- out
+	}()
+	out, _, err := m.Run(t.Context(), "docker", "second")
+	require.NoError(t, err)
+	assert.Equal(t, "second", out)
+	assert.Equal(t, "first", <-held)
+	assert.Equal(t, "second", m.Calls[0].Args[0])
+}

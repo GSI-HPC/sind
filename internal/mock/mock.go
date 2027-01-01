@@ -68,6 +68,11 @@ type Executor struct {
 	// recorded, as OSExecutor does not start the command.
 	IgnoreContext bool
 
+	// Before, if set, is called as a command starts, before it is answered.
+	// Unlike OnCall it may block, as the other calls go on: a test holds a
+	// call back with it until others have started.
+	Before func(args []string)
+
 	// NoTerminal makes the mock open no terminal for a command run
 	// execopt.WithTerminal, as OSExecutor where it cannot: the command
 	// writes to a pipe.
@@ -126,6 +131,9 @@ func (m *Executor) setOnCall(onCall func(args []string, stdin string) Result) {
 func (m *Executor) record(ctx context.Context, name string, args []string, stdin string) (string, string, error) {
 	if err := m.contextErr(ctx); err != nil {
 		return "", "", err
+	}
+	if m.Before != nil {
+		m.Before(args)
 	}
 	stdout, stderr, err := m.dispatch(name, args, stdin)
 	if !m.NoTerminal {

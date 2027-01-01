@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -112,6 +113,40 @@ func TestSetupNodes_ReportsTheNodes(t *testing.T) {
 `, testutil.WithoutCalls(w.Events()))
 }
 
+// holdUntil is a mock.Executor.Before that holds back the calls that held
+// matches until a call that matches has started for each of started.
+func holdUntil(held func(args []string) bool, started ...func(args []string) bool) func(args []string) {
+	waits := make([]func(), len(started))
+	marks := make([]func(), len(started))
+	for i := range started {
+		done := make(chan struct{})
+		marks[i] = sync.OnceFunc(func() { close(done) })
+		waits[i] = func() {
+			select {
+			case <-done:
+			case <-time.After(10 * time.Second): // the test then fails on what it got
+			}
+		}
+	}
+	return func(args []string) {
+		for i, match := range started {
+			if match(args) {
+				marks[i]()
+			}
+		}
+		if held(args) {
+			for _, wait := range waits {
+				wait()
+			}
+		}
+	}
+}
+
+// createsClusterNetwork matches the docker network create of cluster dev.
+func createsClusterNetwork(args []string) bool {
+	return args[0] == "network" && args[1] == "create" && slices.Contains(args, "sind-dev-net")
+}
+
 // A node's setup is the call "setup", with its docker exec under it,
 // ended with the setup's error; stopped by a sibling's failure, it ends
 // canceled.
@@ -148,8 +183,9 @@ func TestSetupNode_IsTheCallSetup(t *testing.T) {
 // canceled, not failed, and the error is that of the node that failed.
 func TestSetupNodes_AFailedNodeCancelsTheOthers(t *testing.T) {
 	ctx, w := progresstest.Watch(t.Context(), t)
-	// The docker calls are answered after the cancel too, so that every
-	// node gets as far as its wait, whichever ran first.
+	// The docker calls are answered after the cancel too, and the create
+	// that fails waits for the others, so that every node gets as far as its
+	// wait, whichever ran first.
 	m := &mock.Executor{IgnoreContext: true, OnCall: nodesOnCall(t, func(args []string) (mock.Result, bool) {
 		switch {
 		case args[0] == "create" && strings.Contains(strings.Join(args, " "), "sind-dev-worker-0"):
@@ -160,6 +196,12 @@ func TestSetupNodes_AFailedNodeCancelsTheOthers(t *testing.T) {
 		}
 		return mock.Result{}, false
 	})}
+	creates := func(node string) func([]string) bool {
+		return func(args []string) bool {
+			return args[0] == "create" && strings.Contains(strings.Join(args, " "), "sind-dev-"+node)
+		}
+	}
+	m.Before = holdUntil(creates("worker-0"), creates("worker-1"), creates("worker-2"))
 	_, err := setupNodesOn(ctx, m, workerConfigs("worker-0", "worker-1", "worker-2")...)
 
 	require.EqualError(t, err, "node worker-0: creating container worker-0: image not found")
@@ -215,10 +257,11 @@ func TestCreate_AFailedPullStopsThePreflight(t *testing.T) {
 	cfg := createCfg()
 	cfg.Pull = true
 
-	// The checks' docker calls are answered after the failed pull cancelled
-	// them too, so that they create what the rollback removes.
+	// The pull fails once the cluster network is being created, so that the
+	// rollback has something to remove.
 	m := createExecutor(t, pullOnCall(mock.Result{Err: errors.New("manifest unknown")}))
 	m.IgnoreContext = true
+	m.Before = holdUntil(func(args []string) bool { return args[0] == "pull" }, createsClusterNetwork)
 	err := runCreateOn(ctx, t, m, cfg, false)
 
 	require.EqualError(t, err, "pulling img:1: manifest unknown")
@@ -236,12 +279,13 @@ step rollback: ok
 // the preflight is not stopped by a pull.
 func TestCreate_AFailedImageInspectionFailsThePreflight(t *testing.T) {
 	ctx, w := progresstest.Watch(t.Context(), t)
-	// The checks' docker calls are answered after the failed inspection
-	// cancelled them too, so that they create what the rollback removes.
+	// The inspection fails once the cluster network is being created, so
+	// that the rollback has something to remove.
 	m := createExecutor(t, func(args []string, _ string) (mock.Result, bool) {
 		return mock.Result{Err: errors.New("docker daemon unavailable")}, isImageExists(args)
 	})
 	m.IgnoreContext = true
+	m.Before = holdUntil(isImageExists, createsClusterNetwork)
 	err := runCreateOn(ctx, t, m, createCfg(), false)
 
 	require.EqualError(t, err, "inspecting image img:1: docker daemon unavailable")

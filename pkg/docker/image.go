@@ -74,7 +74,9 @@ func (c *Client) PullImage(ctx context.Context, image string) error {
 }
 
 // RunEphemeral runs a command in a temporary container and returns its stdout.
-// The container is removed after the command completes (docker run --rm).
+// The container is removed after the command completes (docker run --rm). An
+// interrupt lets a short command finish (see outputToEnd): docker run killed
+// before it started the container would leave it behind.
 func (c *Client) RunEphemeral(ctx context.Context, image string, command ...string) (string, error) {
 	return c.RunEphemeralWith(ctx, nil, image, command...)
 }
@@ -86,5 +88,5 @@ func (c *Client) RunEphemeralWith(ctx context.Context, flags []string, image str
 	args = append(args, flags...)
 	args = append(args, image)
 	args = append(args, command...)
-	return c.output(ctx, args...)
+	return c.outputToEnd(ctx, args...)
 }

@@ -1930,9 +1930,9 @@ func TestWorkerAdd_RollbackSkipsUncreatedWorkers(t *testing.T) {
 	}
 	pipes := &mock.Pipes{}
 	t.Cleanup(pipes.CloseAll)
-	// The docker create of worker-1 is answered after the failed create of
-	// worker-2 cancelled it too, so that the rollback has worker-1 to
-	// remove, whichever ran first.
+	// The failed create of worker-2 cancels that of worker-1: one that ran
+	// by then finishes, and the rollback removes its container, and one that
+	// did not run yet never does.
 	m := &mock.Executor{IgnoreContext: true, OnCall: onCall, OnStart: pipes.OnStart}
 	client := docker.NewClient(m)
 	var logs strings.Builder
@@ -1942,7 +1942,8 @@ func TestWorkerAdd_RollbackSkipsUncreatedWorkers(t *testing.T) {
 
 	require.ErrorContains(t, err, "creating container worker-2")
 	assert.NotContains(t, logs.String(), "already gone")
-	assert.Equal(t, 1, countCalls(m.Calls, "rm", "-f", "-v", "sind-dev-worker-1"))
+	_, created := createArgs(m.Calls, "sind-dev-worker-1")
+	assert.Equal(t, created, countCalls(m.Calls, "rm", "-f", "-v", "sind-dev-worker-1") == 1)
 	assert.Zero(t, countCalls(m.Calls, "rm", "-f", "-v", "sind-dev-worker-2"))
 	for _, c := range m.Calls {
 		assert.False(t, c.Args[0] == "inspect" && c.Args[len(c.Args)-1] == "sind-dev-worker-2",

@@ -73,14 +73,14 @@ var addressPoolsExhausted = []string{
 }
 
 // createNetwork runs docker network create with the given extra flags
-// (IPAM, --config-only). When the default address pools are used up, the
+// (IPAM, --config-only). An interrupt lets it finish (see outputToEnd). When the default address pools are used up, the
 // error wraps ErrAddressPoolsExhausted and says how to get more.
 func (c *Client) createNetwork(ctx context.Context, name NetworkName, labels Labels, flags []string) (NetworkID, error) {
 	args := []string{"network", "create"}
 	args = append(args, flags...)
 	args = append(args, SortedLabelFlags(labels)...)
 	args = append(args, string(name))
-	stdout, _, err := c.run(ctx, args...)
+	stdout, err := c.outputToEnd(ctx, args...)
 	if err != nil {
 		for _, msg := range addressPoolsExhausted {
 			if strings.Contains(err.Error(), msg) {

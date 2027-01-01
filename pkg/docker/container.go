@@ -27,10 +27,11 @@ func (c *Client) ContainerExists(ctx context.Context, name ContainerName) (bool,
 }
 
 // CreateContainer creates a container without starting it (docker create).
-// Use StartContainer to start it afterwards. Returns the container ID.
+// Use StartContainer to start it afterwards. Returns the container ID. An
+// interrupt lets it finish (see outputToEnd).
 func (c *Client) CreateContainer(ctx context.Context, args ...string) (ContainerID, error) {
 	createArgs := append([]string{"create"}, args...)
-	stdout, err := c.output(ctx, createArgs...)
+	stdout, err := c.outputToEnd(ctx, createArgs...)
 	return ContainerID(strings.TrimSpace(stdout)), err
 }
 
@@ -39,7 +40,7 @@ func (c *Client) CreateContainer(ctx context.Context, args ...string) (Container
 // element. Returns the container ID.
 func (c *Client) RunContainer(ctx context.Context, args ...string) (ContainerID, error) {
 	runArgs := append([]string{"run", "-d"}, args...)
-	stdout, err := c.output(ctx, runArgs...)
+	stdout, err := c.outputToEnd(ctx, runArgs...)
 	return ContainerID(strings.TrimSpace(stdout)), err
 }
 

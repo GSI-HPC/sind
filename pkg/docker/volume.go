@@ -21,12 +21,14 @@ func (c *Client) VolumeLabels(ctx context.Context, name VolumeName) (Labels, boo
 }
 
 // CreateVolume creates a Docker volume.
-// Labels are applied as --label flags when non-nil.
+// Labels are applied as --label flags when non-nil. An interrupt lets it
+// finish (see outputToEnd).
 func (c *Client) CreateVolume(ctx context.Context, name VolumeName, labels Labels) error {
 	args := []string{"volume", "create"}
 	args = append(args, SortedLabelFlags(labels)...)
 	args = append(args, string(name))
-	return c.do(ctx, args...)
+	_, err := c.outputToEnd(ctx, args...)
+	return err
 }
 
 // RemoveVolume removes a Docker volume, retrying past the dockerd
