@@ -78,7 +78,7 @@ sind includes a built-in [Model Context Protocol](https://modelcontextprotocol.i
 
 ## Cite sind
 
-If you use sind in your research, please cite it. GitHub shows the citation in APA and BibTeX under "Cite this repository" on the [repository page](https://github.com/GSI-HPC/sind), from its `CITATION.cff`.
+If you use sind in your research, please cite it. The DOI [10.5281/zenodo.25877913](https://doi.org/10.5281/zenodo.25877913) stands for all versions of sind, and its Zenodo page lists the DOI of each release. GitHub shows the citation in APA and BibTeX under "Cite this repository" on the [repository page](https://github.com/GSI-HPC/sind), from its `CITATION.cff`.
 
 ## Next steps
 

@@ -2,6 +2,7 @@
   "@context": "https://w3id.org/codemeta/3.0",
   "@type": "SoftwareSourceCode",
   "name": "sind",
+  "identifier": "https://doi.org/10.5281/zenodo.25877913",
   "description": "sind (Slurm in Docker) creates and manages containerized Slurm clusters for development, testing, teaching and continuous integration. Admins test their configuration management, users try their applications with batch jobs and MPI, tool developers work against a real Slurm API, and new users learn Slurm by trying things and breaking them, all without risk to a production cluster. Inspired by kind (Kubernetes in Docker), it runs controller, database, REST API, submitter and worker nodes as systemd-based system containers on one Docker host, without privileged containers. The node images cover the supported Slurm release lines on linux/amd64 and linux/arm64, each with a full MPI stack. Clusters can have job accounting with MariaDB and slurmdbd, users and Slurm accounts, slurmrestd with JWT authentication, CVMFS mounts and an opt-in Prometheus, Loki and Grafana monitoring stack. Workers can be added and removed at run time, and nodes can be shut down, rebooted, frozen and power-cycled to simulate failures. sind is a command line tool, a Go library, a web UI and an MCP server; the GitHub Action sind-action creates clusters in CI jobs.",
   "keywords": [
     "Slurm",
