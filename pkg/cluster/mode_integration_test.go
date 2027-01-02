@@ -311,6 +311,7 @@ slurm:
 	primary := ContainerName(realm, clusterName, "controller")
 	backup := ContainerName(realm, clusterName, ControllerBackupShortName)
 	worker := ContainerName(realm, clusterName, "worker-0")
+	logSlurmctldOnFailure(t, c, primary, backup)
 
 	out, err := c.Exec(ctx, primary, "scontrol", "show", "config")
 	require.NoError(t, err)
@@ -1259,6 +1260,27 @@ func waitInControl(t *testing.T, c *docker.Client, realm, clusterName, shortName
 		time.Sleep(time.Second)
 	}
 	t.Fatalf("%s not in control after 2m; last HA state: %s", shortName, last)
+}
+
+// logSlurmctldOnFailure logs, when the test fails, what slurmctld of each
+// controller that runs wrote, and the files of its state: which jobs and
+// nodes a takeover recovered, and from when.
+func logSlurmctldOnFailure(t *testing.T, c *docker.Client, controllers ...docker.ContainerName) {
+	t.Helper()
+	t.Cleanup(func() {
+		if !t.Failed() {
+			return
+		}
+		for _, name := range controllers {
+			for _, args := range [][]string{
+				{"journalctl", "-u", "slurmctld", "--no-pager", "-o", "short-precise"},
+				{"ls", "-l", "--time-style=full-iso", slurm.StateSaveLocation},
+			} {
+				out, err := c.Exec(context.Background(), name, args...)
+				t.Logf("%s: %s (%v):\n%s", name, strings.Join(args, " "), err, out)
+			}
+		}
+	})
 }
 
 // testMesh checks the prerequisites and sets up the mesh of a new realm
