@@ -6,8 +6,7 @@
   "inherit": ["GITHUB_TOKEN"],
   "setup": [
     "cd ~/sind-demo",
-    "export PATH=\"$HOME/.local/share/mise/shims:$PATH\"",
-    "export MISE_MINIMUM_RELEASE_AGE=0"
+    "export PATH=\"$HOME/.local/share/mise/shims:$PATH\""
   ],
   "steps": [
     { "run": "mise use -g github:GSI-HPC/sind", "timeout": 300 }

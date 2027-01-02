@@ -71,7 +71,8 @@ jobs:
             echo "$release"
           } | sha256sum | cut -c1-16)
           echo "videos=$videos" >> "$GITHUB_OUTPUT"
-          echo "key=tour-recordings-$key" >> "$GITHUB_OUTPUT"
+          # Raise v2 when a change of this workflow changes what is recorded.
+          echo "key=tour-recordings-v2-$key" >> "$GITHUB_OUTPUT"
 
       - name: Restore the recordings
         if: steps.plan.outputs.videos != '[]'
@@ -101,6 +102,10 @@ jobs:
           # mise's GitHub backend lists the sind releases with it.
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          # mise installs no release of the last 24 hours by default; part 1
+          # installs the latest sind release, also right after it is published.
+          sudo mkdir -p /etc/mise
+          printf '[settings]\nminimum_release_age = "0s"\n' | sudo tee /etc/mise/config.toml >/dev/null
           video/record/setup-host.sh
           (cd video && npm ci --no-audit --no-fund)
           PATH="$HOME/.local/bin:$PATH" video/record/record.sh
