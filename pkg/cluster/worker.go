@@ -814,8 +814,9 @@ func defaultWorkerShape(controllerImage string) workerShape {
 // docker inspect reports it. The image is the container's image ID: its
 // tag may since have moved to another image, even another Slurm release.
 // A resource docker reports none for keeps fallback's value. The security
-// options every node gets are left out, as sind decides on them for each
-// new worker, and so is taskAffinityCapability where sind gave it to this
+// options and the dropped capabilities (defaultCapDrops) that every node
+// gets are left out, as sind decides on them for each new worker, and so is
+// taskAffinityCapability where sind gave it to this
 // worker by itself: on a managed worker of a cluster whose slurm.conf
 // enables task/affinity, as taskAffinity says (see
 // getsTaskAffinityCapability). A SYS_NICE the user asked for stays.
@@ -823,7 +824,7 @@ func defaultWorkerShape(controllerImage string) workerShape {
 // ones modelled on a managed worker keep its SYS_NICE.
 func existingWorkerShape(ctx context.Context, info *docker.ContainerInfo, fallback workerShape, taskAffinity bool) workerShape {
 	hc := info.HostConfig
-	capDrop := capabilityNames(hc.CapDrop)
+	capDrop := capabilityNames(hc.CapDrop, defaultCapDrops(capabilityNames(hc.CapAdd), nil)...)
 	var own []string
 	if isManaged(info.Labels) && getsTaskAffinityCapability(taskAffinity, capDrop) {
 		own = append(own, taskAffinityCapability)

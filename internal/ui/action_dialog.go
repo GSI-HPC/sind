@@ -631,7 +631,7 @@ type actList struct{ Attr, Example string }
 
 // Lists are the fields of the node that take a list.
 func (n actNodeView) Lists() []actList {
-	return []actList{{"capAdd", "such as SYS_ADMIN"}, {"capDrop", "such as NET_RAW"}, {"devices", "such as /dev/fuse"}, {"securityOpt", "such as seccomp=unconfined"}}
+	return []actList{{"capAdd", "such as SYS_ADMIN"}, {"capDrop", "such as SETFCAP"}, {"devices", "such as /dev/fuse"}, {"securityOpt", "such as seccomp=unconfined"}}
 }
 
 // Chip is the text of the node's size button: its own values, or

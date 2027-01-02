@@ -27,7 +27,7 @@ toc: true
 | `managed` | controller + db + api + worker | `true` | Worker: start slurmd and add to slurm.conf. Db: run MariaDB and slurmdbd and configure accounting (see below). Api: run slurmrestd and set up JWT (see below). Controller: `false` makes the whole cluster unmanaged (see below) |
 | `backupController` | controller only | `false` | Add a backup controller, `controller-backup` (see below) |
 | `capAdd` | global + per-node | none | Extra Linux capabilities (e.g. `SYS_ADMIN`) |
-| `capDrop` | global + per-node | none | Dropped Linux capabilities |
+| `capDrop` | global + per-node | none | Dropped Linux capabilities, besides `MKNOD` and `NET_RAW` |
 | `devices` | global + per-node | none | Host devices to expose (e.g. `/dev/fuse`) |
 | `securityOpt` | global + per-node | none | Extra security options |
 
@@ -204,6 +204,8 @@ nodes:
 With `-v`, `sind create cluster` and `sind create worker` log an `extra privileges` notice at the info level for each node that gets extra capabilities, devices or security options, or bind-mounts host directories (the data directory, the host's `/cvmfs`), the `SYS_NICE` that sind adds for `task/affinity` included. Without `-v` it is not shown: it is no warning, and a creation that succeeds prints nothing but, on a terminal, the lines its [progress display]({{< relref "/usage/progress" >}}) leaves.
 
 `securityOpt` entries must name an option Docker knows (`label`, `apparmor`, `seccomp`, `no-new-privileges`, `writable-cgroups` or `systempaths`); sind rejects others before it creates any container, and Docker checks the values.
+
+Nodes have the capabilities of Docker's default set without `MKNOD`, which makes device files, and `NET_RAW`, which sends raw packets. Slurm, MPI, `ssh`, `dnf` and `ping` do not need them. Tools such as `tcpdump` need `NET_RAW`: give it back with `capAdd: [NET_RAW]`, or for a new worker with `--cap-add NET_RAW`.
 
 One capability sind adds itself, and only when the [`main` section]({{< relref "/configuration/cluster-config#slurm-section" >}}) sets a `TaskPlugin` with `task/affinity`: managed workers then get `SYS_NICE`, including workers added later with `sind create worker`. slurmstepd binds each task to its CPUs after the task has become the job's user, and setting the CPU affinity of another user's process needs `CAP_SYS_NICE`, which Docker drops by default. Without it, every job of a user other than root fails with `task_g_set_affinity` and "Slurmd could not execve job". sind's default, `TaskPlugin=task/cgroup`, binds no tasks and needs no extra capability (see [Slurm Configuration]({{< relref "/architecture/slurm-config#slurmconf" >}})). A `capDrop` of `SYS_NICE` or `ALL` keeps the capability off, as `--cap-drop` would not undo sind's `--cap-add`. For an unmanaged cluster whose own `slurm.conf` uses `task/affinity`, add `SYS_NICE` to the workers' `capAdd`; workers added later with `sind create worker` inherit it, as they do every capability sind did not add itself.
 

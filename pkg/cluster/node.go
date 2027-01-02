@@ -136,7 +136,7 @@ type nodeRunConfig struct {
 	SharedState     bool        // mount the shared slurmctld state volume (controllers of a backup pair)
 	ContainerNumber int         // 1-based compose container instance number
 	CapAdd          []string    // extra Linux capabilities (e.g. "SYS_ADMIN")
-	CapDrop         []string    // dropped Linux capabilities
+	CapDrop         []string    // dropped Linux capabilities, besides defaultCapDrop
 	Devices         []string    // host devices to expose (e.g. "/dev/fuse")
 	SecurityOpt     []string    // extra security options
 
@@ -185,6 +185,27 @@ type nodeRunConfig struct {
 // the mesh network (see buildRunArgs).
 func clusterNetworkSpec(realm, clusterName string) string {
 	return "name=" + string(NetworkName(realm, clusterName)) + ",gw-priority=1"
+}
+
+// defaultCapDrop are the capabilities of Docker's default set that no node
+// gets unless capAdd lists them, as neither systemd nor Slurm needs them:
+// with MKNOD, root in a node can make a device file in a shared host
+// directory, and with NET_RAW it can forge packets to the other containers
+// of its networks.
+var defaultCapDrop = []string{"MKNOD", "NET_RAW"}
+
+// defaultCapDrops returns what buildRunArgs drops of defaultCapDrop besides
+// capDrop: not what capAdd or capDrop list already, and nothing when one of
+// them lists ALL. A --cap-drop takes a capability out of a --cap-add ALL.
+func defaultCapDrops(capAdd, capDrop []string) []string {
+	var drops []string
+	for _, c := range defaultCapDrop {
+		listed := func(caps []string) bool { return slices.Contains(caps, c) || slices.Contains(caps, "ALL") }
+		if !listed(capAdd) && !listed(capDrop) {
+			drops = append(drops, c)
+		}
+	}
+	return drops
 }
 
 // taskAffinityCapability is the capability managed workers get when the
@@ -322,7 +343,7 @@ func buildRunArgs(cfg nodeRunConfig) []string {
 	for _, cap := range cfg.CapAdd {
 		args = append(args, "--cap-add", cap)
 	}
-	for _, cap := range cfg.CapDrop {
+	for _, cap := range slices.Concat(defaultCapDrops(cfg.CapAdd, cfg.CapDrop), cfg.CapDrop) {
 		args = append(args, "--cap-drop", cap)
 	}
 	for _, dev := range cfg.Devices {

@@ -569,7 +569,7 @@ func TestWorkerAdd_InheritsShape(t *testing.T) {
 	assert.Equal(t, []string{"2g"}, testutil.ArgValues(args, "--memory"))
 	assert.Contains(t, testutil.ArgValues(args, "--tmpfs"), "/tmp:rw,nosuid,nodev,size=1g")
 	assert.Equal(t, []string{"SYS_ADMIN", "SYS_NICE"}, testutil.ArgValues(args, "--cap-add"))
-	assert.Equal(t, []string{"NET_RAW"}, testutil.ArgValues(args, "--cap-drop"))
+	assert.Equal(t, []string{"MKNOD", "NET_RAW"}, testutil.ArgValues(args, "--cap-drop"))
 	assert.Equal(t, []string{"/dev/fuse", "/dev/sda:/dev/xvdc:r"}, testutil.ArgValues(args, "--device"))
 	assert.Equal(t, []string{"writable-cgroups=true", "label=disable", "apparmor=unconfined"}, testutil.ArgValues(args, "--security-opt"))
 	writes := nodesConfWrites(m.Calls)
@@ -630,7 +630,7 @@ func TestWorkerAdd_OptionsOverrideShape(t *testing.T) {
 	assert.Equal(t, []string{"8g"}, testutil.ArgValues(args, "--memory"))
 	assert.Contains(t, testutil.ArgValues(args, "--tmpfs"), "/tmp:rw,nosuid,nodev,size=2g")
 	assert.Equal(t, []string{"NET_ADMIN"}, testutil.ArgValues(args, "--cap-add"))
-	assert.Equal(t, []string{"MKNOD"}, testutil.ArgValues(args, "--cap-drop"))
+	assert.Equal(t, []string{"NET_RAW", "MKNOD"}, testutil.ArgValues(args, "--cap-drop"))
 	assert.Equal(t, []string{"/dev/kvm"}, testutil.ArgValues(args, "--device"))
 	assert.Equal(t, []string{"writable-cgroups=true", "label=disable", "no-new-privileges"}, testutil.ArgValues(args, "--security-opt"))
 }
@@ -664,7 +664,7 @@ func TestWorkerAdd_EmptyListsClearShape(t *testing.T) {
 	args, ok := createArgs(m.Calls, "sind-dev-worker-1")
 	require.True(t, ok)
 	assert.Equal(t, []string{"SYS_NICE"}, testutil.ArgValues(args, "--cap-add"), "sind's SYS_NICE only")
-	assert.Empty(t, testutil.ArgValues(args, "--cap-drop"))
+	assert.Equal(t, []string{"MKNOD", "NET_RAW"}, testutil.ArgValues(args, "--cap-drop"), "those of every node only")
 	assert.Empty(t, testutil.ArgValues(args, "--device"))
 	assert.Equal(t, []string{"writable-cgroups=true", "label=disable"}, testutil.ArgValues(args, "--security-opt"))
 }
@@ -2527,6 +2527,28 @@ func TestExistingWorkerShape_TaskAffinityCapability(t *testing.T) {
 			shape := existingWorkerShape(t.Context(), info, defaultWorkerShape("sha256:ctrl"), tt.taskAffinity)
 
 			assert.Equal(t, tt.want, shape.CapAdd)
+		})
+	}
+}
+
+func TestExistingWorkerShape_CapDrop(t *testing.T) {
+	// The capabilities that every node drops are left out, so that --cap-add
+	// gives one of them to a new worker; one dropped from ALL is the user's.
+	for _, tt := range []struct {
+		name               string
+		capAdd, drop, want []string
+	}{
+		{"default", nil, []string{"CAP_MKNOD", "CAP_NET_RAW"}, nil},
+		{"older worker", nil, nil, nil},
+		{"another", []string{"CAP_NET_RAW"}, []string{"CAP_MKNOD", "CAP_SETFCAP"}, []string{"SETFCAP"}},
+		{"from all", []string{"CAP_ALL"}, []string{"CAP_NET_RAW"}, []string{"NET_RAW"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			info := &docker.ContainerInfo{HostConfig: docker.HostConfig{CapAdd: tt.capAdd, CapDrop: tt.drop}}
+
+			shape := existingWorkerShape(t.Context(), info, defaultWorkerShape("sha256:ctrl"), false)
+
+			assert.Equal(t, tt.want, shape.CapDrop)
 		})
 	}
 }

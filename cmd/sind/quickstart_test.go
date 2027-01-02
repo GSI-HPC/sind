@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -101,6 +102,20 @@ func TestQuickstart(t *testing.T) {
 	stdout, _, err = executeWithRealmCtx(ctx, realm, "exec", "--", "sh", "-c", "cat slurm-*.out")
 	require.NoError(t, err)
 	assert.Contains(t, stdout, "worker-0")
+
+	// The files of the job belong to the user who created the cluster.
+	outputs, err := filepath.Glob(filepath.Join(dataDir, "slurm-*.out"))
+	require.NoError(t, err)
+	require.Len(t, outputs, 1)
+	for _, file := range append(outputs, filepath.Join(dataDir, "job.sh")) {
+		var st syscall.Stat_t
+		require.NoError(t, syscall.Stat(file, &st))
+		assert.Equal(t, os.Getuid(), int(st.Uid), file)
+	}
+
+	// Root in a node cannot make device files.
+	_, _, err = executeWithRealmCtx(ctx, realm, "exec", "--user", "root", "--", "mknod", "/tmp/null", "c", "1", "3")
+	require.Error(t, err)
 
 	// ## SSH into a node
 	// sind ssh controller

@@ -994,12 +994,30 @@ func TestBuildRunArgs_CapAdd(t *testing.T) {
 }
 
 func TestBuildRunArgs_CapDrop(t *testing.T) {
-	cfg := defaultRunConfig()
-	cfg.CapDrop = []string{"MKNOD"}
-	args := buildRunArgs(cfg)
+	// Every node drops MKNOD and NET_RAW but for what capAdd gives it; a
+	// drop would take a capability out of ALL.
+	for _, tt := range []struct {
+		name               string
+		capAdd, drop, want []string
+	}{
+		{"default", nil, nil, []string{"MKNOD", "NET_RAW"}},
+		{"another", nil, []string{"SETFCAP"}, []string{"MKNOD", "NET_RAW", "SETFCAP"}},
+		{"listed", nil, []string{"MKNOD"}, []string{"NET_RAW", "MKNOD"}},
+		{"all", nil, []string{"ALL"}, []string{"ALL"}},
+		{"added", []string{"NET_RAW"}, nil, []string{"MKNOD"}},
+		{"all added", []string{"ALL"}, nil, nil},
+		{"all added but one", []string{"ALL"}, []string{"NET_RAW"}, []string{"NET_RAW"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := defaultRunConfig()
+			cfg.CapAdd, cfg.CapDrop = tt.capAdd, tt.drop
 
-	caps := testutil.ArgValues(args, "--cap-drop")
-	assert.Equal(t, []string{"MKNOD"}, caps)
+			args := buildRunArgs(cfg)
+
+			assert.Equal(t, tt.want, testutil.ArgValues(args, "--cap-drop"))
+			assert.Equal(t, tt.capAdd, testutil.ArgValues(args, "--cap-add"))
+		})
+	}
 }
 
 func TestBuildRunArgs_Devices(t *testing.T) {
@@ -1027,12 +1045,12 @@ func TestBuildRunArgs_NoSecurityFieldsByDefault(t *testing.T) {
 	cfg := defaultRunConfig()
 	args := buildRunArgs(cfg)
 
-	// No --cap-add, --cap-drop, or --device flags
+	// No --cap-add or --device flags, and the dropped capabilities of every node
 	caps := testutil.ArgValues(args, "--cap-add")
 	assert.Empty(t, caps)
 
 	drops := testutil.ArgValues(args, "--cap-drop")
-	assert.Empty(t, drops)
+	assert.Equal(t, []string{"MKNOD", "NET_RAW"}, drops)
 
 	devs := testutil.ArgValues(args, "--device")
 	assert.Empty(t, devs)

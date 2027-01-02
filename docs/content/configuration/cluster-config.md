@@ -135,7 +135,7 @@ The `defaults` section sets values inherited by all nodes unless overridden at t
 | `memory` | `"512m"` | Memory limit per container, without swap, in Docker's size syntax (see below); a managed worker's Slurm `RealMemory`; `/dev/shm` gets half of it |
 | `tmpSize` | `"256m"` | tmpfs size for `/tmp`; files there count against `memory` |
 | `capAdd` | none | Extra Linux capabilities |
-| `capDrop` | none | Dropped Linux capabilities |
+| `capDrop` | none | Dropped Linux capabilities, besides [`MKNOD` and `NET_RAW`]({{< relref "/configuration/node-definitions#capabilities-and-devices" >}}) |
 | `devices` | none | Host devices to expose |
 | `securityOpt` | none | Extra security options |
 

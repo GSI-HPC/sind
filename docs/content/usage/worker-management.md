@@ -48,7 +48,7 @@ The dialog sets no other flag. For the other flags, copy the command from the **
 | `--pull` | `SIND_PULL`, else `false` | Pull the `--image` once before creating containers; needs `--image`, and without one sind does not read `SIND_PULL` |
 | `--wait` | `SIND_WAIT`, else `5m` | How long to wait for the new workers to become ready and to register with slurmctld, counted from when their containers have started; `0` for no limit |
 | `--cap-add` | the newest worker's, else none | Add Linux capability (repeatable; e.g. `SYS_ADMIN`); `--cap-add=` for none |
-| `--cap-drop` | the newest worker's, else none | Drop Linux capability (repeatable); `--cap-drop=` for none |
+| `--cap-drop` | the newest worker's, else none | Drop Linux capability (repeatable), besides [`MKNOD` and `NET_RAW`]({{< relref "/configuration/node-definitions#capabilities-and-devices" >}}); `--cap-drop=` for none |
 | `--device` | the newest worker's, else none | Expose host device (repeatable; e.g. `/dev/fuse`); `--device=` for none |
 | `--security-opt` | the newest worker's, else none | Security option (repeatable); `--security-opt=` for none |
 
