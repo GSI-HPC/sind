@@ -83,7 +83,7 @@ Before creating the nodes, sind tries the mount in a throwaway container of the 
 
 ### Volume plugin
 
-A Docker volume plugin runs the CVMFS client on the host as a privileged daemon, and the nodes stay unprivileged. sind uses it when `docker plugin ls` shows an enabled volume plugin named `cvmfs`, which is the name `volume-driver=cvmfs` resolves to. Install a plugin under that name with `docker plugin install --alias cvmfs <plugin>`.
+A Docker volume plugin runs the CVMFS client on the host as a privileged daemon, and the nodes need no additional capabilities or devices. sind uses it when `docker plugin ls` shows an enabled volume plugin named `cvmfs`, which is the name `volume-driver=cvmfs` resolves to. Install a plugin under that name with `docker plugin install --alias cvmfs <plugin>`.
 
 sind mounts the plugin's volume `cvmfs` and leaves repository handling to the plugin. All clusters share that volume; sind does not remove it with a cluster.
 
