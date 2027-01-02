@@ -41,8 +41,8 @@ then artifacts of the run (`tour-video-ID`), and for the Deploy docs workflow.
 Recordings and renders stay in the Actions cache: a render is made again when
 its video changed, the recordings when `record/` or one of the lists changed,
 or when a sind release is published, because part 1 installs it. (mise
-installs no release of the last 24 hours by default; the list of that recording
-turns this off.)
+installs no release of the last 24 hours by default; the workflow turns this
+off.)
 Nothing that these steps make is committed.
 
 `record/record.sh` runs the scenario once, in the order of the script, with the

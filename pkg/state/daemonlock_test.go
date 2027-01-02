@@ -293,6 +293,7 @@ func TestLockRealm_DaemonLiveHolderHere(t *testing.T) {
 		unlock()
 	}()
 
+	require.Eventually(t, func() bool { return len(w.waits()) == 1 }, 5*time.Second, time.Millisecond)
 	time.Sleep(50 * time.Millisecond)
 	select {
 	case <-acquired:
