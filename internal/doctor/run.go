@@ -46,6 +46,11 @@ func Run(ctx context.Context, d Deps) []clidoctor.Check {
 	} else {
 		engine.Status = clidoctor.StatusOK
 		engine.Detail = fmt.Sprintf("%s (>= %d.0)", info.ServerVersion, MinDockerMajor)
+		if olderThanSafeCopy(info.ServerVersion) {
+			engine.Status = clidoctor.StatusWarning
+			engine.Detail += ", without the docker cp fix of 29.5.1 (CVE-2026-42306)"
+			engine.Remediation = safeCopyRemediation
+		}
 	}
 	checks = append(checks, engine)
 

@@ -96,6 +96,23 @@ func CheckDockerVersion(version string) error {
 	return nil
 }
 
+// safeCopyVersion is the first Docker Engine release in which docker cp is
+// safe from a program in the container that changes the paths during the
+// copy, and so can have the daemon overwrite files of the host
+// (CVE-2026-42306). sind copies files into nodes with docker cp.
+var safeCopyVersion = [3]int{29, 5, 1}
+
+// safeCopyRemediation is shown for an Engine older than safeCopyVersion.
+const safeCopyRemediation = "Update Docker Engine to 29.5.1 or later, unless the package of your distribution has the fix: https://docs.docker.com/engine/install/"
+
+// olderThanSafeCopy reports whether the Engine version, which ParseVersion
+// takes, is older than safeCopyVersion.
+func olderThanSafeCopy(version string) bool {
+	var v [3]int
+	_, _ = fmt.Sscanf(version, "%d.%d.%d", &v[0], &v[1], &v[2])
+	return slices.Compare(v[:], safeCopyVersion[:]) < 0
+}
+
 // dockerCLIRemediation is shown for a docker CLI older than MinDockerMajor.
 const dockerCLIRemediation = "Install the docker CLI of the Engine's release (the docker-ce-cli package): https://docs.docker.com/engine/install/"
 

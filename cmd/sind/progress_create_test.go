@@ -233,7 +233,13 @@ func TestCreateCluster_HostUser(t *testing.T) {
 		client := docker.NewClient(m)
 		ctx := withMeshMgr(withClient(context.Background(), client), mesh.NewManager(client, mesh.DefaultRealm))
 
-		require.NoError(t, executeOn(ctx, io.Discard, io.Discard, "create", "cluster", "--config", path, "--data", data))
+		var stderr bytes.Buffer
+		require.NoError(t, executeOn(ctx, io.Discard, &stderr, "create", "cluster", "--config", path, "--data", data))
+		if want == "" {
+			assert.Empty(t, stderr.String())
+		} else {
+			assert.Equal(t, "Note: every node mounts "+data+" read-write. Jobs of ada write there as your user, and root in a node as root\n", stderr.String())
+		}
 		nodes := 0
 		for _, c := range m.Calls {
 			if slices.Contains(c.Args, "sind.role=controller") || slices.Contains(c.Args, "sind.role=worker") {

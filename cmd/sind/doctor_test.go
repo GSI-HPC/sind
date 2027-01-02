@@ -85,13 +85,13 @@ func hermeticDoctorCtxWithMounts(
 
 func TestDoctorCommand_AllPass(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(dockerInfo("29.0.0"), "", nil) // docker info
+	m.AddResult(dockerInfo("29.5.1"), "", nil) // docker info
 
 	out, err := executeDoctor(hermeticDoctorCtx(t, &m, nil), t)
 	require.NoError(t, err)
 
 	assert.Contains(t, out, "Docker Engine")
-	assert.Contains(t, out, "29.0.0")
+	assert.Contains(t, out, "29.5.1")
 }
 
 func TestDoctorCommand_DockerTooOld(t *testing.T) {
@@ -151,14 +151,14 @@ func captureStdout(t *testing.T, fn func()) string {
 // so `sind doctor 2>/dev/null` used to print nothing.
 func TestDoctorCommand_WritesToStdout(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(dockerInfo("29.0.0"), "", nil) // docker info
+	m.AddResult(dockerInfo("29.5.1"), "", nil) // docker info
 	var stderr bytes.Buffer
 	var code int
 	stdout := captureStdout(t, func() {
 		code = run(hermeticDoctorCtx(t, &m, nil), []string{"doctor"}, &stderr)
 	})
 	assert.Equal(t, 0, code)
-	assert.Equal(t, "✓ Docker Engine: 29.0.0 (>= 28.0)\n✓ Docker daemon: rootful, no userns-remap\n"+
+	assert.Equal(t, "✓ Docker Engine: 29.5.1 (>= 28.0)\n✓ Docker daemon: rootful, no userns-remap\n"+
 		"✓ Docker host: this machine (unix:///var/run/docker.sock)\n✓ cgroupv2: nsdelegate enabled (/sys/fs/cgroup)\n", stdout)
 	assert.Empty(t, stderr.String())
 
@@ -176,12 +176,12 @@ func TestDoctorCommand_WritesToStdout(t *testing.T) {
 
 func TestDoctorCommand_RemediationAfterTheChecks(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(dockerInfo("29.0.0"), "", nil) // docker info
+	m.AddResult(dockerInfo("29.5.1"), "", nil) // docker info
 
 	ctx := hermeticDoctorCtxWithMounts(t, &m, resolvedWithPolkit(true), "cgroup2 /sys/fs/cgroup cgroup2 rw 0 0\n")
 	out, err := executeDoctor(ctx, t)
 	require.EqualError(t, err, "checks failed: cgroupv2")
-	assert.Equal(t, `✓ Docker Engine: 29.0.0 (>= 28.0)
+	assert.Equal(t, `✓ Docker Engine: 29.5.1 (>= 28.0)
 ✓ Docker daemon: rootful, no userns-remap
 ✓ Docker host: this machine (unix:///var/run/docker.sock)
 ✗ cgroupv2: nsdelegate not found
@@ -202,7 +202,7 @@ sudo systemctl daemon-reload
 
 func TestDoctorCommand_DNSPolicyNotAuthorized(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(dockerInfo("29.0.0"), "", nil) // docker info
+	m.AddResult(dockerInfo("29.5.1"), "", nil) // docker info
 
 	out, err := executeDoctor(hermeticDoctorCtx(t, &m, resolvedWithPolkit(false)), t)
 	require.NoError(t, err, "the DNS policy check is advisory")
@@ -213,7 +213,7 @@ func TestDoctorCommand_DNSPolicyNotAuthorized(t *testing.T) {
 
 func TestDoctorCommand_JSON(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(dockerInfo("29.0.0"), "", nil) // docker info
+	m.AddResult(dockerInfo("29.5.1"), "", nil) // docker info
 
 	out, err := executeDoctor(hermeticDoctorCtx(t, &m, resolvedWithPolkit(true)), t, "-o", "json")
 	require.NoError(t, err)
@@ -222,7 +222,7 @@ func TestDoctorCommand_JSON(t *testing.T) {
 	var checks []clidoctor.Check
 	require.NoError(t, json.Unmarshal([]byte(out), &checks))
 	assert.Equal(t, []clidoctor.Check{
-		{Name: "Docker Engine", Status: clidoctor.StatusOK, Detail: "29.0.0 (>= 28.0)"},
+		{Name: "Docker Engine", Status: clidoctor.StatusOK, Detail: "29.5.1 (>= 28.0)"},
 		{Name: "Docker daemon", Status: clidoctor.StatusOK, Detail: "rootful, no userns-remap"},
 		localHostCheck,
 		{Name: "cgroupv2", Status: clidoctor.StatusOK, Detail: "nsdelegate enabled (/sys/fs/cgroup)"},
@@ -236,7 +236,7 @@ func TestDoctorCommand_JSON(t *testing.T) {
 func TestDoctorCommand_OutputFromEnv(t *testing.T) {
 	t.Setenv("SIND_OUTPUT", "json")
 	var m mock.Executor
-	m.AddResult(dockerInfo("29.0.0"), "", nil) // docker info
+	m.AddResult(dockerInfo("29.5.1"), "", nil) // docker info
 
 	out, err := executeDoctor(hermeticDoctorCtx(t, &m, resolvedWithPolkit(true)), t)
 	require.NoError(t, err)

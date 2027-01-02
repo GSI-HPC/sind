@@ -201,7 +201,13 @@ nodes:
       - NET_ADMIN    # workers get both SYS_ADMIN and NET_ADMIN
 ```
 
-With `-v`, `sind create cluster` and `sind create worker` log an `extra privileges` notice at the info level for each node that gets extra capabilities, devices or security options, or bind-mounts host directories (the data directory, the host's `/cvmfs`), the `SYS_NICE` that sind adds for `task/affinity` included. Without `-v` it is not shown: it is no warning, and a creation that succeeds prints nothing but, on a terminal, the lines its [progress display]({{< relref "/usage/progress" >}}) leaves.
+`sind create cluster` tells you on stderr what each node gets, and so does `sind create worker` for the flags you give it:
+
+```
+Note: worker-[0-2]: root in the node can reach more of the host than by default, with capAdd=[SYS_ADMIN,NET_ADMIN] devices=[/dev/fuse]
+```
+
+With `-v`, `sind create cluster` and `sind create worker` also log an `extra privileges` notice at the info level for each node that gets extra capabilities, devices or security options, or bind-mounts host directories (the data directory, the host's `/cvmfs`), the `SYS_NICE` that sind adds for `task/affinity` included. Without `-v` it is not shown: it is no warning, and a creation that succeeds prints nothing but its notes and, on a terminal, the lines its [progress display]({{< relref "/usage/progress" >}}) leaves.
 
 `securityOpt` entries must name an option Docker knows (`label`, `apparmor`, `seccomp`, `no-new-privileges`, `writable-cgroups` or `systempaths`); sind rejects others before it creates any container, and Docker checks the values.
 

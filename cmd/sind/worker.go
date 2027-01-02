@@ -147,6 +147,7 @@ func runCreateWorker(cmd *cobra.Command, clusterName string) error {
 	if err := checkCreateWorkerFlags(opts); err != nil {
 		return err
 	}
+	printNotes(cmd, opts.HostAccessNotes())
 
 	return inLockedRealm(cmd, func(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager) error {
 		if _, err := cluster.WorkerAdd(ctx, client, meshMgr, opts); err != nil {

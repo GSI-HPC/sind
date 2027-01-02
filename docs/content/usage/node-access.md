@@ -137,7 +137,7 @@ Use the `--data` flag of `sind create cluster`, or `SIND_DATA`, to share a direc
 | `--data .` | Bind-mount the working directory as `/data` |
 | `--data /path/to/dir` | Bind-mount the given directory as `/data` |
 
-The directory must exist on the Docker host, which sind expects to be the machine it runs on; `sind create cluster` fails if it does not. The nodes mount it read-write, and jobs write there as [your user](#your-user). When the directory is `/` or your home directory, `sind create cluster` prints a warning on stderr: it usually means the command ran there by accident.
+The directory must exist on the Docker host, which sind expects to be the machine it runs on; `sind create cluster` fails if it does not. The nodes mount it read-write, and jobs write there as [your user](#your-user). `sind create cluster` names the directory in a `Note:` on stderr. When it is `/` or your home directory, it prints a warning instead: it usually means the command ran there by accident.
 
 ```bash
 # Share the working directory

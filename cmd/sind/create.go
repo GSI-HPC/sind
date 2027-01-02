@@ -257,6 +257,7 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 	for _, w := range cfg.Warnings() {
 		cmd.PrintErrln("Warning:", termtext.EscapeLines(w))
 	}
+	printNotes(cmd, cluster.HostAccessNotes(cfg))
 
 	ctx := cmd.Context()
 	client := clientFrom(ctx)
@@ -287,6 +288,14 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 
 	updateSSHExport(cmd, client, meshMgr)
 	return nil
+}
+
+// printNotes writes what a command tells the user that is no problem to
+// stderr, one line each.
+func printNotes(cmd *cobra.Command, notes []string) {
+	for _, n := range notes {
+		cmd.PrintErrln("Note:", termtext.EscapeLines(n))
+	}
 }
 
 // dataVolume is the value of --data and SIND_DATA that asks for a Docker
