@@ -120,7 +120,7 @@ the nodes it acts on, and the nodes that a verb skips. */}}
   {{else}}<tr><td colspan="3"><div class="empty">This cluster has no node.</div></td></tr>{{end}}</tbody></table></div></section>
 <section class="panel pg-wide"><div class="ph"><h2>Names and keys</h2></div><div class="pb"><dl class="kv pg-names">
   {{range .Names}}<dt>{{.Label}}</dt><dd><span class="mono">{{.Value}}</span>{{if .Copy}} {{template "pg-copy" .Value}}{{end}}<div class="muted pg-small">{{.Note}}</div></dd>{{end}}</dl></div></section></div>
-{{with .HostData}}<div class="callout warn pg-hint">Jobs write to <span class="mono">{{.}}</span> on this host as root. Pick a scratch directory, not your home directory.</div>{{end}}{{end}}
+{{with .HostData}}<div class="callout warn pg-hint">Jobs write to <span class="mono">{{.}}</span> on this host as the user that submits them. Root in a node can change every file there, so share a scratch directory, not your home directory.</div>{{end}}{{end}}
 
 {{define "pg-tab-connect"}}<div class="grid g2"><section class="panel"><div class="ph"><h2>From your terminal</h2></div><div class="pb stack">
   {{range .Commands}}{{template "pg-cmd" .}}{{end}}</div></section>

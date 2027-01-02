@@ -17,9 +17,11 @@ import (
 	"time"
 
 	"github.com/GSI-HPC/go-clikit/fsutil"
+	"github.com/GSI-HPC/sind/internal/caller"
 	"github.com/GSI-HPC/sind/internal/slurm"
 	"github.com/GSI-HPC/sind/internal/ui/action"
 	"github.com/GSI-HPC/sind/internal/ui/run"
+	"github.com/GSI-HPC/sind/pkg/config"
 	"github.com/GSI-HPC/sind/pkg/docker"
 	"github.com/GSI-HPC/sind/pkg/state"
 )
@@ -40,6 +42,7 @@ type actState struct {
 	starter run.Starter
 	// home and configDir are the Context of the actions.
 	home, configDir string
+	caller          *config.Caller
 	// writeFile saves a file of a command, readable by its owner alone.
 	writeFile func(path string, data []byte) error
 	// stat looks at a directory that a command needs; mkdirAll makes it.
@@ -151,7 +154,7 @@ func actService() Service {
 			})
 			client := docker.NewClient(env.Exec)
 			env.Put(actKey{}, &actState{
-				starter: r, home: home, configDir: filepath.Join(stateDir, "ui", "configs"), writeFile: actSaveFile,
+				starter: r, home: home, caller: caller.Current(), configDir: filepath.Join(stateDir, "ui", "configs"), writeFile: actSaveFile,
 				stat: os.Stat, mkdirAll: actMkdirAll, images: actDockerImages(client), workers: newActWorkers(client.InspectContainer, client.InspectContainers),
 			})
 			return nil

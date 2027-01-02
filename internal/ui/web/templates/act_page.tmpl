@@ -110,7 +110,7 @@ the run options (act-noyaml). */}}
       <span class="err" id="act-err-dtype"></span>
       <div class="row">
         <div class="fld act-wide" data-act-dtype="hostPath"{{if eq (.Val "dtype") "volume"}} hidden{{end}}><label for="act-dir">Directory</label><input type="text" id="act-dir" name="dir" value="{{.Val "dir"}}" autocapitalize="off" spellcheck="false"{{if .DirFollows}} data-act-follow{{end}} aria-describedby="act-err-dir act-hint-dir">
-          <span class="err" id="act-err-dir"></span><span class="hint" id="act-hint-dir">On the host. Jobs write here as root.</span></div>
+          <span class="err" id="act-err-dir"></span><span class="hint" id="act-hint-dir">On the host. Jobs write here as your user, and root in a node writes as root.</span></div>
         <p class="hint act-wide" data-act-dtype="volume"{{if ne (.Val "dtype") "volume"}} hidden{{end}}>Docker keeps the files in the volume above, which sind makes with the cluster.</p>
         <div class="fld"><label for="act-mount">Mount path</label><input type="text" id="act-mount" name="mount" value="{{.Val "mount"}}" placeholder="/data" autocapitalize="off" spellcheck="false" aria-describedby="act-err-mount act-hint-mount">
           <span class="err" id="act-err-mount"></span><span class="hint" id="act-hint-mount">In the nodes.</span></div>

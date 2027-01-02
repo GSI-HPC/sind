@@ -313,6 +313,12 @@ func TestExec_UnknownFlag(t *testing.T) {
 // arguments of the docker command it ran.
 func dockerArgs(t *testing.T, stdin io.Reader, stdout io.Writer, args ...string) []string {
 	t.Helper()
+	return dockerArgsOn(t, submitterCtx(t.Context()), stdin, stdout, args...)
+}
+
+// dockerArgsOn is dockerArgs with the cluster of ctx.
+func dockerArgsOn(t *testing.T, ctx context.Context, stdin io.Reader, stdout io.Writer, args ...string) []string { //nolint:revive // t comes first
+	t.Helper()
 	fakeDockerOnPath(t, "0")
 	file := filepath.Join(t.TempDir(), "args")
 	t.Setenv(fakeDockerArgsEnv, file)
@@ -321,7 +327,7 @@ func dockerArgs(t *testing.T, stdin io.Reader, stdout io.Writer, args ...string)
 	cmd.SetOut(stdout)
 	cmd.SetErr(io.Discard)
 	cmd.SetArgs(args)
-	cmd.SetContext(submitterCtx(t.Context()))
+	cmd.SetContext(ctx)
 
 	require.NoError(t, cmd.Execute())
 	data, err := os.ReadFile(file)
@@ -364,6 +370,10 @@ func TestUser_DockerArgs(t *testing.T) {
 			[]string{"exec", "--", "id", "-u"},
 			[]string{"exec", "-i", "-w", "/data", "sind-default-submitter", "id", "-u"},
 		},
+		"exec as root by name": {
+			[]string{"exec", "-u", "root", "--", "id", "-u"},
+			[]string{"exec", "-i", "-w", "/data", "sind-default-submitter", "id", "-u"},
+		},
 		"ssh": {
 			[]string{"ssh", "-v", "alice@worker-0", "--", "id"},
 			[]string{"exec", "-i", "sind-ssh", "ssh", "-v", "-l", "alice", "--", "worker-0.default.sind.sind", "id"},
@@ -371,6 +381,22 @@ func TestUser_DockerArgs(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			assert.Equal(t, tc.want, dockerArgs(t, noStdin(t), io.Discard, tc.args...))
+		})
+	}
+}
+
+// On a cluster that shares a host directory, enter and exec run as the
+// host's user in that directory, unless --user names another.
+func TestUser_HostUserIsTheDefault(t *testing.T) {
+	for name, tc := range map[string]struct{ args, want []string }{
+		"default": {[]string{"exec", "--", "id"}, []string{"exec", "-i", "-u", "ada", "-w", "/data", "sind-default-submitter", "id"}},
+		"enter":   {[]string{"enter"}, []string{"exec", "-i", "-u", "ada", "-w", "/data", "sind-default-submitter", "bash", "-l"}},
+		"by name": {[]string{"exec", "-u", "ada", "--", "id"}, []string{"exec", "-i", "-u", "ada", "-w", "/home/ada", "sind-default-submitter", "id"}},
+		"root":    {[]string{"exec", "-u", "root", "--", "id"}, []string{"exec", "-i", "-w", "/data", "sind-default-submitter", "id"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := dockerArgsOn(t, submitterCtx(t.Context(), ",sind.data.user=ada,sind.users=ada:1000:1000"), noStdin(t), io.Discard, tc.args...)
+			assert.Equal(t, tc.want, got)
 		})
 	}
 }

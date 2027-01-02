@@ -32,30 +32,40 @@ func TestEnter_TargetSelection_WithSubmitter(t *testing.T) {
 	assert.Equal(t, "submitter", target)
 }
 
-func TestEnter_WorkDir(t *testing.T) {
-	tests := []struct {
+func TestFindEnterNode(t *testing.T) {
+	const node = "sind.cluster=dev,sind.role=submitter"
+	for _, tt := range []struct {
 		name   string
 		labels string
-		want   string
+		want   EnterNode
 	}{
-		{"default", "sind.cluster=dev,sind.role=submitter", "/data"},
-		{"custom mount path", "sind.cluster=dev,sind.role=submitter,sind.data.mountpath=/shared", "/shared"},
-	}
-	for _, tt := range tests {
+		{"default", node, EnterNode{"submitter", "/data", ""}},
+		{"custom mount path", node + ",sind.data.mountpath=/shared", EnterNode{"submitter", "/shared", ""}},
+		{"host's user", node + ",sind.data.user=ada,sind.users=bob:1001:1001 ada:1000:1000", EnterNode{"submitter", "/data", "ada"}},
+		{"no user of the host", node + ",sind.data.user=,sind.users=bob:1001:1001", EnterNode{"submitter", "/data", ""}},
+		{"label of the image", node + ",sind.data.user=eve,sind.users=bob:1001:1001", EnterNode{"submitter", "/data", ""}},
+		{"broken users label", node + ",sind.data.user=ada,sind.users=ada", EnterNode{"submitter", "/data", ""}},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
-			var m mock.Executor
-			m.AddResult(testutil.NDJSON(
-				testutil.PsEntry{ID: "c1", Names: "sind-dev-controller", State: "running", Image: "img:1",
-					Labels: "sind.cluster=dev,sind.role=controller"},
-				testutil.PsEntry{ID: "c2", Names: "sind-dev-submitter", State: "running", Image: "img:1",
-					Labels: tt.labels},
-			), "", nil)
+			client := func() *docker.Client {
+				var m mock.Executor
+				m.AddResult(testutil.NDJSON(
+					testutil.PsEntry{ID: "c1", Names: "sind-dev-controller", State: "running", Image: "img:1",
+						Labels: "sind.cluster=dev,sind.role=controller"},
+					testutil.PsEntry{ID: "c2", Names: "sind-dev-submitter", State: "running", Image: "img:1",
+						Labels: tt.labels},
+				), "", nil)
+				return docker.NewClient(&m)
+			}
 
-			target, workDir, err := EnterTarget(t.Context(), docker.NewClient(&m), mesh.DefaultRealm, "dev")
-
+			got, err := FindEnterNode(t.Context(), client(), mesh.DefaultRealm, "dev")
 			require.NoError(t, err)
-			assert.Equal(t, "submitter", target)
-			assert.Equal(t, tt.want, workDir)
+			assert.Equal(t, tt.want, got)
+
+			target, workDir, err := EnterTarget(t.Context(), client(), mesh.DefaultRealm, "dev")
+			require.NoError(t, err)
+			assert.Equal(t, tt.want.Name, target)
+			assert.Equal(t, tt.want.WorkDir, workDir)
 		})
 	}
 }

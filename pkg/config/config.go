@@ -300,6 +300,11 @@ type Cluster struct {
 	// positive, how long cluster.Create waits for the nodes and Slurm to
 	// become ready, counted from when the node containers have started.
 	Wait time.Duration `yaml:"-"`
+	// Caller is a runtime setting (not part of the config file): the
+	// account of the host that creates the cluster, which ApplyDefaults
+	// makes a user of a cluster that shares a host directory. Nil adds no
+	// user.
+	Caller *Caller `yaml:"-"`
 }
 
 // Default resource values for cluster nodes.
@@ -315,7 +320,9 @@ const (
 // Node-level fields inherit from the Defaults section, which in turn falls back
 // to built-in defaults. Users without a uid, then groups without a gid, get
 // the lowest free ID from MinUID up. The identity mode defaults to local.
+// A cluster that shares a host directory gets a user for Caller.
 func (c *Cluster) ApplyDefaults() {
+	c.addCaller()
 	assignIDs(c.Users, c.Groups)
 	if c.Identity.Mode == "" {
 		c.Identity.Mode = IdentityLocal

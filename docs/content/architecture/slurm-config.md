@@ -198,7 +198,7 @@ sind provides a working starter configuration. For additional customization afte
 
   ```bash
   sind ssh controller.dev -- 'echo SchedulerParameters=bf_continue >> /etc/slurm/slurm.conf'
-  sind exec dev -- scontrol reconfigure
+  sind exec -u root dev -- scontrol reconfigure
   ```
 
   To keep the change for the next cluster, put it in the [`main` section]({{< relref "/configuration/cluster-config#slurm-section" >}})

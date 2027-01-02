@@ -71,10 +71,9 @@ func TestBuildContainerExecArgs(t *testing.T) {
 			[]string{"exec", "-i", "-w", "/data", "sind-dev-worker-0", "srun", "hostname"}},
 		{"custom work dir", "sind-dev-controller", "", "/shared", false, []string{"ls"},
 			[]string{"exec", "-i", "-w", "/shared", "sind-dev-controller", "ls"}},
-		// A cluster user starts in its home directory, not the data mount.
 		{"user", "sind-dev-submitter", "alice", cluster.DefaultDataMountPath, true, nil,
-			[]string{"exec", "-i", "-t", "-u", "alice", "-w", "/home/alice", "sind-dev-submitter", "bash", "-l"}},
-		// root is the default user; its home is not under /home.
+			[]string{"exec", "-i", "-t", "-u", "alice", "-w", "/data", "sind-dev-submitter", "bash", "-l"}},
+		// root is the default user.
 		{"root", "sind-dev-submitter", "root", cluster.DefaultDataMountPath, false, []string{"id"},
 			[]string{"exec", "-i", "-w", "/data", "sind-dev-submitter", "id"}},
 	}
@@ -84,8 +83,6 @@ func TestBuildContainerExecArgs(t *testing.T) {
 		})
 	}
 }
-
-// --- EnterTarget ---
 
 func TestLogArgs(t *testing.T) {
 	tests := []struct {

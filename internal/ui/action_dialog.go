@@ -1635,7 +1635,7 @@ func (p actPreview) LockWaits() string {
 
 // actContext returns what the actions check a form against.
 func actContext(r *http.Request, v *View, st *actState) action.Context {
-	c := action.Context{Snap: v.Snap, Home: st.home, ConfigDir: st.configDir, Stat: st.stat}
+	c := action.Context{Snap: v.Snap, Home: st.home, Caller: st.caller, ConfigDir: st.configDir, Stat: st.stat}
 	if st.images != nil {
 		c.Image = func(image string) action.ImageFacts { return st.images.facts(r.Context(), image) }
 	}

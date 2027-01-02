@@ -27,6 +27,7 @@ import (
 	"github.com/GSI-HPC/sind/internal/mock"
 	"github.com/GSI-HPC/sind/internal/testutil"
 	"github.com/GSI-HPC/sind/pkg/cluster"
+	"github.com/GSI-HPC/sind/pkg/config"
 	"github.com/GSI-HPC/sind/pkg/docker"
 	"github.com/GSI-HPC/sind/pkg/mesh"
 )
@@ -214,6 +215,33 @@ func TestCreateCluster_ClusterFromEnv(t *testing.T) {
 		assert.True(t, slices.ContainsFunc(m.Calls, func(c mock.Call) bool {
 			return slices.Contains(c.Args, "sind-"+tc.want+"-controller")
 		}), "SIND_CLUSTER=%s %v creates %s", tc.env, args, tc.want)
+	}
+}
+
+// A cluster that shares a host directory gets a user for the one that
+// creates it, which every node records.
+func TestCreateCluster_HostUser(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("SIND_REALM", "")
+	orig := currentCaller
+	t.Cleanup(func() { currentCaller = orig })
+	currentCaller = func() *config.Caller { return &config.Caller{Name: "ada", UID: 1000, GID: 1000} }
+	path := filepath.Join(t.TempDir(), "cluster.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("kind: Cluster\nnodes: [controller, worker]\n"), 0o644))
+	for data, want := range map[string]string{t.TempDir(): "ada", "volume": ""} {
+		m := &mock.Executor{OnCall: createDaemon(t)}
+		client := docker.NewClient(m)
+		ctx := withMeshMgr(withClient(context.Background(), client), mesh.NewManager(client, mesh.DefaultRealm))
+
+		require.NoError(t, executeOn(ctx, io.Discard, io.Discard, "create", "cluster", "--config", path, "--data", data))
+		nodes := 0
+		for _, c := range m.Calls {
+			if slices.Contains(c.Args, "sind.role=controller") || slices.Contains(c.Args, "sind.role=worker") {
+				nodes++
+				assert.Contains(t, c.Args, "sind.data.user="+want)
+			}
+		}
+		assert.Equal(t, 2, nodes)
 	}
 }
 

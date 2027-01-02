@@ -206,7 +206,9 @@ users:
 | `name` | — | Group name, with the same rules as user names. It must not be the name of a user with a private group |
 | `gid` | lowest free from `1000` | ID of the group, between 1000 and 2147483647, but not 65534 or 65535 |
 
-Users without `uid` get their IDs first, in list order, skipping the explicit `gid`s; then groups without `gid` get the lowest IDs no user or group has. Set the IDs explicitly to keep file ownership stable across re-creates, e.g. on a `hostPath` data directory.
+A cluster that shares a host directory (`hostPath`, or `--data DIR`) also gets a user with your name, uid and gid, so that your jobs write files there that belong to you. See [Your user]({{< relref "/usage/node-access#your-user" >}}) for the details. To give this user groups or accounts, declare a user with your name or your `uid`.
+
+Users without `uid` get their IDs first, in list order, skipping the explicit `gid`s and your own uid on a cluster that shares a host directory; then groups without `gid` get the lowest IDs no user or group has. Set the IDs explicitly to keep file ownership stable across re-creates, e.g. on a `hostPath` data directory.
 
 Every node, including workers added later with `sind create worker`, gets each group and user with the same IDs, as munge and Slurm require. With `task/affinity` in the `TaskPlugin` of the [`main` section](#slurm-section), managed workers also get the `SYS_NICE` capability, which slurmstepd then needs to bind the tasks of users other than root (see [Capabilities and devices]({{< relref "/configuration/node-definitions#capabilities-and-devices" >}})). The [identity mode](#identity-section) can keep them off some nodes. The home directories, `/home/<user>`, are on the Docker volume `<realm>-<cluster>-home`, which every node mounts at `/home`, so job output written there is the same on every node. The realm's SSH key may log in as each user, as it may as root. See [Node access]({{< relref "/usage/node-access#cluster-users" >}}) for running commands as a user.
 

@@ -847,6 +847,7 @@ func TestSettingMounted(t *testing.T) {
 		{LabelCVMFS, "hostPath", []docker.Mount{cvmfsVol}, false},
 		{LabelUsers, "alice:1000:1000", []docker.Mount{home}, true},
 		{LabelGroups, "lab:2000", nil, false},
+		{LabelDataUser, "lab", nil, false},
 		{LabelIdentity, "local", []docker.Mount{munge}, true},
 		{LabelIdentity, "nssSlurm", nil, false},
 		{LabelIdentity, "clientIds", nil, true},

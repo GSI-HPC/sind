@@ -270,7 +270,7 @@ func ready(role string, i int) time.Duration {
 
 // valueFlags are the flags of the commands the dialogs build that take a
 // value as a word of their own.
-var valueFlags = []string{"--config", "--data", "--wait", "--count", "--cpus", "--memory"}
+var valueFlags = []string{"--config", "--data", "--wait", "--count", "--cpus", "--memory", "-u"}
 
 // positional returns the words of args that are no flags and no flag
 // values.
@@ -306,7 +306,7 @@ func clusterWord(words []string) string {
 
 // scontrol plays what the scontrol update of a drain or a resume, which
 // the power dialog runs through sind exec with args, does to the nodes it
-// names: "[CLUSTER] -- scontrol update NodeName=a,b State=DRAIN
+// names: "-u root [CLUSTER] -- scontrol update NodeName=a,b State=DRAIN
 // Reason=why". It does nothing to any other command.
 func scontrol(p play, args []string) {
 	i := slices.Index(args, "--")

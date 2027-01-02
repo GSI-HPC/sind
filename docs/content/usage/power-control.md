@@ -122,9 +122,9 @@ To take workers out of service without stopping them, drain them in Slurm: runni
 {{< cli >}}
 
 ```bash
-sind exec dev -- scontrol update 'NodeName=worker-[2-3]' State=DRAIN 'Reason=disk test'
+sind exec -u root dev -- scontrol update 'NodeName=worker-[2-3]' State=DRAIN 'Reason=disk test'
 sind exec dev -- sinfo -R
-sind exec dev -- scontrol update 'NodeName=worker-[2-3]' State=RESUME
+sind exec -u root dev -- scontrol update 'NodeName=worker-[2-3]' State=RESUME
 ```
 
 {{< /cli >}}

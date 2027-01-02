@@ -239,12 +239,12 @@ func fakeDockerOnPath(t *testing.T, exit string) string {
 
 // submitterCtx returns a context whose docker client finds the default
 // cluster's submitter, the target of exec and enter, and its worker-0.
-func submitterCtx(ctx context.Context) context.Context {
+func submitterCtx(ctx context.Context, labels ...string) context.Context {
 	m := &mock.Executor{OnCall: func(args []string, _ string) mock.Result {
 		if args[0] != "ps" {
 			return mock.Result{Err: fmt.Errorf("unexpected call: %v", args)}
 		}
-		return mock.Result{Stdout: `{"ID":"abc","Names":"sind-default-submitter","State":"running","Labels":"sind.realm=sind,sind.cluster=default,sind.role=submitter"}` + "\n" +
+		return mock.Result{Stdout: `{"ID":"abc","Names":"sind-default-submitter","State":"running","Labels":"sind.realm=sind,sind.cluster=default,sind.role=submitter` + strings.Join(labels, "") + `"}` + "\n" +
 			`{"ID":"def","Names":"sind-default-worker-0","State":"running","Labels":"sind.realm=sind,sind.cluster=default,sind.role=worker"}` + "\n"}
 	}}
 	return withClient(ctx, docker.NewClient(m))

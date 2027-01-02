@@ -341,9 +341,9 @@ slurm:
 	_, err = c.Exec(ctx, worker, "scontrol", "takeover")
 	require.NoError(t, err)
 	waitInControl(t, c, realm, clusterName, ControllerBackupShortName)
-	target, _, err := EnterTarget(ctx, c, realm, clusterName)
+	node, err := FindEnterNode(ctx, c, realm, clusterName)
 	require.NoError(t, err)
-	assert.Equal(t, ControllerBackupShortName, target)
+	assert.Equal(t, ControllerBackupShortName, node.Name)
 	requireJob("the takeover")
 
 	// Hand-back: the primary's slurmctld takes control while the backup's

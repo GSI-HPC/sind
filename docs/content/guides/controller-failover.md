@@ -91,7 +91,7 @@ Slurmctld(backup) at controller-backup is UP
 Ask the backup to take over:
 
 ```bash
-sind exec dev -- scontrol takeover
+sind exec -u root dev -- scontrol takeover
 ```
 
 The backup takes control and the primary's `slurmctld` stops. Running and pending jobs are kept because both controllers share the saved state. `sind get cluster dev` then shows `backup*` and `slurmctld ✗` on `controller`.

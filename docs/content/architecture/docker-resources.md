@@ -147,6 +147,7 @@ sind applies labels to containers for filtering and metadata:
 | `sind.data.mountpath` | `/shared` | Data mount point (`storage.dataStorage.mountPath`, `/data` by default) |
 | `sind.cvmfs` | `hostPath` | How the node mounts CVMFS, with `storage.cvmfs`: `volume` (plugin) or `hostPath` (host `/cvmfs`); empty without it |
 | `sind.users` | `alice:1000:1000 bob:2001:3000` | The cluster users, as space-separated `name:uid:gid` entries; empty without `users` |
+| `sind.data.user` | `alice` | The cluster user with your IDs on a cluster that shares a host directory, the default user of `sind enter` and `sind exec`; empty for none |
 | `sind.groups` | `alice:1000 hpc:3000:carol` | The cluster groups, private groups included, as space-separated `name:gid` entries with `:member+member...` for supplementary members; empty without `users` and `groups` |
 | `sind.identity` | `clientIds` | The identity mode: `local`, `nssSlurm` or `clientIds` |
 | `sind.monitoring` | `true` | Whether the node's cluster is [monitored]({{< relref "/guides/monitoring" >}}): `true` or `false`. For listings and filters only: sind tells a monitored node by its mount of the realm's journal volume, which an image cannot forge |

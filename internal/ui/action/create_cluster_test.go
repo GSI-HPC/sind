@@ -4,6 +4,7 @@ package action
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -196,6 +197,30 @@ sind --realm sind create cluster hpc --config "$cfg" --pull --wait 0
 	require.NoError(t, err)
 	assert.Contains(t, cmd.Script, "/configs/ci/NAME.yaml\"\n")
 	assert.True(t, strings.HasSuffix(cmd.Script, "\nsind --realm ci create cluster NAME --config \"$cfg\"\n"))
+}
+
+// The steps after the create show the user that sind adds for the one that
+// runs sind ui; the config that sind ui saves leaves it out.
+func TestBuildCreateCluster_HostUser(t *testing.T) {
+	ctx := testContext()
+	ctx.Caller = &config.Caller{Name: "ada", UID: 1000, GID: 1000}
+	a, _ := Lookup("create-cluster")
+	const yaml = "kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    hostPath: /scratch/lab\n"
+	for name, tc := range map[string]struct {
+		form Form
+		want bool
+	}{
+		"directory": {valid("dtype", "hostPath", "dir", "/scratch/lab"), true},
+		"YAML":      {yamlForm(yaml), true},
+		"volume":    {valid("dtype", "volume"), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			cmd, err := a.Build(tc.form, ctx)
+			require.NoError(t, err)
+			assert.NotContains(t, cmd.Config.Content, "ada")
+			assert.Equal(t, tc.want, strings.Contains(fmt.Sprint(cmd), "useradd --uid 1000 --non-unique --gid 1000"))
+		})
+	}
 }
 
 func TestBuildCreateCluster_DataDirectory(t *testing.T) {

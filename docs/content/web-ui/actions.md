@@ -36,7 +36,7 @@ Each action runs one command:
 | Delete clusters | `sind --realm REALM delete cluster NAME`, once for each | Cannot be undone |
 | Delete workers | `sind --realm REALM delete worker NODES` | Cannot be undone |
 | Power | `sind power VERB NODES`; cycle and cut add `--realm REALM` | Use the opposite verb, such as Start after Shut down; power-cycle and cut cannot be undone |
-| Drain or resume workers | `sind exec CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY` | Resume, or drain |
+| Drain or resume workers | `sind exec -u root CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY` | Resume, or drain |
 | Restart a service | `sind ssh NODE -- systemctl restart UNIT` | Nothing to undo |
 | Connect or disconnect a container | `sind connect container NAME` | Disconnect or connect it again |
 | Delete realm | `sind --realm REALM delete realm` | Cannot be undone |

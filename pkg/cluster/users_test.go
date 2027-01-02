@@ -31,8 +31,9 @@ var testUsers = linuxUsers{
 
 // testUsersLabels are the labels that record testUsers.
 var testUsersLabels = docker.Labels{
-	LabelUsers:  "alice:1000:1000 bob:2001:3000",
-	LabelGroups: "alice:1000 hpc:3000:alice",
+	LabelUsers:    "alice:1000:1000 bob:2001:3000",
+	LabelGroups:   "alice:1000 hpc:3000:alice",
+	LabelDataUser: "",
 }
 
 // testUsersScript is the addUsersScript for testUsers.
@@ -94,13 +95,20 @@ func TestLinuxUsers_IsEmpty(t *testing.T) {
 
 func TestLinuxUsers_Labels(t *testing.T) {
 	assert.Equal(t, testUsersLabels, testUsers.Labels())
-	assert.Equal(t, docker.Labels{LabelUsers: "", LabelGroups: ""}, linuxUsers{}.Labels(),
-		"both set, empty, so that image labels cannot show through")
-	assert.Equal(t, docker.Labels{LabelUsers: "", LabelGroups: "hpc:3000"}, linuxUsers{Groups: []linuxGroup{{Name: "hpc", GID: 3000}}}.Labels())
+	assert.Equal(t, docker.Labels{LabelUsers: "", LabelGroups: "", LabelDataUser: ""}, linuxUsers{}.Labels(),
+		"all set, empty, so that image labels cannot show through")
+	assert.Equal(t, docker.Labels{LabelUsers: "", LabelGroups: "hpc:3000", LabelDataUser: ""}, linuxUsers{Groups: []linuxGroup{{Name: "hpc", GID: 3000}}}.Labels())
 
 	users, err := linuxUsersFromLabels(linuxUsers{}.Labels())
 	require.NoError(t, err)
 	assert.True(t, users.IsEmpty(), "empty labels record no users")
+
+	withCaller := testUsers
+	withCaller.DataUser = "alice"
+	assert.Equal(t, "alice", withCaller.Labels()[LabelDataUser])
+	users, err = linuxUsersFromLabels(withCaller.Labels())
+	require.NoError(t, err)
+	assert.Equal(t, withCaller, users)
 }
 
 func TestLinuxUsersFromLabels(t *testing.T) {
@@ -142,6 +150,16 @@ func TestLinuxUsersFromLabels_RoundTripsDockerPs(t *testing.T) {
 func TestAddUsersScript(t *testing.T) {
 	assert.Equal(t, testUsersScript, addUsersScript(testUsers))
 	assert.Equal(t, "groupadd --gid 3000 hpc\n", addUsersScript(linuxUsers{Groups: []linuxGroup{{Name: "hpc", GID: 3000}}}))
+
+	// The host's user may have the uid of an account of the image.
+	assert.Equal(t, `groupadd --gid 1000 --non-unique ada
+groupadd --gid 3000 hpc
+useradd --uid 1000 --non-unique --gid 1000 --home-dir /home/ada --no-create-home --shell /bin/bash ada
+`, addUsersScript(linuxUsers{
+		Users:    []linuxUser{{Name: "ada", UID: 1000, GID: 1000}},
+		Groups:   []linuxGroup{{Name: "ada", GID: 1000}, {Name: "hpc", GID: 3000}},
+		DataUser: "ada",
+	}))
 }
 
 func TestAddUsersStep(t *testing.T) {

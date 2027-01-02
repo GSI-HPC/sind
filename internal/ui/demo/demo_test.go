@@ -5,6 +5,7 @@ package demo
 import (
 	"context"
 	"io/fs"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -25,6 +26,7 @@ func TestDemo_Setup(t *testing.T) {
 
 	assert.Len(t, sn.Realms, 2)
 	assert.WithinDuration(t, time.Now(), d.Now(), time.Second)
+	assert.Equal(t, filepath.Base(Home), Caller().Name)
 	require.NotNil(t, sn.Doctor)
 	var warnings int
 	for _, c := range sn.Doctor.Checks {

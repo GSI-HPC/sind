@@ -44,10 +44,9 @@ func BuildSSHArgs(c SSHCommand) []string {
 }
 
 // BuildContainerExecArgs builds docker CLI arguments for running a command
-// directly inside a cluster container via docker exec. The command runs as root
-// in workDir, the node's data mount point (see cluster.EnterTarget), or, when
-// user names a cluster user, as that user in its home directory. When command
-// is nil, an interactive login shell is started.
+// directly inside a cluster container via docker exec, in workDir, as root or,
+// when user names one, as a cluster user. When command is nil, an interactive
+// login shell is started.
 func BuildContainerExecArgs(container docker.ContainerName, user, workDir string, isTTY bool, command []string) []string {
 	args := []string{"exec", "-i"}
 	if isTTY {
@@ -55,7 +54,6 @@ func BuildContainerExecArgs(container docker.ContainerName, user, workDir string
 	}
 	if user != "" && user != "root" {
 		args = append(args, "-u", user)
-		workDir = cluster.HomeDir(user)
 	}
 	args = append(args, "-w", workDir, string(container))
 	if len(command) == 0 {

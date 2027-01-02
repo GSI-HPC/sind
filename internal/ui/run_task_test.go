@@ -94,8 +94,8 @@ func TestRunTaskPageEndedWithoutRun(t *testing.T) {
 
 func TestRunTaskPageOfExec(t *testing.T) {
 	ts := runTestServer(t, runNow)
-	ts.st.AddTask(store.Task{ID: "r", Display: "sind exec dev -- scontrol update NodeName=worker-0 State=RESUME", Trace: "tr", Start: runAt(10), Status: store.TaskRunning})
-	ts.st.AddTask(store.Task{ID: "f", Display: "sind --realm ci exec ci1 -- scontrol update NodeName=worker-0 State=RESUME", Trace: "tr2", Start: runAt(10), End: runPtr(runAt(11)), Status: store.TaskFailed, Err: "exit status 1"})
+	ts.st.AddTask(store.Task{ID: "r", Display: "sind exec -u root dev -- scontrol update NodeName=worker-0 State=RESUME", Trace: "tr", Start: runAt(10), Status: store.TaskRunning})
+	ts.st.AddTask(store.Task{ID: "f", Display: "sind --realm ci exec -u root ci1 -- scontrol update NodeName=worker-0 State=RESUME", Trace: "tr2", Start: runAt(10), End: runPtr(runAt(11)), Status: store.TaskFailed, Err: "exit status 1"})
 
 	body := ts.get("/tasks/r").Body.String()
 	assert.Contains(t, body, "The command runs. It writes no progress, so it has no run page: this page shows how it ends.")

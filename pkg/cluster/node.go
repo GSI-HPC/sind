@@ -51,6 +51,11 @@ const (
 	// LabelDataMountPath records the data mount point
 	// (storage.dataStorage.mountPath, DefaultDataMountPath by default).
 	LabelDataMountPath = "sind.data.mountpath"
+	// LabelDataUser records the cluster user that is the host's user on a
+	// cluster that shares a host directory (config.Cluster.DataUser): sind
+	// enter and sind exec run as this user by default. It is empty for
+	// none.
+	LabelDataUser = "sind.data.user"
 	// LabelCVMFS records how the node mounts CVMFS (storage.cvmfs): "volume"
 	// for the cvmfs volume plugin, "hostPath" for the Docker host's /cvmfs,
 	// empty for none.

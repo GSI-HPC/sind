@@ -683,7 +683,7 @@ func TestPgClusterNetworkTab(t *testing.T) {
 	assert.Contains(t, body, "In the volume sind-dev-munge2, on every node.")
 	assert.Contains(t, body, `<td class="mono">/etc/munge</td><td class="mono">sind-dev-munge2 <button type="button" class="btn sm ghost pg-copy" data-pg-copy-text="sind-dev-munge2" aria-label="Copy sind-dev-munge2">Copy</button></td><td>Docker volume</td><td>read-only</td>`)
 	assert.Contains(t, body, "<td>Docker volume, directory dev</td>")
-	assert.Contains(t, body, `Jobs write to <span class="mono">/scratch/dev</span> on this host as root.`)
+	assert.Contains(t, body, `Jobs write to <span class="mono">/scratch/dev</span> on this host as the user that submits them.`)
 
 	// A status without the realm's networks in the snapshot: its own.
 	ts.st.SetNetworks("sind", nil)

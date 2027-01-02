@@ -122,8 +122,8 @@ func TestBuildCreateCluster_YAMLAMillionWorkers(t *testing.T) {
 // create cluster does.
 func TestBuildCreateCluster_YAMLWideDataDir(t *testing.T) {
 	for dir, want := range map[string]string{
-		"/home/ada/": "/home/ada is your home directory. Jobs write their output files there as root. Pick a scratch directory such as /home/ada/sind/lab.",
-		"/":          "/ is the root directory of the host: every node mounts the whole host file system read-write, and jobs write there as root. Pick a scratch directory such as /scratch/sind/lab.",
+		"/home/ada/": "/home/ada is your home directory: every node mounts it read-write, and root in a node can change every file. Pick a scratch directory such as /home/ada/sind/lab.",
+		"/":          "/ is the root directory of the host: every node mounts the whole host file system read-write, and root in a node can change every file. Pick a scratch directory such as /scratch/sind/lab.",
 	} {
 		cmd, err := build(t, "create-cluster", yamlForm("kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    hostPath: "+dir+"\n"))
 		require.NoError(t, err)

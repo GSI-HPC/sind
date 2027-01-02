@@ -793,21 +793,21 @@ func TestBuildPower_Stays(t *testing.T) {
 func TestBuildPower_SlurmState(t *testing.T) {
 	cmd, err := build(t, "power", form("cluster", "dev", "op", "drain", "nodes", "worker-0,worker-1", "reason", " disk test "))
 	require.NoError(t, err)
-	assert.Equal(t, []string{"sind", "exec", "dev", "--", "scontrol", "update", "NodeName=worker-[0-1]", "State=DRAIN", "Reason=disk test"}, cmd.Argv)
-	assert.Equal(t, "sind exec dev -- scontrol update 'NodeName=worker-[0-1]' State=DRAIN 'Reason=disk test'", cmd.Display)
+	assert.Equal(t, []string{"sind", "exec", "-u", "root", "dev", "--", "scontrol", "update", "NodeName=worker-[0-1]", "State=DRAIN", "Reason=disk test"}, cmd.Argv)
+	assert.Equal(t, "sind exec -u root dev -- scontrol update 'NodeName=worker-[0-1]' State=DRAIN 'Reason=disk test'", cmd.Display)
 	assert.Equal(t, "Drain 2 workers", cmd.OK)
 	assert.Contains(t, cmd.Notes[0], "Running jobs go on")
 	assert.Empty(t, cmd.Warns)
 
 	cmd, err = build(t, "power", form("realm", "ci", "cluster", "ci1", "op", "resume", "nodes", "worker-0"))
 	require.NoError(t, err)
-	assert.Equal(t, "sind --realm ci exec ci1 -- scontrol update NodeName=worker-0 State=RESUME", cmd.Display)
+	assert.Equal(t, "sind --realm ci exec -u root ci1 -- scontrol update NodeName=worker-0 State=RESUME", cmd.Display)
 	assert.Equal(t, "Resume worker-0", cmd.OK)
 	assert.Equal(t, []string{"No controller of ci1 runs, so scontrol fails. Start the controller first."}, cmd.Warns)
 
 	cmd, err = build(t, "power", form("cluster", "default", "op", "resume", "nodes", "worker-0"))
 	require.NoError(t, err)
-	assert.Equal(t, "sind exec -- scontrol update NodeName=worker-0 State=RESUME", cmd.Display)
+	assert.Equal(t, "sind exec -u root -- scontrol update NodeName=worker-0 State=RESUME", cmd.Display)
 
 	_, err = build(t, "power", form("cluster", "dev", "op", "drain", "nodes", "worker-0"))
 	var missing *Missing

@@ -15,6 +15,9 @@ import (
 // Home is the home directory of the demo's user.
 const Home = "/home/demo"
 
+// Caller is the account of the demo's user.
+func Caller() *config.Caller { return &config.Caller{Name: "demo", UID: 1000, GID: 1000} }
+
 // HostMemory is the memory of the demo's Docker host, in bytes.
 const HostMemory = 32 << 30
 

@@ -17,11 +17,15 @@ import (
 	"github.com/GSI-HPC/go-clikit/cobratree"
 	"github.com/GSI-HPC/go-clikit/progress"
 	"github.com/GSI-HPC/go-clikit/termtext"
+	"github.com/GSI-HPC/sind/internal/caller"
 	"github.com/GSI-HPC/sind/internal/envvar"
 	"github.com/GSI-HPC/sind/pkg/cluster"
 	"github.com/GSI-HPC/sind/pkg/config"
 	"github.com/spf13/cobra"
 )
+
+// currentCaller is caller.Current; tests replace it.
+var currentCaller = caller.Current
 
 // defaultWait is the --wait default of create cluster and create worker.
 const defaultWait = 5 * time.Minute
@@ -236,6 +240,7 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 
 	cfg.Pull = pull
 	cfg.Wait = wait
+	cfg.Caller = currentCaller()
 	// --monitoring=false leaves a config's monitoring: true alone.
 	if monitoring, _ := cmd.Flags().GetBool("monitoring"); monitoring {
 		cfg.Monitoring = true

@@ -614,7 +614,7 @@ func pullWorkerImages(ctx context.Context, client *docker.Client, opts WorkerAdd
 
 // settingLabels are the labels of the controller that give new workers
 // their data and CVMFS mounts, users and identity mode.
-var settingLabels = []string{LabelDataHostPath, LabelDataMountPath, LabelCVMFS, LabelUsers, LabelGroups, LabelIdentity}
+var settingLabels = []string{LabelDataHostPath, LabelDataMountPath, LabelCVMFS, LabelUsers, LabelGroups, LabelDataUser, LabelIdentity}
 
 // checkSettingLabels refuses a setting label of the controller that can
 // come from its image rather than from sind. Docker merges an image's
@@ -666,7 +666,7 @@ func settingMounted(controller *docker.ContainerInfo, key, v string) bool {
 		return has(func(m docker.Mount) bool {
 			return m.Type == docker.MountBind && m.Source == CVMFSPath && m.Destination == CVMFSPath
 		})
-	case LabelUsers, LabelGroups:
+	case LabelUsers, LabelGroups, LabelDataUser:
 		return has(volumeAt(VolumeName(realm, name, VolumeHome), HomeMountPath))
 	default: // LabelIdentity
 		munged := has(volumeAt(VolumeName(realm, name, VolumeMunge), slurm.MungeDir))

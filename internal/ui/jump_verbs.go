@@ -131,7 +131,7 @@ func (vq jumpVerbQuery) note() string {
 	}
 	if op, ok := vq.op(); ok && vq.Verb != jumpVerbRestart {
 		if op.Slurm() {
-			return vq.Word + " = sind exec -- scontrol update State=" + strings.ToUpper(op.ID)
+			return vq.Word + " = sind exec -u root -- scontrol update State=" + strings.ToUpper(op.ID)
 		}
 		return vq.Word + " = sind power " + op.ID
 	}
@@ -320,7 +320,7 @@ func jumpSlurmCLI(realm, cluster, set string, op action.PowerOp) string {
 	if cluster != "" {
 		cl = pgClusterArg(cluster)
 	}
-	cli := pgSind(realm) + " exec" + cl + " -- scontrol update " + action.Quote([]string{"NodeName=" + set}) + " State=" + strings.ToUpper(op.ID)
+	cli := pgSind(realm) + " exec -u root" + cl + " -- scontrol update " + action.Quote([]string{"NodeName=" + set}) + " State=" + strings.ToUpper(op.ID)
 	if op.ID == "drain" {
 		cli += " Reason=WHY"
 	}
