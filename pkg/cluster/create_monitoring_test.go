@@ -136,9 +136,12 @@ func TestCreate_MonitoringPullFails(t *testing.T) {
 		}
 		return f.handle(args, stdin)
 	})
-	// The journal volume is created after the failed pull cancelled its
-	// context too, so that the helper waits for the pull, and its failure.
+	// The pull fails once the journal volume is being created, so that the
+	// helper waits for the pull, and its failure.
 	m.IgnoreContext = true
+	m.Before = holdUntil(func(args []string) bool { return args[0] == "pull" }, func(args []string) bool {
+		return args[0] == "volume" && slices.Contains(args, "sind-journal")
+	})
 	err := runCreateOn(t.Context(), t, m, cfg, false)
 	require.ErrorContains(t, err, "manifest unknown")
 	assert.False(t, f.called("run --rm --name sind-dev-journal-helper"))

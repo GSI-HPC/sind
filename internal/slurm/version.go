@@ -34,11 +34,12 @@ var versionPattern = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)
 
 // parseVersion extracts the version from the output of slurmctld -V or
 // slurmd -V, whose callers name the daemon in the error.
-// Expected format: "slurm 25.11.0\n".
+// Expected format: "slurm 25.11.0\n", or "slurm-wlm 25.11.0\n" from the
+// packages of Debian and Ubuntu.
 func parseVersion(output string) (string, error) {
 	trimmed := strings.TrimSpace(output)
 	parts := strings.SplitN(trimmed, " ", 2)
-	if len(parts) != 2 || parts[0] != "slurm" || !versionPattern.MatchString(parts[1]) {
+	if len(parts) != 2 || parts[0] != "slurm" && parts[0] != "slurm-wlm" || !versionPattern.MatchString(parts[1]) {
 		return "", fmt.Errorf("unexpected output: %q", output)
 	}
 	return parts[1], nil

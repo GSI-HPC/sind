@@ -105,6 +105,9 @@ func (m *Manager) ensureSSH(ctx context.Context, dnsIP string, writeKeys bool) (
 			return false, fmt.Errorf("creating SSH container: %w", err)
 		}
 		info = &docker.ContainerInfo{Name: name, Status: docker.StateCreated}
+		if !m.created {
+			m.connectSSH(ctx)
+		}
 	}
 
 	if !writeKeys {
@@ -124,6 +127,24 @@ func (m *Manager) ensureSSH(ctx context.Context, dnsIP string, writeKeys bool) (
 	}
 	m.WarnStaleDNS(ctx, dnsIP, info)
 	return changed, nil
+}
+
+// connectSSH connects a new SSH relay to the networks of the realm's
+// clusters, as each create connects it to its own: sind ssh reaches the
+// nodes through them, and a relay that someone removed was on them. A
+// failure is a warning with the command that connects the relay, as it does
+// not stop the command that needs the mesh.
+func (m *Manager) connectSSH(ctx context.Context) {
+	networks, err := m.Docker.ListNetworks(ctx, "label="+labelRealm+"="+m.Realm, "label="+labelCluster)
+	if err != nil {
+		m.Warn(ctx, fmt.Sprintf("the new SSH relay %s is on no network of the realm's other clusters, which sind ssh needs: %v", m.SSHContainerName(), err))
+		return
+	}
+	for _, n := range networks {
+		if err := m.Docker.ConnectNetwork(ctx, n.Name, m.SSHContainerName()); err != nil {
+			m.Warn(ctx, fmt.Sprintf("sind ssh cannot reach the nodes on %s until docker network connect %s %s: %v", n.Name, n.Name, m.SSHContainerName(), err))
+		}
+	}
 }
 
 // lacksKeys reports whether the SSH volume lacks the realm's public key, or

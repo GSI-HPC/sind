@@ -133,3 +133,94 @@ func prepareFailover(ctx context.Context, client *docker.Client, meshMgr *mesh.M
 		warn(fmt.Errorf("restarting slurmctld on %s: %w", standby, err))
 	}
 }
+
+const (
+	// handBackTimeout bounds how long a power command waits for the
+	// slurmctld of a started primary controller to run the cluster.
+	handBackTimeout = time.Minute
+
+	// handBackInterval is the time between two looks at its heartbeat.
+	handBackInterval = 200 * time.Millisecond
+)
+
+// stopBackupScript stops slurmctld, and prints a word if it ran.
+const stopBackupScript = "if systemctl -q is-active slurmctld; then echo stopping; systemctl stop slurmctld; fi"
+
+// holdBackup stops the slurmctld of the backup controller when targets, the
+// nodes about to start, hold the primary of a controller pair. Call release
+// with the nodes that started: it waits until the primary runs the cluster
+// and starts the slurmctld of the backup again.
+//
+// A primary that starts while the backup is in control asks for the control
+// back, and Slurm lets it read the saved state while the backup still writes
+// it. slurmctld replaces a state file with two renames, and a primary that
+// looks between them finds no job_state and starts without the jobs. A
+// backup that is stopped has written its state.
+//
+// The start of the nodes does not depend on it, so failures are warnings
+// (meshMgr.Warn). release ignores the cancellation of ctx
+// (internal/detach): the cluster would be left without its backup.
+func holdBackup(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager, clusterName string, targets []powerTarget) (release func(started []powerTarget)) {
+	primary := ContainerName(meshMgr.Realm, clusterName, string(config.RoleController))
+	backup := ContainerName(meshMgr.Realm, clusterName, ControllerBackupShortName)
+	isPrimary := func(t powerTarget) bool { return t.container == primary }
+	nothing := func([]powerTarget) {}
+	if !slices.ContainsFunc(targets, isPrimary) {
+		return nothing
+	}
+	warn := func(err error) {
+		meshMgr.Warn(ctx, fmt.Sprintf("handing the control of cluster %q back to its primary controller: %v", clusterName, err))
+	}
+	containers, err := clusterContainers(ctx, client, meshMgr.Realm, clusterName)
+	if err != nil {
+		warn(err)
+		return nothing
+	}
+	runs := func(name docker.ContainerName) bool {
+		return slices.ContainsFunc(containers, func(c docker.ContainerListEntry) bool {
+			return c.Name == name && c.State == docker.StateRunning && isManaged(c.Labels)
+		})
+	}
+	if runs(primary) || !runs(backup) {
+		return nothing
+	}
+	out, err := client.Exec(ctx, backup, "sh", "-c", stopBackupScript)
+	if err != nil {
+		warn(fmt.Errorf("stopping slurmctld on %s: %w", backup, err))
+	} else if out == "" {
+		return nothing // it did not run, and stays so
+	}
+	begin := time.Now()
+	return func(started []powerTarget) {
+		if slices.ContainsFunc(started, isPrimary) {
+			if err := waitRunsCluster(ctx, client, primary, begin); err != nil {
+				warn(err)
+			}
+		}
+		sctx, cancel := detach.Context(ctx)
+		defer cancel()
+		if _, err := client.Exec(sctx, backup, "systemctl", "start", "slurmctld"); err != nil {
+			warn(fmt.Errorf("starting slurmctld on %s: %w", backup, err))
+		}
+	}
+}
+
+// waitRunsCluster waits until the slurmctld of the primary controller has
+// written a heartbeat after begin, which it does once it has read the saved
+// state.
+func waitRunsCluster(ctx context.Context, client *docker.Client, primary docker.ContainerName, begin time.Time) error {
+	ctx, cancel := context.WithTimeout(ctx, handBackTimeout)
+	defer cancel()
+	for {
+		// The age is the difference of two times in whole seconds, so it can
+		// be up to a second too low.
+		if hb, ok := readHeartbeat(ctx, client, primary); ok && hb.index == 0 && hb.age+time.Second < time.Since(begin) {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("waiting for slurmctld on %s: %w", primary, ctx.Err())
+		case <-time.After(handBackInterval):
+		}
+	}
+}

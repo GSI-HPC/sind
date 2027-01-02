@@ -60,6 +60,10 @@ shows, which the realm switcher picks; it takes the view, and is empty on a
 page that shows every realm. */}}
 {{define "pg-realm-line"}}{{with .Params.Get "realm"}}<span>Realm <b class="mono">{{.}}</b>.</span>{{end}}{{end}}
 
+{{/* pg-unread is what a page of a cluster or a node shows while sind ui
+cannot tell whether it exists (pgUnread): it takes that text. */}}
+{{define "pg-unread"}}<div class="callout pg-note">{{.}}</div>{{end}}
+
 {{/* pg-gone is what a page of a cluster or a node shows after it was deleted. */}}
 {{define "pg-gone"}}<div class="callout warn pg-gone"><b>{{.}}</b> no longer exists. Someone may have deleted it. <a href="/clusters">Back to the clusters</a></div>{{end}}
 

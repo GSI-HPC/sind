@@ -5,6 +5,7 @@ package detach
 import (
 	"context"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/stretchr/testify/assert"
@@ -65,4 +66,31 @@ func TestRollbackWithoutDeadline(t *testing.T) {
 	got, ok := wctx.Deadline()
 	require.True(t, ok)
 	assert.WithinDuration(t, time.Now().Add(Timeout), got, time.Minute, "Timeout bounds the write")
+}
+
+func TestLinger(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		lctx, done := Linger(ctx)
+		defer done()
+		cancel()
+
+		time.Sleep(LingerTime - time.Nanosecond)
+		synctest.Wait()
+		require.NoError(t, lctx.Err(), "a command gets LingerTime to finish")
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		require.ErrorIs(t, lctx.Err(), context.Canceled)
+	})
+}
+
+func TestLinger_Done(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		lctx, done := Linger(ctx)
+		cancel()
+		synctest.Wait()
+		done()
+		require.ErrorIs(t, lctx.Err(), context.Canceled, "done ends it, and the wait for LingerTime")
+	})
 }

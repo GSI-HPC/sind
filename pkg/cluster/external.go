@@ -273,15 +273,24 @@ func eachExternal(ctx context.Context, step, reason string, infos []*docker.Cont
 
 // connectExternal connects the realm's external containers to a new
 // cluster network. It is best-effort: a container that cannot be connected
-// is a warning (meshMgr.Warn), and does not fail the create.
+// is a warning (meshMgr.Warn), and does not fail the create. A create that
+// was interrupted or failed meanwhile, which ends ctx, rolls the network
+// back, so that there is nothing to warn about.
 func connectExternal(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager, network docker.NetworkName) {
 	names, err := ExternalContainers(ctx, client, meshMgr)
+	if ctx.Err() != nil {
+		return
+	}
 	if err != nil {
 		meshMgr.Warn(ctx, fmt.Sprintf("not connecting external containers to %s: %v", network, err))
 		return
 	}
 	for _, name := range names {
-		if err := client.ConnectNetwork(ctx, network, name); err != nil {
+		err := client.ConnectNetwork(ctx, network, name)
+		if ctx.Err() != nil {
+			return
+		}
+		if err != nil {
 			meshMgr.Warn(ctx, fmt.Sprintf("not connecting external container %s to %s: %v", name, network, err))
 		}
 	}

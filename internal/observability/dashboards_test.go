@@ -178,6 +178,14 @@ func TestDashboards_SlurmMemory(t *testing.T) {
 	}
 }
 
+// TestDashboards_LogsSearch checks that the search text reaches Loki as
+// literal text: in double quotes, a quote in it would end the string.
+func TestDashboards_LogsSearch(t *testing.T) {
+	logs := string(Dashboards()["logs.json"])
+	assert.NotContains(t, logs, "$search")
+	assert.Equal(t, 2, strings.Count(logs, "|~ `(?i)${search:regex}`"), "the log volume and the journal")
+}
+
 func TestDashboards_LinksToLogs(t *testing.T) {
 	var d grafanaDashboard
 	require.NoError(t, json.Unmarshal(Dashboards()["nodes.json"], &d))

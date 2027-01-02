@@ -96,11 +96,17 @@ sind exec dev -- scontrol takeover
 
 The backup takes control and the primary's `slurmctld` stops. Running and pending jobs are kept because both controllers share the saved state. `sind get cluster dev` then shows `backup*` and `slurmctld ✗` on `controller`.
 
-Hand control back by starting the primary's `slurmctld` again. On start, the primary tells the backup to return to backup mode and takes over:
+To hand control back, stop the backup's `slurmctld`, start the primary's, and start the backup's again:
 
 ```bash
+sind ssh controller-backup.dev -- systemctl stop slurmctld
 sind ssh controller.dev -- systemctl start slurmctld
+sind ssh controller-backup.dev -- systemctl start slurmctld
 ```
+
+{{< callout type="warning" >}}
+Do not start the primary's `slurmctld` while the backup is in control. The primary can then read the saved state while the backup still writes it, and in rare cases it starts without any jobs.
+{{< /callout >}}
 
 ## Failover by outage
 
@@ -110,10 +116,18 @@ Use [power control]({{< relref "/usage/power-control" >}}) to simulate the prima
 |----------|---------|----------|
 | Host crash | `sind power cut controller.dev` | `sind power on controller.dev` |
 | Clean host shutdown | `sind power shutdown controller.dev` | `sind power on controller.dev` |
-| Hung controller | `sind power freeze controller.dev` | `sind power unfreeze controller.dev`, then `sind ssh controller.dev -- systemctl restart slurmctld` |
-| Daemon crash | `sind ssh controller.dev -- systemctl kill -s KILL slurmctld` | `sind ssh controller.dev -- systemctl start slurmctld` |
+| Hung controller | `sind power freeze controller.dev` | `sind power unfreeze controller.dev`, then hand control back as below |
+| Daemon crash | `sind ssh controller.dev -- systemctl kill -s KILL slurmctld` | Hand control back as in [Graceful failover](#graceful-failover) |
 
-When the primary's container starts again, systemd starts its `slurmctld`, which reclaims control from the backup. A frozen primary resumes without knowing that the backup took over, so restart its `slurmctld` after unfreezing it to hand control back cleanly.
+`sind power on`, `reboot` and `cycle` hand control back safely: they stop the backup's `slurmctld`, start the primary, wait up to a minute until it is in control, and start the backup's `slurmctld` again.
+
+A frozen primary resumes without knowing that the backup took over. After you unfreeze it, restart its `slurmctld` while the backup's is stopped:
+
+```bash
+sind ssh controller-backup.dev -- systemctl stop slurmctld
+sind ssh controller.dev -- systemctl restart slurmctld
+sind ssh controller-backup.dev -- systemctl start slurmctld
+```
 
 Watch the takeover and the logs of either controller:
 

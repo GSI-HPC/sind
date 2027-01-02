@@ -62,7 +62,9 @@ func killer(client *docker.Client) func(context.Context, docker.ContainerName) e
 // reboot, and afterwards points the started nodes' mesh DNS records at their
 // addresses: Docker can give a node another address each time it starts.
 // For the same reason it reconfigures slurmctld after managed workers
-// started (see readdressWorkers). It adds the host keys of started nodes
+// started (see readdressWorkers). While the primary of a controller pair
+// starts, the slurmctld of the backup is stopped, so that no job is lost as
+// the primary takes the control back (see holdBackup). It adds the host keys of started nodes
 // that the relay's known_hosts lacks (see addMissingHostKeys).
 // A stopped monitoring stack of the realm starts with the nodes; one that
 // cannot start or get ready fails the call when the cluster is monitored,
@@ -120,7 +122,8 @@ func powerRestart(ctx context.Context, client *docker.Client, meshMgr *mesh.Mana
 	return errors.Join(downErr, powerOn(ctx, client, meshMgr, clusterName, down))
 }
 
-// powerOn starts the realm's mesh if needed, then the given containers,
+// powerOn starts the realm's mesh if needed, then the given containers, the
+// primary of a controller pair without the backup beside it (see holdBackup),
 // makes slurmctld resolve the started workers again (see readdressWorkers),
 // and re-registers the mesh DNS records of the ones that started. Last it
 // starts the realm's monitoring stack if it is stopped, and re-registers
@@ -134,7 +137,9 @@ func powerOn(ctx context.Context, client *docker.Client, meshMgr *mesh.Manager, 
 	if err != nil {
 		return fmt.Errorf("starting mesh: %w", err)
 	}
+	releaseBackup := holdBackup(ctx, client, meshMgr, clusterName, targets)
 	started, startErr := forEachContainer(ctx, targets, "starting", client.StartContainer)
+	releaseBackup(started)
 	readdressWorkers(ctx, client, meshMgr, clusterName, started)
 	if !hasDNS {
 		return startErr

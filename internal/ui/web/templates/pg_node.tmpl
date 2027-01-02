@@ -16,7 +16,7 @@ and the tabs Overview and Logs, then the tab. */}}
 {{else}}{{range .Works}}<div class="callout run pg-run"><span class="spin"></span><span class="pg-grow"><b class="mono">{{.Title}}</b> runs on this node, {{.SourceText}}. The page shows the result when it ends.</span><a class="btn sm" href="{{.Link}}">Show progress</a></div>{{end}}{{end}}
 <div class="tabs">{{range .Tabs}}<a class="tab{{if .On}} on{{end}}" href="{{.URL}}"{{if .On}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}</div>
 {{if and (eq .Tab "logs") .Diag}}{{with .Diag}}<div class="callout {{.Sev}} pg-strip"{{with .ShowAt}} data-show-at="{{.}}"{{end}}><span class="pg-grow"><b>{{.Title}}</b>{{with .Since}} <span class="faint">{{.}}</span>{{end}}{{with $.Data.LogsEnd}}<span class="pg-strip-x">{{.}}</span>{{end}}</span>{{with .Ladder}}{{with index . 0}}{{template "pg-action" .Act}}{{end}}{{end}}<a class="btn sm ghost" href="{{$.Data.Node.Link}}">Show the card</a></div>{{end}}{{end}}
-{{else}}{{template "pg-gone" .Short}}{{end}}{{end}}{{template "pg-docker-note" .}}{{end}}
+{{else if .Unread}}<div class="head"><div class="t"><h1>{{.Short}}.{{.Cluster}}</h1></div></div>{{template "pg-unread" .Unread}}{{else}}{{template "pg-gone" .Short}}{{end}}{{end}}{{template "pg-docker-note" .}}{{end}}
 
 {{/* pg-menu is a menu of the head of a node page, a pgMenu: a button that
 opens a list of verbs, grouped, each with a hint of what it does or why it

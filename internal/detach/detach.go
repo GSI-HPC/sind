@@ -44,3 +44,29 @@ func Context(ctx context.Context) (_ context.Context, cancel context.CancelFunc)
 	}
 	return context.WithTimeout(wctx, Timeout)
 }
+
+// LingerTime is how long Linger lets a command outlive the caller's
+// context.
+const LingerTime = 5 * time.Second
+
+// Linger returns the context for a short command that creates something on
+// the daemon, such as docker create: it ends LingerTime after ctx does. A
+// command that is killed halfway leaves the daemon to finish alone, maybe
+// only after a rollback has looked for what there is to remove. Call cancel
+// when the command is done.
+func Linger(ctx context.Context) (_ context.Context, cancel context.CancelFunc) {
+	lctx, end := context.WithCancelCause(context.WithoutCancel(ctx))
+	stop := context.AfterFunc(ctx, func() {
+		t := time.NewTimer(LingerTime)
+		defer t.Stop()
+		select {
+		case <-t.C:
+			end(context.Cause(ctx))
+		case <-lctx.Done():
+		}
+	})
+	return lctx, func() {
+		stop()
+		end(nil)
+	}
+}

@@ -288,10 +288,16 @@ func pgNodeEffect(n pgNode, nodes []pgNode) string {
 	switch n.Role {
 	case config.RoleWorker:
 	case config.RoleController:
+		// The other controller of a pair runs slurmctld while it stands by
+		// too, and takes control only after SlurmctldTimeout.
 		for _, o := range nodes {
-			if o.Cluster == n.Cluster && o.Role == config.RoleController && o.Short != n.Short && pgWhyNot(o, "slurmctld") == "" {
+			if o.Cluster != n.Cluster || o.Role != config.RoleController || o.Short == n.Short || pgWhyNot(o, "slurmctld") != "" {
+				continue
+			}
+			if o.HA != nil && o.HA.InControl {
 				return "The other controller schedules the jobs."
 			}
+			return "No new job starts on " + n.Cluster + " until the other controller is in control."
 		}
 		return "No new job starts on " + n.Cluster + "."
 	case config.RoleDB:

@@ -24,13 +24,15 @@ import (
 const authorizedKeysPath = "/root/.ssh/authorized_keys"
 
 // InjectKeyScript appends $1, a public key, to root's authorized_keys,
-// creating the directory if needed, and prints the ed25519 host key that
+// creating both with no access for others if needed, as sshd refuses a file
+// that others can write, and prints the ed25519 host key that
 // sshd serves, as ssh-keyscan reports it: "localhost ssh-ed25519 AAAA...".
 // It has one command per line, for sh -e, which stops at the first that
 // fails, and takes the key as an argument of the shell, not as part of its
 // script. ssh-keyscan asks sshd, which must be running, for the key it
 // serves; HostKey reads it from the output.
-const InjectKeyScript = `mkdir -p /root/.ssh
+const InjectKeyScript = `umask 077
+mkdir -p /root/.ssh
 printf '%s\n' "$1" >> ` + authorizedKeysPath + `
 ssh-keyscan -t ed25519 localhost`
 

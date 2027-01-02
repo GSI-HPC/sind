@@ -20,6 +20,19 @@ import (
 // pgMissGone is the hint of a Miss that found nothing close.
 const pgMissGone = "Someone may have deleted it, or the address has a typo."
 
+// pgUnread says why sind ui cannot tell yet whether what, a cluster of the
+// realm or a node of one, exists: Docker does not answer, or sind ui still
+// reads the realm; "" once it can tell. The page then waits for the answer
+// in place of saying that what is gone.
+func pgUnread(sn store.Snapshot, realm, what string) string {
+	if d := sn.Docker; d.Checked && d.Err == "" && !slices.ContainsFunc(sn.Realms, func(r cluster.RealmSummary) bool {
+		return r.Name == realm && r.Clusters > 0 && (len(sn.Clusters[realm]) == 0 || len(sn.Nodes[realm]) == 0)
+	}) {
+		return ""
+	}
+	return fmt.Sprintf("sind ui has not read realm %s from Docker yet, so it cannot say whether %s exists.", realm, what)
+}
+
 // pgClusterMiss says that a realm has no cluster of a name. It offers the
 // clusters of that name in other realms, the clusters of the realm whose
 // names are close to it, and the list of clusters. A node, when not

@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/GSI-HPC/go-clikit/progress"
+	"github.com/GSI-HPC/sind/internal/detach"
 	"github.com/GSI-HPC/sind/internal/execopt"
 	"github.com/GSI-HPC/sind/pkg/cmdexec"
 	sindlog "github.com/GSI-HPC/sind/pkg/log"
@@ -132,20 +133,28 @@ func (c *Client) run(ctx context.Context, args ...string) (string, string, error
 	})
 }
 
-// do runs a docker command for its effect alone.
-func (c *Client) do(ctx context.Context, args ...string) error {
-	_, _, err := c.run(ctx, args...)
-	return err
-}
-
-// output runs a docker command and returns its standard output, or the
-// error and no output.
-func (c *Client) output(ctx context.Context, args ...string) (string, error) {
-	stdout, _, err := c.run(ctx, args...)
+// outputToEnd is output for a command that creates something: once it runs,
+// the end of ctx kills it only after detach.LingerTime, so that a rollback
+// finds what it created. A command that still waits for a slot ends with ctx.
+func (c *Client) outputToEnd(ctx context.Context, args ...string) (string, error) {
+	stdout, _, err := c.call(ctx, args, func(ctx context.Context) (string, string, error) {
+		if err := ctx.Err(); err != nil {
+			return "", "", err
+		}
+		ctx, cancel := detach.Linger(ctx)
+		defer cancel()
+		return c.Executor.Run(ctx, c.Command(), args...)
+	})
 	if err != nil {
 		return "", err
 	}
 	return stdout, nil
+}
+
+// do runs a docker command for its effect alone.
+func (c *Client) do(ctx context.Context, args ...string) error {
+	_, _, err := c.run(ctx, args...)
+	return err
 }
 
 func (c *Client) runWithStdin(ctx context.Context, stdin io.Reader, args ...string) (string, string, error) {
@@ -184,7 +193,11 @@ func (c *Client) call(ctx context.Context, args []string, exec func(context.Cont
 		runCtx = execopt.WithStdoutAsData(ctx)
 	}
 	stdout, stderr, err := exec(runCtx)
-	err = ClassifyUnreachable(err)
+	// A docker that the end of ctx killed can say that it could not reach
+	// the daemon ("error during connect: ... context canceled").
+	if ctx.Err() == nil {
+		err = ClassifyUnreachable(err)
+	}
 	var end []progress.Option
 	if exitErr, ok := errors.AsType[*cmdexec.ExitError](err); ok {
 		end = append(end, progress.Exit(exitErr.ExitCode()))

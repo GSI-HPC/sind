@@ -80,7 +80,14 @@ func TestPgNodeEffect(t *testing.T) {
 	ctl := pgNode{Cluster: "dev", Short: "controller", Role: config.RoleController, State: cluster.StateStopped}
 	assert.Equal(t, "No new job starts on dev.", pgNodeEffect(ctl, []pgNode{ctl}))
 	backup := pgNode{Cluster: "dev", Short: "controller-backup", Role: config.RoleController, State: cluster.StateRunning}
+	const standby = "No new job starts on dev until the other controller is in control."
+	assert.Equal(t, standby, pgNodeEffect(ctl, []pgNode{ctl, backup, w1}), "not probed yet")
+	backup.HA = &cluster.HAStatus{Position: cluster.PositionBackup}
+	assert.Equal(t, standby, pgNodeEffect(ctl, []pgNode{ctl, backup, w1}), "before the takeover")
+	backup.HA.InControl = true
 	assert.Equal(t, "The other controller schedules the jobs.", pgNodeEffect(ctl, []pgNode{ctl, backup, w1}))
+	backup.State = cluster.StateStopped
+	assert.Equal(t, "No new job starts on dev.", pgNodeEffect(ctl, []pgNode{ctl, backup, w1}))
 	for role, want := range map[config.Role]string{
 		config.RoleDB: "Jobs run, but sacct does not record them.", config.RoleAPI: "slurmrestd does not answer.",
 		config.RoleSubmitter: "You cannot submit jobs from it.",

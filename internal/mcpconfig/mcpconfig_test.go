@@ -368,6 +368,43 @@ func TestRemove(t *testing.T) {
 			want: "{\n  \"servers\": {\n    // none yet\n  }\n}\n",
 		},
 		{
+			name: "last entry below a server that is commented out",
+			in: `{
+  "servers": {
+    "github": {"url": "https://x/"},
+    // "postgres": {
+    //   "command": "pg-mcp"
+    // },
+    "sind": {"command": "/old/sind"}
+  }
+}
+`,
+			want: `{
+  "servers": {
+    "github": {"url": "https://x/"}
+    // "postgres": {
+    //   "command": "pg-mcp"
+    // },
+  }
+}
+`,
+		},
+		{
+			name: "entry between others, below a comment",
+			in:   "{\r\n  \"servers\": {\r\n    \"a\": {}, // on a\r\n\r\n    // not now\r\n    \"sind\": {}, // ours\r\n    // on b\r\n    \"b\": {}\r\n  }\r\n}\r\n",
+			want: "{\r\n  \"servers\": {\r\n    \"a\": {}, // on a\r\n\r\n    // not now\r\n    // on b\r\n    \"b\": {}\r\n  }\r\n}\r\n",
+		},
+		{
+			name: "comment on the line of the entry before",
+			in:   "{\n  \"servers\": {\n    \"a\": {}, /* on a */\n    \"sind\": {}\n  }\n}\n",
+			want: "{\n  \"servers\": {\n    \"a\": {} /* on a */\n  }\n}\n",
+		},
+		{
+			name: "only entry below a comment, on one line",
+			in:   "{\n  \"servers\": { // mine\n    \"sind\": {} }\n}\n",
+			want: "{\n  \"servers\": { // mine\n }\n}\n",
+		},
+		{
 			name: "one-line file",
 			in:   `{"servers":{"a":{},"sind":{}}}`,
 			want: `{"servers":{"a":{}}}`,
@@ -491,6 +528,23 @@ func TestLoad_OnlyComments(t *testing.T) {
 	require.NoError(t, os.WriteFile(path, []byte("// a\n1"), 0o644))
 	_, err = mcpconfig.Load(path, "mcpServers")
 	require.EqualError(t, err, "parsing "+path+": not a JSON object")
+}
+
+// TestLoad_OpenEnd checks that a file whose last line is a comment without
+// a line break loads, and ends the same after a change.
+func TestLoad_OpenEnd(t *testing.T) {
+	for _, br := range []string{"\n", "\r\n"} {
+		in := "{" + br + "  \"mcpServers\": {}" + br + "}" + br + "// vim: ft=jsonc"
+		path, f := load(t, &in, "mcpServers")
+		backup, err := f.Save(now)
+		require.NoError(t, err)
+		assert.Empty(t, backup, "an unchanged file is not written")
+
+		f.Set(sindEntry)
+		_, err = f.Save(now)
+		require.NoError(t, err)
+		assert.Equal(t, strings.ReplaceAll(newServers, "\n", br)+"// vim: ft=jsonc", read(t, path))
+	}
 }
 
 func TestLoad_ReadErrors(t *testing.T) {

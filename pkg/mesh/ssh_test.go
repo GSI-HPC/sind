@@ -4,6 +4,7 @@ package mesh
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -109,6 +110,41 @@ func TestEnsureSSH_Creates(t *testing.T) {
 	assert.Equal(t, []string{sshImage(), "sleep", "infinity"}, create[len(create)-3:])
 	assert.Empty(t, calls(m, "cp -"), "no keys without writeKeys")
 	assert.Equal(t, []string{"start sind-ssh"}, calls(m, "start"))
+}
+
+// TestEnsureSSH_JoinsTheClusters checks that a relay that replaces one
+// someone removed is on the networks of the realm's clusters, without which
+// sind ssh cannot reach their nodes, and that a failure is a warning.
+func TestEnsureSSH_JoinsTheClusters(t *testing.T) {
+	ensure := func(t *testing.T, fail string) (*fakeDocker, []string) {
+		f, c, _ := newFakeDocker(t)
+		f.withMesh(DefaultRealm, docker.StateRunning)
+		f.stop("sind-ssh", docker.StateExited)
+		delete(f.containers, "sind-ssh")
+		_, err := c.CreateNetwork(t.Context(), "sind-dev-net", docker.Labels{"sind.realm": "sind", "sind.cluster": "dev"})
+		require.NoError(t, err)
+		_, err = c.CreateNetwork(t.Context(), "ci-dev-net", docker.Labels{"sind.realm": "ci", "sind.cluster": "dev"})
+		require.NoError(t, err)
+		if fail != "" {
+			f.fail[fail] = mock.Result{Err: errors.New("daemon gone")}
+		}
+		mgr := NewManager(c, DefaultRealm)
+		var warnings []string
+		mgr.OnWarning = func(msg string) { warnings = append(warnings, msg) }
+		_, err = mgr.ensureSSH(t.Context(), "10.0.0.2", false)
+		require.NoError(t, err)
+		return f, warnings
+	}
+
+	f, warnings := ensure(t, "")
+	assert.Empty(t, warnings)
+	assert.Equal(t, []string{"sind-mesh", "sind-dev-net"}, f.containers["sind-ssh"].networks)
+
+	_, warnings = ensure(t, "network ls")
+	assert.Equal(t, []string{"the new SSH relay sind-ssh is on no network of the realm's other clusters, which sind ssh needs: daemon gone"}, warnings)
+
+	_, warnings = ensure(t, "network connect")
+	assert.Equal(t, []string{"sind ssh cannot reach the nodes on sind-dev-net until docker network connect sind-dev-net sind-ssh: daemon gone"}, warnings)
 }
 
 // TestEnsureSSH_KeylessVolume covers an SSH volume that an earlier

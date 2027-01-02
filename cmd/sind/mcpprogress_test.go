@@ -6,10 +6,13 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/GSI-HPC/go-clikit/fanout"
 	"github.com/GSI-HPC/go-clikit/progress"
@@ -98,8 +101,8 @@ func TestToolProgressRelay(t *testing.T) {
 	params := &mcp.CallToolParamsRaw{Name: "sind_create_cluster"}
 	params.SetProgressToken("outer")
 	req := &mcp.CallToolRequest{Params: params}
-	token, forget := r.add(req)
-	other, forgetOther := r.add(req)
+	token, forget := r.add(t.Context(), req)
+	other, forgetOther := r.add(t.Context(), req)
 	assert.NotEqual(t, token, other)
 	defer forgetOther()
 
@@ -113,4 +116,43 @@ func TestToolProgressRelay(t *testing.T) {
 	forget()
 	r.handle(t.Context(), note(float64(token)))
 	r.handle(t.Context(), note(float64(999)))
+}
+
+// TestToolProgressRelay_RequestStream checks that a client without a GET
+// stream of its own gets the progress of its call, on the event stream that
+// answers the call.
+func TestToolProgressRelay_RequestStream(t *testing.T) {
+	var relay toolProgressRelay
+	server := mcp.NewServer(&mcp.Implementation{Name: "stream"}, nil)
+	server.AddTool(&mcp.Tool{Name: "work", InputSchema: map[string]any{"type": "object"}},
+		func(ctx context.Context, req *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			token, forget := relay.add(ctx, req)
+			defer forget()
+			// The inner server's notification comes with a context of its own.
+			relay.handle(context.Background(), &mcp.ProgressNotificationClientRequest{
+				Params: &mcp.ProgressNotificationParams{ProgressToken: float64(token), Progress: 1, Message: "half"},
+			})
+			return &mcp.CallToolResult{}, nil
+		})
+	srv := httptest.NewServer(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return server }, nil))
+	defer srv.Close()
+
+	got := make(chan *mcp.ProgressNotificationParams, 1)
+	client := mcp.NewClient(&mcp.Implementation{Name: "test"}, &mcp.ClientOptions{
+		ProgressNotificationHandler: func(_ context.Context, n *mcp.ProgressNotificationClientRequest) { got <- n.Params },
+	})
+	session, err := client.Connect(t.Context(), &mcp.StreamableClientTransport{Endpoint: srv.URL, DisableStandaloneSSE: true}, nil)
+	require.NoError(t, err)
+	defer func() { _ = session.Close() }()
+	params := &mcp.CallToolParams{Name: "work"}
+	params.SetProgressToken("mine")
+	_, err = session.CallTool(t.Context(), params)
+	require.NoError(t, err)
+	select {
+	case n := <-got:
+		assert.Equal(t, "mine", n.ProgressToken)
+		assert.Equal(t, "half", n.Message)
+	case <-time.After(5 * time.Second):
+		t.Fatal("no progress on the stream of the call")
+	}
 }

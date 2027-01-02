@@ -31,6 +31,10 @@ const DefaultRealm = "sind"
 // it local here avoids a pkg/mesh → pkg/cluster import.
 const labelRealm = "sind.realm"
 
+// labelCluster is the label that names the cluster of a container, network
+// or volume (cluster.LabelCluster).
+const labelCluster = "sind.cluster"
+
 // LabelDNSIP is the label of a mesh network that records the address its
 // DNS container is pinned to (see EnsureMeshNetwork). Meshes created by
 // earlier sind versions lack it: their DNS container gets an address from

@@ -48,10 +48,12 @@ func sweepRun(t *testing.T, d *fakeDaemon, work func(ctx context.Context, client
 	return int(w.n.Load()), err
 }
 
-// sweepWait is how long a create of a sweep with a failure waits for its
-// nodes: a create retries a probe that fails, so one that lost the daemon
-// would wait for as long as it may. A create that reaches the limit
-// though its daemon works rolls back, which the sweep takes as well.
+// sweepWait is how long a create of a sweep that loses the daemon waits for
+// its nodes: a create retries a probe that fails, so it would wait for as
+// long as it may. On a slow machine a create can reach the limit before it
+// loses the daemon, which then goes during the rollback. A create in which
+// one call fails has no limit: it would roll back at the limit, and the
+// failure could be in a call of the rollback, which then leaves something.
 const sweepWait = 100 * time.Millisecond
 
 // sweepCreate creates the cluster name of createCfg on the daemon, and
@@ -146,7 +148,7 @@ func TestCreate_FaultSweep(t *testing.T) {
 			for k := 1; k <= calls; k++ {
 				d := sweepRealm(t, realm.other)
 				d.failAt(k, false)
-				_, err := sweepCreate(t, d, "dev", sweepWait)
+				_, err := sweepCreate(t, d, "dev", 0)
 				failed := d.heal()
 				if len(failed) == 0 {
 					continue // this run made fewer calls
@@ -162,7 +164,11 @@ func TestCreate_FaultSweep(t *testing.T) {
 				d = sweepRealm(t, realm.other)
 				d.failAt(k, true)
 				_, err = sweepCreate(t, d, "dev", sweepWait)
-				what := fmt.Sprintf("the daemon is gone from call %d on (%s)", k, first(d.heal()))
+				failed = d.heal()
+				if len(failed) == 0 {
+					continue // this run made fewer calls
+				}
+				what := fmt.Sprintf("the daemon is gone from call %d on (%s)", k, first(failed))
 				require.ErrorContains(t, err, errFault.Error(), what)
 				assert.Empty(t, hostsWithoutRecords(d.state(), "dev"), "%s: known_hosts entries without a DNS record", what)
 				_, err = sweepDelete(t, d, "dev")

@@ -269,7 +269,7 @@ func mcpStreamHandler(ctx context.Context, cfg *ophis.Config, start *cobra.Comma
 			defer release()
 			params := &mcp.CallToolParams{Name: req.Params.Name, Arguments: req.Params.Arguments}
 			if req.Params.GetProgressToken() != nil {
-				token, forget := relay.add(req)
+				token, forget := relay.add(ctx, req)
 				defer forget()
 				params.SetProgressToken(token)
 			}

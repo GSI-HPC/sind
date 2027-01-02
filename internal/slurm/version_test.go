@@ -28,6 +28,11 @@ func TestParseVersion(t *testing.T) {
 			want:  "25.11.0",
 		},
 		{
+			name:  "Debian and Ubuntu packages",
+			input: "slurm-wlm 24.11.5\n",
+			want:  "24.11.5",
+		},
+		{
 			name:  "patch version",
 			input: "slurm 25.11.2\n",
 			want:  "25.11.2",

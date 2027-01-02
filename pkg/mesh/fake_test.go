@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/netip"
 	"path"
 	"slices"
@@ -272,6 +273,24 @@ func (f *fakeDocker) onCall(args []string, stdin string) mock.Result {
 			f.release(map[string]string{args[2]: ip})
 			delete(c.ips, args[2])
 		}
+		return mock.Result{}
+	case strings.HasPrefix(joined, "network ls --format json --filter label=sind.realm=") && strings.HasSuffix(joined, " --filter label=sind.cluster"):
+		realm := strings.TrimPrefix(args[5], "label=sind.realm=")
+		var out strings.Builder
+		for _, name := range slices.Sorted(maps.Keys(f.networks)) {
+			if l := f.networks[name].labels; l["sind.realm"] == realm && l["sind.cluster"] != "" {
+				line, _ := json.Marshal(map[string]string{"Name": name, "Driver": "bridge"})
+				out.Write(line)
+				out.WriteString("\n")
+			}
+		}
+		return mock.Result{Stdout: out.String()}
+	case len(args) == 4 && joined == "network connect "+args[2]+" "+last:
+		c, ok := f.containers[last]
+		if !ok {
+			return notFound(f.t, testutil.NoSuchContainer(last))
+		}
+		c.networks = append(c.networks, args[2])
 		return mock.Result{}
 	case strings.HasPrefix(joined, "network create "):
 		return f.createNetwork(args[2:])

@@ -98,3 +98,29 @@ test('a paused panel keeps its lines when its tab is shown, until Follow', () =>
   p.frame();
   assert.deepEqual(p.lines(), ['b\n', 'c\n', 'd\n'], 'each line once');
 });
+
+test('a second press of Copy lines gives the button its label back', async () => {
+  const timers = new Map();
+  const { setTimeout: set, clearTimeout: clear } = globalThis;
+  let id = 0;
+  globalThis.setTimeout = fn => { timers.set(++id, fn); return id; };
+  globalThis.clearTimeout = i => timers.delete(i);
+  globalThis.sindCopy = { text: () => Promise.resolve(true) };
+  try {
+    const p = open();
+    const btn = p['copy-lines'];
+    btn.textContent = 'Copy lines';
+    streams.at(-1).send('a');
+    p.frame();
+    for (let i = 0; i < 2; i++) {
+      btn.dispatch('click', { target: btn });
+      await Promise.resolve();
+      assert.equal(btn.textContent, 'Copied');
+    }
+    for (const fn of [...timers.values()]) fn();
+    assert.equal(btn.textContent, 'Copy lines');
+  } finally {
+    globalThis.setTimeout = set;
+    globalThis.clearTimeout = clear;
+  }
+});

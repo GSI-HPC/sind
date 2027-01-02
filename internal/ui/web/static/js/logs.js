@@ -158,9 +158,12 @@
     }
 
     function flash(btn, text) {
-      const old = btn.textContent;
+      // A second click finds the button at text: its label is the first.
+      const label = btn.dataset.logsLabel || btn.textContent;
+      btn.dataset.logsLabel = label;
       btn.textContent = text;
-      setTimeout(() => { btn.textContent = old; }, 1500);
+      clearTimeout(btn.logsTimer);
+      btn.logsTimer = setTimeout(() => { btn.textContent = label; delete btn.dataset.logsLabel; }, 1500);
     }
 
     function flush() {

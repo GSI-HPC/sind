@@ -333,6 +333,11 @@ func removeClusterResources(ctx context.Context, client *docker.Client, meshMgr 
 			if monitored, err = clusterMonitored(ctx, client, meshMgr.Realm, clusterName); err != nil {
 				return err
 			}
+			// The containers of a delete that was killed can go between
+			// the two listings. Their labels still tell.
+			monitored = monitored || slices.ContainsFunc(res.Containers, func(c docker.ContainerListEntry) bool {
+				return c.Labels[LabelMonitoring] == "true"
+			})
 		}
 		// Remove DNS records and known_hosts entries before deleting
 		// containers. Failures are warnings inside deregisterClusters;
