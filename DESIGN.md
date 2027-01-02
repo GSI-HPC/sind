@@ -206,6 +206,31 @@ Each docker command of a `docker.Client` is also a hidden progress call (see Pro
 
 **Runtime support:** Docker only. Support for alternative runtimes (Podman, nerdctl) may be added later via a provider abstraction pattern.
 
+## Security Model
+
+sind is a tool for development, tests and teaching, not a security sandbox. Its defaults are defensive: a mistake in a cluster stays in the cluster. Code that attacks the host from a node on purpose is out of scope, as nodes share the host's kernel. A default that only hostile code can use is still a defect, which sind fixes where the fix is cheap and does not hurt the use of the tool. `docs/content/security.md` tells users the same.
+
+**Main rule:** with the default settings, nothing that runs in a node can damage the host, the user's files or the user's accounts. Each exception needs an explicit choice, a flag, a variable or a config key, and sind says what it opens. A default, the working directory or a sentence in the docs is no choice. sind asks no questions: a choice works the same in a script.
+
+| | Rule | How |
+|---|---|---|
+| 1 | Without a choice, a node writes no file of the host | the data volume (Data Mount) |
+| 2 | What the user's jobs write in a shared directory belongs to the user | the host's user in the cluster (Users) |
+| 3 | A node gets no capability, device or weaker protection that it does not need | `MKNOD` and `NET_RAW` dropped; `writable-cgroups` and `label=disable` for systemd |
+| 4 | One node does not use up the host | CPU and memory limits. Docker has none for inotify instances, and none for the disk on most storage drivers |
+| 5 | sind opens nothing to other machines | no published ports; `sind ui` and `sind mcp stream` listen on loopback |
+| 6 | sind changes only the host settings that it names | host DNS through systemd-resolved, `ssh_config` in its own state directory |
+| 7 | Only the user can read secrets | key and token files of mode 0600; no secret in a command line, log, page or tool result |
+| 8 | No web page and no other account acts through sind | tokens, origin checks (Web UI, MCP) |
+| 9 | What a node prints is data | escaped in messages and pages |
+| 10 | sind says what an option opens, when it is used | `Note:` and `Warning:` lines |
+| 11 | The user can verify what sind runs | attestations of binaries and images |
+| 12 | One realm does not change or read another | networks, keys and names of each realm |
+
+The border is the realm: clusters of one realm share its mesh and trust each other. An AI client over MCP gets root in the nodes, as a job can have, and no new opening without `--host-access` (MCP Server). An account with Docker access is root on the host, so nothing in sind protects from it.
+
+For reviews: that a behaviour is documented, or that the user could do the same with another option, does not refute a finding about security or data loss. Only this model does.
+
 ## License
 
 This project is licensed under the GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later).

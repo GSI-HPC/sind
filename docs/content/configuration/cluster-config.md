@@ -342,6 +342,8 @@ Validation checks a config's form, not its intent. A cluster config, like the `-
 - `capAdd`, `devices` and `securityOpt` give nodes host privileges, such as `SYS_ADMIN`, raw block devices or `apparmor=unconfined`.
 - The `slurm` sections set programs Slurm runs as root, such as `Prolog` or `HealthCheckProgram`.
 
+`sind create cluster` prints a `Note:` for each host directory and privilege that a config gives. [Security Considerations]({{< relref "/security" >}}) has the full picture.
+
 Use only configs you would run as a script: not a config from an untrusted pull request in a privileged CI workflow, and not one an agent wrote that you have not read.
 
 ## Validation rules

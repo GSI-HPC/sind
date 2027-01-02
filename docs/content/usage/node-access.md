@@ -161,6 +161,7 @@ sind exec -u root -- dnf install -y gcc-c++   # root, for administration
 - Use `-u root` for commands that need root, such as `scontrol update`, `systemctl` or `dnf`. Root can change each file in the shared directory, and so can a job that root submits. `sind ssh` also logs in as root.
 - The user is called `hostuser` when your name cannot be the name of a cluster user, for example because it has capital letters or the image has an account of this name.
 - A user in the config with your uid takes the place of this user.
+- See [Share a directory with care]({{< relref "/security#share-a-directory-with-care" >}}) for what a job can do there.
 - When you run sind as root, or as another account with a uid below 1000, there is no such user, and the default is root.
 - With a Docker volume as `/data`, the default is root.
 
