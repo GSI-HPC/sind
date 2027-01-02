@@ -257,6 +257,9 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 	for _, w := range cfg.Warnings() {
 		cmd.PrintErrln("Warning:", termtext.EscapeLines(w))
 	}
+	if err := refuseHostAccess(clusterOpenings(cfg)); err != nil {
+		return err
+	}
 	printNotes(cmd, cluster.HostAccessNotes(cfg))
 
 	ctx := cmd.Context()

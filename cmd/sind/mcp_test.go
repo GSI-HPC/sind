@@ -279,8 +279,9 @@ func TestMCPEffects_NameTools(t *testing.T) {
 // with their hints.
 func TestMCPServer_VersionAndTools(t *testing.T) {
 	setVersion(t, "v1.2.3", "")
-	// The server sets it for its tool calls, in this process.
+	// The server sets them for its tool calls, in this process.
 	t.Setenv(envvar.LogTimestamps, "")
+	t.Setenv(envvar.MCPHostAccess, "")
 	serverTransport, clientTransport := mcp.NewInMemoryTransports()
 	cfg := mcpConfig()
 	cfg.Transport = serverTransport
@@ -471,8 +472,9 @@ func (b *syncBuffer) String() string {
 func startMCPStream(t *testing.T, args ...string) (string, *syncBuffer, func() error) {
 	t.Helper()
 	setVersion(t, "v1.2.3", "")
-	// The server sets it for its tool calls, in this process.
+	// The server sets them for its tool calls, in this process.
 	t.Setenv(envvar.LogTimestamps, "")
+	t.Setenv(envvar.MCPHostAccess, "")
 	root := NewRootCommand()
 	root.SetArgs(append([]string{"mcp", "stream", "--port", "0"}, args...))
 	stderr := &syncBuffer{}
@@ -661,6 +663,16 @@ func TestRefuseFlagArgs_StopsWithGrace(t *testing.T) {
 	}
 }
 
+// The stream hands its --host-access to the server that runs its tools.
+func TestMCPStream_HostAccess(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	for _, want := range []string{"true", "false"} {
+		_, _, stop := startMCPStream(t, "--host-access="+want)
+		assert.Equal(t, want, os.Getenv(envvar.MCPHostAccess))
+		require.NoError(t, stop())
+	}
+}
+
 func TestMCPStream_TokenFromEnv(t *testing.T) {
 	stateHome := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", stateHome)
@@ -815,8 +827,9 @@ func TestMCPStreamToken(t *testing.T) {
 // --realm to the sind processes of its tool calls through SIND_REALM.
 func TestAsMCPServer_Realm(t *testing.T) {
 	t.Setenv("SIND_REALM", "env")
-	// The server sets it for its tool calls, in this process.
+	// The server sets them for its tool calls, in this process.
 	t.Setenv(envvar.LogTimestamps, "")
+	t.Setenv(envvar.MCPHostAccess, "")
 	root := &cobra.Command{Use: "sind"}
 	root.PersistentFlags().String("realm", "", "")
 	var got string
@@ -840,6 +853,7 @@ func TestAsMCPServer_Realm(t *testing.T) {
 // tool calls carry no time stamp.
 func TestAsMCPServer_NoTimestamps(t *testing.T) {
 	t.Setenv(envvar.LogTimestamps, "")
+	t.Setenv(envvar.MCPHostAccess, "")
 	var got string
 	server := &cobra.Command{Use: "start", RunE: func(*cobra.Command, []string) error {
 		got = os.Getenv(envvar.LogTimestamps)

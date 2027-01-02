@@ -39,12 +39,17 @@ const (
 	ProgressLog = "SIND_PROGRESS_LOG"
 )
 
-// The variables that stand in for nothing on the command line.
+// The variables that stand in for nothing on the command line, or concern
+// the MCP server alone.
 const (
 	// LogTimestamps, set to "false", leaves the time stamp off log lines.
 	// The MCP server sets it for the sind processes of its tool calls,
 	// whose stderr a call returns.
 	LogTimestamps = "SIND_LOG_TIMESTAMPS"
+	// MCPHostAccess stands in for the --host-access of mcp start and mcp
+	// stream, which set it for the sind processes of their tool calls:
+	// those refuse to open the host to nodes when it is "false".
+	MCPHostAccess = "SIND_MCP_HOST_ACCESS"
 	// MCPToken is the bearer token of sind mcp stream, which a command
 	// line would show to the other users of the host.
 	MCPToken = "SIND_MCP_TOKEN" //nolint:gosec // G101: the name of the variable, not a token
@@ -59,7 +64,7 @@ const (
 var CommandLine = []string{Realm, Cluster, Output, Verbose, Wait, Pull, Data, Progress, ProgressLog}
 
 // All lists every variable that sind reads.
-var All = append(slices.Clone(CommandLine), LogTimestamps, MCPToken)
+var All = append(slices.Clone(CommandLine), LogTimestamps, MCPHostAccess, MCPToken)
 
 // Lookup returns the value of the variable name, and whether it is set to
 // one: an empty variable counts as not set.

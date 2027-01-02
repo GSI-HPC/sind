@@ -50,6 +50,7 @@ $ sind --help
 | `SIND_PROGRESS` | `--progress` | `auto` | [Progress Display]({{< relref "/usage/progress" >}}) |
 | `SIND_PROGRESS_LOG` | `--progress-log` | the [activity log]({{< relref "/usage/progress#the-activity-log" >}}) | [Progress Display]({{< relref "/usage/progress#event-log" >}}) |
 | `SIND_LOG_TIMESTAMPS` | no flag: `false` leaves the time stamp off log lines | time stamps | [MCP]({{< relref "/guides/mcp" >}}) |
+| `SIND_MCP_HOST_ACCESS` | `--host-access` of `sind mcp start` and `sind mcp stream`, which set it for their tool calls | `false` | [MCP]({{< relref "/guides/mcp#security" >}}) |
 | `SIND_MCP_TOKEN` | no flag: the bearer token of `sind mcp stream`, which a command line would show to the other users of the host | a new random token at every start | [MCP]({{< relref "/guides/mcp" >}}) |
 
 ## The cluster
@@ -122,7 +123,7 @@ A variable is not part of the command line, so a value that sind cannot use is n
 
 `sind ui` runs the commands of its dialogs without the values its own environment gives the variables that stand in for a flag or an argument, so that a run does what the command it shows says. It sets one of them itself, `SIND_PROGRESS` to `none`, and leaves `SIND_PROGRESS_LOG` out, so that a command writes the [activity log]({{< relref "/usage/progress#the-activity-log" >}}), which the UI reads to show the run. The commands it shows leave out what you would not type: the realm `sind`, the cluster `default`, a `--wait` of `5m` and a `--pull` that is off. In a shell with `SIND_REALM`, `SIND_CLUSTER`, `SIND_WAIT` or `SIND_PULL`, a copy of one takes their values instead. Some always name the realm or the cluster: **Copy script** of New cluster names the realm and the cluster, Delete realm the realm, Delete cluster and Delete clusters each cluster, and Delete workers the cluster of the workers, `default` too.
 
-The [MCP server]({{< relref "/guides/mcp" >}}) runs its tool calls in its own environment, with these changes: `--realm` of `sind mcp start` or `sind mcp stream`, when given, sets `SIND_REALM`; `SIND_PROGRESS` is `none`, `SIND_PROGRESS_LOG` is not set, and `SIND_LOG_TIMESTAMPS` is `false`. A call that leaves out a flag or the cluster takes the variable of that environment, as a command does: `sind_create_cluster` without `wait` waits as long as `SIND_WAIT` says. An editor starts the server with the environment of its entry, not that of your shell: `sind mcp <editor> enable` writes the realm into the entry.
+The [MCP server]({{< relref "/guides/mcp" >}}) runs its tool calls in its own environment, with these changes: `--realm` of `sind mcp start` or `sind mcp stream`, when given, sets `SIND_REALM`; `SIND_PROGRESS` is `none`, `SIND_PROGRESS_LOG` is not set, `SIND_LOG_TIMESTAMPS` is `false`, and `SIND_MCP_HOST_ACCESS` is `true` or `false`, as `--host-access` says. A call that leaves out a flag or the cluster takes the variable of that environment, as a command does: `sind_create_cluster` without `wait` waits as long as `SIND_WAIT` says. An editor starts the server with the environment of its entry, not that of your shell: `sind mcp <editor> enable` writes the realm into the entry.
 
 ## Other variables
 

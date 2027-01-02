@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"strings"
 
 	"github.com/GSI-HPC/sind/pkg/cluster"
 	"github.com/GSI-HPC/sind/pkg/docker"
@@ -31,6 +32,9 @@ them.`,
 		Args:              cobra.MinimumNArgs(1),
 		ValidArgsFunction: completeContainers(cluster.ConnectableContainers),
 		RunE: withProgressOn(containersTarget, func(cmd *cobra.Command, args []string) error {
+			if err := refuseHostAccess([]string{"nodes reach " + strings.Join(args, ", ")}); err != nil {
+				return err
+			}
 			return runExternal(cmd, args, cluster.Connect)
 		}),
 	})

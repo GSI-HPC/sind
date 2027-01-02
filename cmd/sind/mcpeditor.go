@@ -294,6 +294,10 @@ var mcpEnvChecks = map[string]func(string) error{
 		_, err := parsePullEnv(v)
 		return err
 	},
+	envvar.MCPHostAccess: func(v string) error {
+		_, err := parseHostAccessEnv(v)
+		return err
+	},
 	envvar.Verbose: func(v string) error {
 		if _, ok := parseVerboseEnv(v); !ok {
 			return invalidEnvValue(envvar.Verbose, v, verboseWant)

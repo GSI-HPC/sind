@@ -713,7 +713,8 @@ func TestAnEventLogThatCannotBeUsed(t *testing.T) {
 func TestMCPTools_NoProgress(t *testing.T) {
 	t.Setenv(envvar.Progress, "plain")
 	t.Setenv(envvar.ProgressLog, "/dev/stderr")
-	t.Setenv(envvar.LogTimestamps, "") // the server sets it, in this process
+	t.Setenv(envvar.LogTimestamps, "") // the server sets them, in this process
+	t.Setenv(envvar.MCPHostAccess, "")
 	for name, tool := range exportMCPTools(t) {
 		flags := tool.InputSchema.Properties.Flags.Properties
 		assert.NotContains(t, flags, "progress", name)

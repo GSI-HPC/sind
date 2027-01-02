@@ -97,9 +97,11 @@ sind mcp cursor list
     --config-path string
     --workspace bool
 sind mcp start
+    --host-access bool
     --log-level string
 sind mcp stream
     --host string (default 127.0.0.1)
+    --host-access bool
     --log-level string
     --port int (default 8080)
 sind mcp tools
@@ -145,6 +147,7 @@ environment variables:
     SIND_CLUSTER
     SIND_DATA
     SIND_LOG_TIMESTAMPS
+    SIND_MCP_HOST_ACCESS
     SIND_MCP_TOKEN
     SIND_OUTPUT
     SIND_PROGRESS
