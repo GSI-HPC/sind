@@ -22,15 +22,21 @@ Setting up a multi-node Slurm cluster for development or testing traditionally r
 
 ### Multi-node, multi-cluster & multi-realm
 
-Each cluster consists of individual containers for controller, database, REST API, submitter, and worker nodes. Run multiple clusters simultaneously with shared networking, and organize them into isolated realms for parallel CI jobs and multi-tenant testing.
+Each cluster consists of individual containers for controller, database, REST API, submitter, and worker nodes. Run multiple clusters simultaneously with shared networking, and organize them into separate realms, each with its own networks, DNS and keys, for parallel CI jobs or independent projects.
 
 ### System containers
 
 Unlike typical Docker containers that run a single application process, sind nodes are full system containers running systemd as init — closely emulating bare-metal machines. Services like munge, sshd, and slurmctld start and interact exactly as they would on real nodes, with proper service dependencies, process supervision, and signal handling. This means you can apply the same configuration management tools you use on bare metal — Ansible, Chef, Puppet, Salt — directly to sind nodes. An [unmanaged cluster]({{< relref "/guides/unmanaged-cluster" >}}) leaves Slurm itself to them, for end-to-end tests of your Slurm provisioning.
 
+### Made to be broken
+
+A cluster is the place to try what you would not try on a production cluster. With the default settings, nodes mount no directory of your machine, and have a limit for CPU and memory. So a mistake in a node does not change your files or the settings of your machine. Options such as `--data DIR` open your machine to the nodes, and sind tells you when you use them.
+
+sind is not a sandbox for code that you do not trust. [Security Considerations]({{< relref "/security" >}}) says what the defaults protect, and what they do not.
+
 ### Designed for CI/CD
 
-sind runs on standard GitHub Actions runners with the runner's Docker daemon — no privileged containers, no custom runner images. The [sind-action](https://github.com/GSI-HPC/sind-action) GitHub Action installs sind and creates clusters in a single workflow step. Use realms to isolate parallel matrix jobs on the same runner.
+sind runs on standard GitHub Actions runners with the runner's Docker daemon — without `--privileged` containers or custom runner images. The [sind-action](https://github.com/GSI-HPC/sind-action) GitHub Action installs sind and creates clusters in a single workflow step. Use realms to keep parallel matrix jobs on the same runner apart.
 
 ### Multiple Slurm versions
 

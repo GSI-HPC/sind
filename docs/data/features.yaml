@@ -19,17 +19,21 @@
       title: Power cycle simulation
       text: Shutdown, reboot, freeze, and power-cycle nodes to simulate real-world failure scenarios.
       link: usage/power-control
+    - icon: shield
+      title: Made to be broken
+      text: With the default settings, a mistake in a node does not change your files or the settings of your machine. Not a sandbox for code that you do not trust.
+      link: security
     - icon: brackets
       title: Node expressions
       text: Node arguments take ranges with steps and set operators, such as `worker-[0-6/2]` or `worker-[0-3]!worker-2`.
       link: usage/node-arguments
+- name: Slurm services
+  blurb: The daemons and integrations a production site runs.
+  items:
     - icon: layers
       title: Multiple Slurm versions
       text: Official node images for Slurm 26.11, 26.05 and 25.11 on linux/amd64 and linux/arm64 — or bring your own.
       link: container-images
-- name: Slurm services
-  blurb: The daemons and integrations a production site runs.
-  items:
     - icon: database
       title: Job accounting
       text: A db node runs MariaDB and slurmdbd, so `sacct` and `sacctmgr` work as on a production cluster.
@@ -55,7 +59,7 @@
   items:
     - icon: ci
       title: Designed for CI/CD
-      text: Runs on standard GitHub Actions runners with the runner's Docker daemon, no privileged containers. sind-action sets up clusters in a single step.
+      text: Runs on standard GitHub Actions runners with the runner's Docker daemon, without `--privileged` containers. sind-action sets up clusters in a single step.
       link: guides/ci-cd
     - icon: spark
       title: AI-ready via MCP

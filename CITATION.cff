@@ -16,11 +16,13 @@ abstract: >-
   new users learn Slurm by trying things and breaking them, all without
   risk to a production cluster. Inspired by kind (Kubernetes in Docker), it
   runs controller, database, REST API, submitter and worker nodes as
-  systemd-based system containers on one Docker host, without privileged
-  containers. The node images cover the supported Slurm release lines on
-  linux/amd64 and linux/arm64, each with a full MPI stack. sind is a
-  command line tool, a Go library, a web UI and an MCP server; the GitHub
-  Action sind-action creates clusters in CI jobs.
+  systemd-based system containers on one Docker host. By default, the nodes
+  mount no directory of the host and run without extended privileges; sind
+  is a tool for tests, not a sandbox for untrusted code. The node images
+  cover the supported Slurm release lines on linux/amd64 and linux/arm64,
+  each with a full MPI stack. sind is a command line tool, a Go library, a
+  web UI and an MCP server; the GitHub Action sind-action creates clusters
+  in CI jobs.
 authors:
   - given-names: Dennis
     family-names: Klein

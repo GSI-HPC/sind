@@ -5,7 +5,7 @@ description: "What sind protects, what it does not, and which options open your 
 toc: true
 ---
 
-sind is a tool for development, tests and teaching. Break a node, fill its memory or cut its power: with the default settings, a mistake in a cluster stays in the cluster.
+sind is a tool for development, tests and teaching. Break a node, fill its memory or cut its power: with the default settings, this does not change your files or the settings of your machine. A cluster can still use up resources that Docker does not limit, such as the disk (see [What stays open](#what-stays-open)).
 
 {{< callout type="warning" >}}
 **sind is not a security sandbox.** Nodes are containers that share the kernel of your machine, and most programs in them run as root. The defaults protect you from accidents, not from a person who attacks your machine from a node. Run only code that you would also run on your machine yourself. For code that you do not trust, use a virtual machine.
