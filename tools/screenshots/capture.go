@@ -103,6 +103,10 @@ func takeShots(ctx context.Context, o options, l Shots, base string) error {
 		if len(o.Only) > 0 {
 			return nil
 		}
+		if err := checkSubmit(bctx, root); err != nil {
+			return fmt.Errorf("the New cluster page: %w", err)
+		}
+		fmt.Println("changed a field and clicked Create; the run starts")
 		// The first tab, which swapped the token, holds no stream.
 		if err := chromedp.Do(bctx, chromedp.Navigate("about:blank")); err != nil {
 			return err
