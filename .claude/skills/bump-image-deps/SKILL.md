@@ -31,6 +31,12 @@ release notes for Corefile or `SIGUSR1` reload changes, and update the tag in
 `DESIGN.md`, `docs/content/architecture/docker-resources.md` and
 `docs/content/getting-started/installation.md`.
 
+The ompi-builder stage of the `Dockerfile` patches `ompi/mca/pml/ob1/pml_ob1_recvfrag.c`
+of Open MPI (a fragment for a communicator that ob1 has not added yet, which crashes
+`MPI_Init`). A bump of `OMPI_VERSION` keeps the patch while the new version lacks the fix,
+and drops it, with its comment, once the release has it; the build fails when the two
+conditions that the patch changes are not there exactly twice.
+
 The monitoring stack's images are not part of the node image either: `GrafanaImage`,
 `PrometheusImage`, `LokiImage` and `AlloyImage` in `internal/observability/observability.go`
 pin `grafana/grafana`, `prom/prometheus`, `grafana/loki` and `grafana/alloy`. Bump each

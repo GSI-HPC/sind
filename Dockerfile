@@ -251,9 +251,21 @@ ADD --checksum=sha256:e668a3c4acd50c41dc204c8a6dd98a611e0f26af89cf677577fa9be8a2
     https://download.open-mpi.org/release/open-mpi/v5.0/openmpi-${OMPI_VERSION}.tar.bz2 \
     /tmp/openmpi.tar.bz2
 
+# ob1 can get a fragment for a communicator that is registered but not yet
+# added to ob1 (no c_pml_comm), such as MPI_COMM_WORLD during MPI_Init: the
+# match and rndv callbacks then dereference NULL and the rank dies with
+# SIGSEGV. Hold such a fragment on the queue of fragments for a communicator
+# that does not exist yet, which add_comm drains, as Open MPI's main branch
+# does (82891a1a); v5.0.x has no fix. The grep fails the build when a new
+# version no longer has exactly the two conditions, so the patch cannot be
+# dropped without a look.
 WORKDIR /tmp
 RUN tar xf openmpi.tar.bz2 && \
     cd openmpi-${OMPI_VERSION} && \
+    f=ompi/mca/pml/ob1/pml_ob1_recvfrag.c && \
+    test "$(grep -c 'if(OPAL_UNLIKELY(NULL == comm_ptr)) {' "$f")" = 2 && \
+    sed -i 's/if(OPAL_UNLIKELY(NULL == comm_ptr)) {/if(OPAL_UNLIKELY(NULL == comm_ptr || NULL == comm_ptr->c_pml_comm)) {/' "$f" && \
+    test "$(grep -c 'NULL == comm_ptr || NULL == comm_ptr->c_pml_comm' "$f")" = 2 && \
     ./configure \
         --prefix=/usr \
         --libdir=/usr/lib64 \
