@@ -2,7 +2,7 @@
   "title": "submitter.dev",
   "cols": 74,
   "rows": 14,
-  "prompt": "[root@submitter data]# ",
+  "prompt": "[runner@submitter data]$ ",
   "setup": [
     "cd ~/sind-demo",
     "sind enter dev",

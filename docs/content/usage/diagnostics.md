@@ -27,7 +27,7 @@ Open **Doctor** in the rail. The line at the top says whether sind can create cl
 Checks system prerequisites and reports pass/fail for each:
 
 ```
-✓ Docker Engine: 28.1.1 (>= 28.0)
+✓ Docker Engine: 29.5.1 (>= 28.0)
 ✓ Docker daemon: rootful, no userns-remap
 ✓ Docker host: this machine (unix:///var/run/docker.sock)
 ✓ cgroupv2: nsdelegate enabled (/sys/fs/cgroup)
@@ -37,7 +37,7 @@ Checks system prerequisites and reports pass/fail for each:
 
 | Check | Required | Description |
 |-------|----------|-------------|
-| Docker Engine | yes | Docker >= 28.0 reachable (`docker info`), with a docker CLI >= 28.0 |
+| Docker Engine | yes | Docker >= 28.0 reachable (`docker info`), with a docker CLI >= 28.0. An Engine older than 29.5.1 is a warning: in these releases, a program in a container can use `docker cp`, which sind runs to copy files into nodes, to overwrite files of the host ([CVE-2026-42306](https://nvd.nist.gov/vuln/detail/CVE-2026-42306)). The package of a distribution can have the fix in an older release |
 | Docker daemon | yes | rootful, without `userns-remap`: Docker refuses the writable cgroups of sind's nodes in rootless mode and with `userns-remap` |
 | Docker host | no | the daemon runs on this machine, not in Docker Desktop's VM or on another host |
 | cgroupv2 | yes | Docker runs containers on cgroup v2 (`docker info`), and the Docker host mounts the unified cgroup2 hierarchy at `/sys/fs/cgroup` with the `nsdelegate` option |
@@ -117,7 +117,7 @@ sind doctor -o json
   {
     "name": "Docker Engine",
     "status": "ok",
-    "detail": "28.1.1 (>= 28.0)"
+    "detail": "29.5.1 (>= 28.0)"
   },
   {
     "name": "Docker daemon",

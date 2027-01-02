@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 #
 # Prepare an Ubuntu GitHub runner to record the sind tour (record.sh):
-# sind from this checkout, mise, host DNS for *.sind, a raised inotify
-# instance limit, and the images of the scenario. Run it from the repository
-# root.
+# sind from this checkout, mise, the latest Docker Engine, host DNS for
+# *.sind, a raised inotify instance limit, and the images of the scenario. Run
+# it from the repository root.
 set -euo pipefail
 
 bin="$HOME/.local/bin"
@@ -22,11 +22,21 @@ mv "sind-$(go env GOOS)-$(go env GOARCH)" "$bin/sind"
 # its own shims, which only that recording puts first on PATH.
 curl -fsSL https://mise.run | MISE_INSTALL_PATH="$bin/mise" sh
 
+# The latest Docker Engine, from Docker's repository: sind doctor warns about
+# one older than 29.5.1, which the runner image can have, and part 1 says that
+# every line of it has a check mark.
+sudo install -m 0755 -d /etc/apt/keyrings
+sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+sudo tee /etc/apt/sources.list.d/docker.list >/dev/null <<REPO
+deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable
+REPO
+sudo apt-get update -qq
+sudo apt-get install -y -qq --no-install-recommends docker-ce docker-ce-cli containerd.io
+
 # Host DNS: sind points systemd-resolved at the mesh DNS when polkit lets
 # it. The rules that sind doctor prints need an active session, which a
 # runner's job has not; allow the runner's user instead.
 if ! dpkg -s polkitd >/dev/null 2>&1; then
-  sudo apt-get update -qq
   sudo apt-get install -y -qq --no-install-recommends polkitd
 fi
 sudo mkdir -p /etc/polkit-1/rules.d
@@ -63,4 +73,9 @@ for image in $images; do
 done
 docker pull -q ghcr.io/gsi-hpc/sind-node:latest
 
-"$bin/sind" doctor
+doctor=$("$bin/sind" doctor)
+echo "$doctor"
+if grep -q '^!' <<<"$doctor"; then
+  echo "sind doctor warns, but part 1 says that every line has a check mark" >&2
+  exit 1
+fi

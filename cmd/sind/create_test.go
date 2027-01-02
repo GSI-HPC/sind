@@ -231,7 +231,7 @@ func TestCreateCluster_CommandExists(t *testing.T) {
 	assert.Nil(t, createCmd.Flags().Lookup("name"), "--name flag should not exist")
 	assert.NotNil(t, createCmd.Flags().Lookup("config"))
 	assert.NotNil(t, createCmd.Flags().Lookup("data"))
-	assert.Equal(t, ".", createCmd.Flags().Lookup("data").DefValue)
+	assert.Empty(t, createCmd.Flags().Lookup("data").DefValue, "SIND_DATA, else a volume (dataFlag)")
 }
 
 func TestCreate_WaitFlag(t *testing.T) {
@@ -337,17 +337,6 @@ func TestApplyDataFlag_RelativePath(t *testing.T) {
 	assert.True(t, filepath.IsAbs(cfg.Storage.DataStorage.HostPath), "path should be absolute")
 }
 
-func TestApplyDataFlag_Empty(t *testing.T) {
-	cfg, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, "")
-	require.NoError(t, err)
-
-	err = applyDataFlag(cfg, "")
-
-	require.Error(t, err)
-	assert.True(t, cobratree.IsUsage(err))
-	assert.Empty(t, cfg.Storage.DataStorage.HostPath)
-}
-
 func TestApplyDataFlag_Volume(t *testing.T) {
 	cfg, _, err := loadConfig(t.Context(), noStdin(t), io.Discard, "")
 	require.NoError(t, err)
@@ -356,6 +345,38 @@ func TestApplyDataFlag_Volume(t *testing.T) {
 
 	assert.Empty(t, cfg.Storage.DataStorage.Type)
 	assert.Empty(t, cfg.Storage.DataStorage.HostPath)
+}
+
+func TestDataFlag(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		env  string
+		args []string
+		want string
+		err  string
+	}{
+		{"default", "", nil, "volume", ""},
+		{"SIND_DATA", ".", nil, ".", ""},
+		{"--data wins over SIND_DATA", "/env", []string{"--data", "/flag"}, "/flag", ""},
+		{"--data volume wins over SIND_DATA", "/env", []string{"--data", "volume"}, "volume", ""},
+		{"empty --data", "/env", []string{"--data", ""}, "", `--data must not be empty: give a host directory or "volume"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("SIND_DATA", tc.env)
+			cmd := newCreateClusterCommand()
+			require.NoError(t, cmd.ParseFlags(tc.args))
+
+			data, err := dataFlag(cmd)
+
+			if tc.err != "" {
+				require.EqualError(t, err, tc.err)
+				assert.True(t, cobratree.IsUsage(err))
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, data)
+		})
+	}
 }
 
 func TestApplyDataStorage(t *testing.T) {

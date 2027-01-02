@@ -58,7 +58,8 @@ const (
 	// code. create cluster and create worker count: their flags choose
 	// the image a node runs as root, extra capabilities, devices, security
 	// options, a config file and a host directory mounted read-write, so
-	// one call can run code with host-root power.
+	// one call can run code with host-root power on a server with
+	// --host-access.
 	destructive
 )
 
@@ -183,11 +184,20 @@ var mcpNoDefault = map[string][]string{
 // mcpFlagUsage replaces, by command path below the root and flag name, the
 // help of a flag that describes a form a tool call cannot use: a tool's
 // sind process reads no stdin, so create cluster --config - would read
-// an empty configuration. logs --tail says what a call returns of a long
+// an empty configuration. The flags that open the host to nodes say that
+// they need --host-access (refuseHostAccess). logs --tail says what a call returns of a long
 // log without it (mcpOutputLimit).
 var mcpFlagUsage = map[string]map[string]string{
-	"create cluster": {"config": "path to cluster configuration file"},
-	"logs":           {"tail": "show only the last N lines (default: all lines, of which a tool call returns the first and the last MiB; 0 shows none)"},
+	"create cluster": {
+		"config": "path to cluster configuration file",
+		"data":   `"volume" for a Docker volume (default), or a host directory to mount, which needs a server with --host-access`,
+	},
+	"create worker": {
+		"cap-add":      "add Linux capabilities, e.g. SYS_ADMIN, which needs a server with --host-access; an empty list for none (default: the newest worker's)",
+		"device":       "host devices to expose, e.g. /dev/fuse, which needs a server with --host-access; an empty list for none (default: the newest worker's)",
+		"security-opt": "security options, which need a server with --host-access; an empty list for none (default: the newest worker's)",
+	},
+	"logs": {"tail": "show only the last N lines (default: all lines, of which a tool call returns the first and the last MiB; 0 shows none)"},
 }
 
 // withMCPFlagSchemas makes cmd, `sind mcp start` or `sind mcp tools`,
@@ -498,6 +508,7 @@ HTTP (stream), and register the server with an editor.`
 	for _, sub := range cmd.Commands() {
 		switch sub.Name() {
 		case "start":
+			addHostAccessFlag(sub)
 			asMCPServer(sub)
 			withMCPFlagSchemas(sub)
 			start = sub
@@ -506,6 +517,7 @@ HTTP (stream), and register the server with an editor.`
 that starts sind as its MCP server.`
 		case "stream":
 			stream = sub
+			addHostAccessFlag(sub)
 			sub.Short = "Serve the MCP tools over HTTP"
 		case "tools":
 			withMCPFlagSchemas(sub)
@@ -556,6 +568,8 @@ holds the token of the first.`
 //     activity log, as every command does, and nothing on its stderr;
 //   - SIND_LOG_TIMESTAMPS=false: the time an error line was written means
 //     nothing to the client, which gets the line with the call's result;
+//   - SIND_MCP_HOST_ACCESS to whether the tools may open the host to nodes
+//     (setHostAccess);
 //   - the root's Version to the bare version, such as 0.17.0, which ophis
 //     reports to MCP clients as serverInfo.version. Otherwise the root's
 //     Version is the human line that `sind --version` prints, such as
@@ -565,6 +579,9 @@ func asMCPServer(cmd *cobra.Command) {
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		logLevel, _ := cmd.Flags().GetString("log-level")
 		if err := checkMCPLogLevel(logLevel); err != nil {
+			return err
+		}
+		if err := setHostAccess(cmd); err != nil {
 			return err
 		}
 		root := cmd.Root()

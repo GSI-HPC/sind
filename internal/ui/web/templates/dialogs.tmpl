@@ -53,7 +53,10 @@ a preview says that the command can run, and each preview swaps it.
 Ctrl+Enter, or Cmd+Enter on macOS, presses it. */}}
 {{define "act-ok"}}<button type="submit" class="btn {{if .Danger}}danger solid{{else}}primary{{end}}" id="act-ok" aria-keyshortcuts="Control+Enter Meta+Enter"{{if .Swap}} hx-swap-oob="true"{{end}}{{if .Off}} disabled{{end}}{{if .Why}} aria-describedby="act-why"{{end}}><span class="act-okl">{{.Label}}</span><kbd class="act-kbd" aria-hidden="true"><span class="act-k-ctrl">Ctrl</span><span class="act-k-cmd">⌘</span> ↵</kbd></button>{{end}}
 
-{{define "act-preview-slot"}}<div id="act-preview" class="stack" hx-post="/actions/{{.ID}}/preview" hx-target="this" hx-swap="innerHTML"
+{{/* act-preview-slot holds the preview. It takes no part in the hx-sync of the
+form, which drops a submit while another is in flight: the blur of a field
+asks for a preview, so a click on the button after an edit would be lost. */}}
+{{define "act-preview-slot"}}<div id="act-preview" class="stack" hx-post="/actions/{{.ID}}/preview" hx-target="this" hx-swap="innerHTML" hx-sync="unset"
       hx-trigger="load, input from:closest form delay:150ms, change from:closest form"{{if not .Spec.Plan}} hx-indicator="#act-checking"{{end}}></div>{{end}}
 
 {{/* act-preview is the answer to a preview: the command, what to know about

@@ -27,7 +27,7 @@ toc: true
 | `managed` | controller + db + api + worker | `true` | Worker: start slurmd and add to slurm.conf. Db: run MariaDB and slurmdbd and configure accounting (see below). Api: run slurmrestd and set up JWT (see below). Controller: `false` makes the whole cluster unmanaged (see below) |
 | `backupController` | controller only | `false` | Add a backup controller, `controller-backup` (see below) |
 | `capAdd` | global + per-node | none | Extra Linux capabilities (e.g. `SYS_ADMIN`) |
-| `capDrop` | global + per-node | none | Dropped Linux capabilities |
+| `capDrop` | global + per-node | none | Dropped Linux capabilities, besides `MKNOD` and `NET_RAW` |
 | `devices` | global + per-node | none | Host devices to expose (e.g. `/dev/fuse`) |
 | `securityOpt` | global + per-node | none | Extra security options |
 
@@ -143,7 +143,7 @@ nodes:
 - slurmrestd cannot unshare namespaces in a container, which it does by default at startup: sind adds the systemd drop-in `/etc/systemd/system/slurmrestd.service.d/sind.conf`, which sets `SLURMRESTD_SECURITY=disable_unshare_sysv,disable_unshare_files`.
 - slurmrestd listens on port 6820: `http://api.<cluster>.<realm>.sind:6820`, e.g. `http://api.default.sind.sind:6820/slurm/v0.0.45/ping/`, from the nodes of the cluster, and from the host when sind could point systemd-resolved at the realm's DNS (see [Host DNS resolution]({{< relref "/architecture/networking#host-dns-resolution" >}})). Elsewhere, such as in another container on the cluster network, use the node's address from `sind get node api -o json`. sind publishes no host port.
 - sind writes `jwt_hs256.key` (owned by `slurm`, mode `0600`) to `/etc/slurm` and adds `AuthAltTypes=auth/jwt` and `AuthAltParameters=jwt_key=/etc/slurm/jwt_hs256.key` to `slurm.conf`, and to `slurmdbd.conf` with a db node, each unless the `main` (or `slurmdbd`) section sets it. With identity `clientIds`, `AuthAltParameters` also lists `use_jwt_client_ids`.
-- Each request needs a token: `sind exec dev -- scontrol token username=root` prints one for root. See [REST API]({{< relref "/guides/rest-api" >}}) for tokens, users and identity modes.
+- Each request needs a token: `sind exec -u root dev -- scontrol token username=root` prints one for root. See [REST API]({{< relref "/guides/rest-api" >}}) for tokens, users and identity modes.
 - `sind get cluster` and `sind get node` report `slurmrestd` for the api node.
 - `managed: false` on the api node makes it a bare node in an otherwise managed cluster, to test your own slurmrestd provisioning: sind starts no slurmrestd and sets up no JWT. In an unmanaged cluster the api node is a bare node too.
 
@@ -201,9 +201,17 @@ nodes:
       - NET_ADMIN    # workers get both SYS_ADMIN and NET_ADMIN
 ```
 
-With `-v`, `sind create cluster` and `sind create worker` log an `extra privileges` notice at the info level for each node that gets extra capabilities, devices or security options, or bind-mounts host directories (the data directory, the host's `/cvmfs`), the `SYS_NICE` that sind adds for `task/affinity` included. Without `-v` it is not shown: it is no warning, and a creation that succeeds prints nothing but, on a terminal, the lines its [progress display]({{< relref "/usage/progress" >}}) leaves.
+`sind create cluster` tells you on stderr what each node gets, and so does `sind create worker` for the flags you give it:
+
+```
+Note: worker-[0-2]: root in the node can reach more of the host than by default, with capAdd=[SYS_ADMIN,NET_ADMIN] devices=[/dev/fuse]
+```
+
+With `-v`, `sind create cluster` and `sind create worker` also log an `extra privileges` notice at the info level for each node that gets extra capabilities, devices or security options, or bind-mounts host directories (the data directory, the host's `/cvmfs`), the `SYS_NICE` that sind adds for `task/affinity` included. Without `-v` it is not shown: it is no warning, and a creation that succeeds prints nothing but its notes and, on a terminal, the lines its [progress display]({{< relref "/usage/progress" >}}) leaves.
 
 `securityOpt` entries must name an option Docker knows (`label`, `apparmor`, `seccomp`, `no-new-privileges`, `writable-cgroups` or `systempaths`); sind rejects others before it creates any container, and Docker checks the values.
+
+Nodes have the capabilities of Docker's default set without `MKNOD`, which makes device files, and `NET_RAW`, which sends raw packets. Slurm, MPI, `ssh`, `dnf` and `ping` do not need them. Tools such as `tcpdump` need `NET_RAW`: give it back with `capAdd: [NET_RAW]`, or for a new worker with `--cap-add NET_RAW`.
 
 One capability sind adds itself, and only when the [`main` section]({{< relref "/configuration/cluster-config#slurm-section" >}}) sets a `TaskPlugin` with `task/affinity`: managed workers then get `SYS_NICE`, including workers added later with `sind create worker`. slurmstepd binds each task to its CPUs after the task has become the job's user, and setting the CPU affinity of another user's process needs `CAP_SYS_NICE`, which Docker drops by default. Without it, every job of a user other than root fails with `task_g_set_affinity` and "Slurmd could not execve job". sind's default, `TaskPlugin=task/cgroup`, binds no tasks and needs no extra capability (see [Slurm Configuration]({{< relref "/architecture/slurm-config#slurmconf" >}})). A `capDrop` of `SYS_NICE` or `ALL` keeps the capability off, as `--cap-drop` would not undo sind's `--cap-add`. For an unmanaged cluster whose own `slurm.conf` uses `task/affinity`, add `SYS_NICE` to the workers' `capAdd`; workers added later with `sind create worker` inherit it, as they do every capability sind did not add itself.
 

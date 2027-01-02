@@ -614,7 +614,7 @@ func pullWorkerImages(ctx context.Context, client *docker.Client, opts WorkerAdd
 
 // settingLabels are the labels of the controller that give new workers
 // their data and CVMFS mounts, users and identity mode.
-var settingLabels = []string{LabelDataHostPath, LabelDataMountPath, LabelCVMFS, LabelUsers, LabelGroups, LabelIdentity}
+var settingLabels = []string{LabelDataHostPath, LabelDataMountPath, LabelCVMFS, LabelUsers, LabelGroups, LabelDataUser, LabelIdentity}
 
 // checkSettingLabels refuses a setting label of the controller that can
 // come from its image rather than from sind. Docker merges an image's
@@ -666,7 +666,7 @@ func settingMounted(controller *docker.ContainerInfo, key, v string) bool {
 		return has(func(m docker.Mount) bool {
 			return m.Type == docker.MountBind && m.Source == CVMFSPath && m.Destination == CVMFSPath
 		})
-	case LabelUsers, LabelGroups:
+	case LabelUsers, LabelGroups, LabelDataUser:
 		return has(volumeAt(VolumeName(realm, name, VolumeHome), HomeMountPath))
 	default: // LabelIdentity
 		munged := has(volumeAt(VolumeName(realm, name, VolumeMunge), slurm.MungeDir))
@@ -814,8 +814,9 @@ func defaultWorkerShape(controllerImage string) workerShape {
 // docker inspect reports it. The image is the container's image ID: its
 // tag may since have moved to another image, even another Slurm release.
 // A resource docker reports none for keeps fallback's value. The security
-// options every node gets are left out, as sind decides on them for each
-// new worker, and so is taskAffinityCapability where sind gave it to this
+// options and the dropped capabilities (defaultCapDrops) that every node
+// gets are left out, as sind decides on them for each new worker, and so is
+// taskAffinityCapability where sind gave it to this
 // worker by itself: on a managed worker of a cluster whose slurm.conf
 // enables task/affinity, as taskAffinity says (see
 // getsTaskAffinityCapability). A SYS_NICE the user asked for stays.
@@ -823,7 +824,7 @@ func defaultWorkerShape(controllerImage string) workerShape {
 // ones modelled on a managed worker keep its SYS_NICE.
 func existingWorkerShape(ctx context.Context, info *docker.ContainerInfo, fallback workerShape, taskAffinity bool) workerShape {
 	hc := info.HostConfig
-	capDrop := capabilityNames(hc.CapDrop)
+	capDrop := capabilityNames(hc.CapDrop, defaultCapDrops(capabilityNames(hc.CapAdd), nil)...)
 	var own []string
 	if isManaged(info.Labels) && getsTaskAffinityCapability(taskAffinity, capDrop) {
 		own = append(own, taskAffinityCapability)

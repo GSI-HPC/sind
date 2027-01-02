@@ -149,4 +149,27 @@ Set `SIND_MCP_TOKEN` (printable ASCII, no spaces, at least 16 characters) to kee
 
 ## Security
 
-The MCP server is not a sandbox. Its tools run sind with your Docker access: `sind_exec` runs any command inside a cluster, and `sind_create_cluster` bind-mounts a host directory read-write at `/data`: the one `--data` names or, without it, the MCP server's working directory. Pass `data: "volume"` to keep host files out. `sind_create_cluster` also reads any config file the server can read, and a config sets images, capabilities, devices and host paths (see what a [cluster config can grant]({{< relref "/configuration/cluster-config#trust" >}})). `sind_create_worker` takes `image`, `cap-add`, `cap-drop`, `device` and `security-opt`; an empty array, e.g. `"device": []`, gives the new workers none, while leaving the flag out gives them the newest worker's. These flags matter: a single call can start an image of the caller's choosing as root with every capability, a host disk and no seccomp or AppArmor profile, which amounts to root on the Docker host. Approve a create call only after reading its flags. Leaving out `sind get ssh-private-key` and `sind get auth-key` keeps those secrets out of routine tool output, but an agent that may call `sind_exec` can still read them from the nodes. An agent that creates a cluster with `data: "/"`, or with a config whose `storage.dataStorage.hostPath` is `/`, and then calls `sind_exec` has root on the host. Give an agent the sind tools only where you would let it run sind yourself.
+The MCP server gives its client root in the nodes, and no more of your machine unless you allow it. An AI client reads what jobs write, and text in a job's output can talk it into a call. So the server refuses a call that opens your machine to nodes:
+
+| Call | Refused |
+|---|---|
+| `sind_create_cluster` | a host directory, from `data`, a config file or `SIND_DATA`; `capAdd`, `devices` or `securityOpt` in a config file |
+| `sind_create_worker` | `cap-add`, `device` or `security-opt`, unless empty. Without them, a new worker gets what the cluster's newest worker has |
+| `sind_connect_container` | every call, as it connects nodes with a container that is not sind's |
+
+The refused call says why, so that the client can leave the setting out or ask you. To allow these calls, start the server with `--host-access`, or set `SIND_MCP_HOST_ACCESS=true` in its environment:
+
+```bash
+sind mcp claude enable --env SIND_MCP_HOST_ACCESS=true
+```
+
+With it, one call amounts to root on your machine: a cluster with `data: "/"`, and then `sind_exec`. Approve a create call only after you read its flags.
+
+Some limits stay in both modes:
+
+- `sind_exec` runs any command as root in a node. In a cluster that you created with a shared directory or more privileges, that includes what you opened.
+- The client can create a cluster from any image, and can read any config file that the server can read.
+- A client that can run commands on your machine, such as Claude Code, can use `docker` without sind. The server cannot limit that.
+- Leaving out `sind get ssh-private-key` and `sind get auth-key` keeps those secrets out of routine tool output, but a client can read them from the nodes with `sind_exec`.
+
+Give an agent the sind tools only where you would let it run sind yourself.

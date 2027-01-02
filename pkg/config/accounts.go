@@ -248,7 +248,8 @@ func (c *Cluster) validateAccounts() error {
 		}{{"accounts", u.Accounts}, {"coordinator", u.Coordinator}} {
 			listed := make(map[string]bool, len(f.accounts))
 			for _, a := range f.accounts {
-				if !declared[a] {
+				// The caller's user may be in the account root (addCaller).
+				if !declared[a] && (a != RootAccount || u.Name != c.DataUser()) {
 					return fmt.Errorf("user %q: %s: account %q is not declared in accounts", u.Name, f.name, a)
 				}
 				if listed[a] {

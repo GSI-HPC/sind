@@ -74,13 +74,15 @@ sind enter          # default cluster
 sind enter dev      # dev cluster
 ```
 
+The shell runs as root. On a cluster that shares a directory of your machine, it runs as [your user](#your-user) instead.
+
 ## exec
 
 ```bash
 sind exec [CLUSTER] [--user USER] -- COMMAND [ARGS...]
 ```
 
-Runs a command on the submitter (or controller). The `--` separator is required. With a terminal at both ends, the command gets a pseudo-terminal, as with `ssh`, so `sind exec -- top` and `sind exec -- srun --pty bash` work; with redirected input or output it runs without one. The working directory inside the container is the data mount, as for `enter`.
+Runs a command on the submitter (or controller). The `--` separator is required. With a terminal at both ends, the command gets a pseudo-terminal, as with `ssh`, so `sind exec -- top` and `sind exec -- srun --pty bash` work; with redirected input or output it runs without one. The working directory inside the container is the data mount and the user is the same as for `enter`.
 
 ```bash
 sind exec -- sinfo
@@ -90,7 +92,7 @@ sind exec dev -- sbatch job.sh
 
 ## Cluster users
 
-A cluster with [users]({{< relref "/configuration/cluster-config#users-section" >}}) can be used as any of them instead of root:
+A cluster with [users]({{< relref "/configuration/cluster-config#users-section" >}}) can be used as any of them:
 
 ```bash
 sind enter --user alice               # shell as alice, in /home/alice
@@ -99,7 +101,7 @@ sind ssh alice@worker-0               # SSH as alice (ssh -l alice)
 ssh -l alice controller               # with the exported ssh_config and host DNS
 ```
 
-`--user`, or `-u`, runs `docker exec -u USER` in the user's home directory, `/home/USER`, which every node shares. `USER@NODE` passes `-l USER` to SSH. `--user root` is the default. A user name that is not valid exits `2`; one that the cluster does not have fails in docker.
+`--user`, or `-u`, runs `docker exec -u USER` in the user's home directory, `/home/USER`, which every node shares. `USER@NODE` passes `-l USER` to SSH. `--user root` runs as root in the data mount. A user name that is not valid exits `2`; one that the cluster does not have fails in docker.
 
 With [identity]({{< relref "/configuration/cluster-config#identity-section" >}}) `nssSlurm`, managed workers do not have the users, and with `clientIds` only the submitter (or, without one, the controller) has them, plus the controllers with `controllerUsers`. Unmanaged nodes have them in every mode. SSH as a user works only to the nodes that have the user. `enter` and `exec` run on the submitter or the controller, which have the users in every mode.
 
@@ -125,28 +127,46 @@ sind ssh worker-0 -- timeout 60 ./long-job
 
 ## Data mount
 
-By default, `sind create cluster` bind-mounts the current working directory into all containers at `/data`. Both `sind enter` and `sind exec` start in the data mount point, `/data` unless the cluster config sets another `mountPath`, so files from the host are immediately accessible.
+All nodes of a cluster share the directory `/data`, or the `mountPath` of the cluster config, and `sind enter` and `sind exec` start in it. By default it is a Docker volume, which goes away with the cluster: without your choice, no node writes to the files of your machine. In the volume, root and every [cluster user]({{< relref "/configuration/cluster-config#users-section" >}}) can create files.
 
-Use the `--data` flag to change this behavior:
+Use the `--data` flag of `sind create cluster`, or `SIND_DATA`, to share a directory of your machine instead:
 
 | Flag value | Behavior |
 |------------|----------|
-| `--data .` (default) | Bind-mount CWD as `/data` |
+| `--data volume` (default) | Use a Docker-managed volume |
+| `--data .` | Bind-mount the working directory as `/data` |
 | `--data /path/to/dir` | Bind-mount the given directory as `/data` |
-| `--data volume` | Use a Docker-managed volume instead of a host mount |
 
-The directory must exist on the Docker host, which sind expects to be the machine it runs on; `sind create cluster` fails if it does not. The nodes mount it read-write, and files that root writes there from a node belong to root on the host. When the directory is `/` or your home directory, `sind create cluster` prints a warning on stderr: it usually means the command ran there by accident.
+The directory must exist on the Docker host, which sind expects to be the machine it runs on; `sind create cluster` fails if it does not. The nodes mount it read-write, and jobs write there as [your user](#your-user). `sind create cluster` names the directory in a `Note:` on stderr. When it is `/` or your home directory, it prints a warning instead: it usually means the command ran there by accident.
 
 ```bash
-# Mount a specific directory
-sind create cluster --data /home/user/shared
+# Share the working directory
+sind create cluster --data .
 
-# Use a Docker volume instead
-sind create cluster --data volume
+# Share the working directory of each create in this shell
+export SIND_DATA=.
+sind create cluster
 ```
 
+### Your user
+
+Docker does not map user IDs between a node and a shared directory: a file that root writes there belongs to root on your machine too. So a cluster that shares a directory gets a user with your name, uid and gid, and `sind enter` and `sind exec` run as this user by default. The files that your jobs write in `/data` are then yours:
+
+```bash
+sind create cluster --data .
+sind exec -- sbatch --wrap hostname   # slurm-1.out belongs to you
+sind exec -u root -- dnf install -y gcc-c++   # root, for administration
+```
+
+- Use `-u root` for commands that need root, such as `scontrol update`, `systemctl` or `dnf`. Root can change each file in the shared directory, and so can a job that root submits. `sind ssh` also logs in as root.
+- The user is called `hostuser` when your name cannot be the name of a cluster user, for example because it has capital letters or the image has an account of this name.
+- A user in the config with your uid takes the place of this user.
+- See [Share a directory with care]({{< relref "/security#share-a-directory-with-care" >}}) for what a job can do there.
+- When you run sind as root, or as another account with a uid below 1000, there is no such user, and the default is root.
+- With a Docker volume as `/data`, the default is root.
+
 {{< callout type="info" >}}
-`sind ssh` connects via SSH and starts in the user's home directory, not in the data mount. The data mount is still accessible — just `cd /data`. Use `sind enter` or `sind exec` to land in it directly. With `--user`, they start in the user's home directory instead.
+`sind ssh` connects via SSH and starts in the user's home directory, not in the data mount. The data mount is still accessible — just `cd /data`. Use `sind enter` or `sind exec` to land in it directly. With `--user alice`, they start in the home directory of alice instead.
 {{< /callout >}}
 
 ## Command routing

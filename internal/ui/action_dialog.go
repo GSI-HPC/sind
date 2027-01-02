@@ -189,7 +189,12 @@ var actSpecs = map[string]actSpec{
 			d.Form.Del("users")
 			d.def("identity", string(config.IdentityLocal))
 			d.def("stab", "main")
-			d.def("dtype", "hostPath")
+			dtype := "volume"
+			if d.Form.Get("dir") != "" {
+				// A link that names a directory asks for it.
+				dtype = "hostPath"
+			}
+			d.def("dtype", dtype)
 			d.def("dir", actDefaultDir(d.Form.Get("name")))
 			d.def("mkdir", "on")
 			if !d.Form.Has("pull") {
@@ -626,7 +631,7 @@ type actList struct{ Attr, Example string }
 
 // Lists are the fields of the node that take a list.
 func (n actNodeView) Lists() []actList {
-	return []actList{{"capAdd", "such as SYS_ADMIN"}, {"capDrop", "such as NET_RAW"}, {"devices", "such as /dev/fuse"}, {"securityOpt", "such as seccomp=unconfined"}}
+	return []actList{{"capAdd", "such as SYS_ADMIN"}, {"capDrop", "such as SETFCAP"}, {"devices", "such as /dev/fuse"}, {"securityOpt", "such as seccomp=unconfined"}}
 }
 
 // Chip is the text of the node's size button: its own values, or
@@ -1630,7 +1635,7 @@ func (p actPreview) LockWaits() string {
 
 // actContext returns what the actions check a form against.
 func actContext(r *http.Request, v *View, st *actState) action.Context {
-	c := action.Context{Snap: v.Snap, Home: st.home, ConfigDir: st.configDir, Stat: st.stat}
+	c := action.Context{Snap: v.Snap, Home: st.home, Caller: st.caller, ConfigDir: st.configDir, Stat: st.stat}
 	if st.images != nil {
 		c.Image = func(image string) action.ImageFacts { return st.images.facts(r.Context(), image) }
 	}

@@ -254,6 +254,10 @@ func TestMCPEnable_UsageErrors(t *testing.T) {
 			`--env SIND_PULL: invalid SIND_PULL value "maybe": want true or false`,
 		},
 		{
+			[]string{"mcp", "cursor", "enable", "--config-path", path, "--env", "SIND_MCP_HOST_ACCESS=maybe"},
+			`--env SIND_MCP_HOST_ACCESS: invalid SIND_MCP_HOST_ACCESS value "maybe": want true or false`,
+		},
+		{
 			[]string{"mcp", "cursor", "enable", "--config-path", path, "--env", "SIND_WAIT=5"},
 			`--env SIND_WAIT: invalid SIND_WAIT value "5": want a duration with a unit`,
 		},

@@ -10,27 +10,46 @@ import (
 	"github.com/GSI-HPC/sind/pkg/docker"
 )
 
-// EnterTarget determines the target node for sind enter and sind exec, and
-// the directory they start in: the node's data mount point.
+// EnterNode is where sind enter and sind exec run.
+type EnterNode struct {
+	// Name is the short name of the node.
+	Name string
+	// WorkDir is the directory they start in: the node's data mount point.
+	WorkDir string
+	// User is the cluster user they run as unless told otherwise: the
+	// host's user on a cluster that shares a host directory
+	// (config.Cluster.DataUser), or empty for root.
+	User string
+}
+
+// FindEnterNode determines the target node for sind enter and sind exec.
 // The target is "submitter" if present in the cluster, otherwise the
 // controller: in a primary/backup pair the one in control, falling back to
 // "controller" when that cannot be determined. In an unmanaged cluster sind
 // does not know which controller is in control, so the running one is
 // picked, preferring "controller".
-func EnterTarget(ctx context.Context, client *docker.Client, realm, clusterName string) (target, workDir string, err error) {
+func FindEnterNode(ctx context.Context, client *docker.Client, realm, clusterName string) (EnterNode, error) {
 	entries, err := existingClusterContainers(ctx, client, realm, clusterName)
 	if err != nil {
-		return "", "", err
+		return EnterNode{}, err
 	}
 
 	target, node, err := enterTarget(ctx, client, realm, clusterName, entries)
 	if err != nil {
-		return "", "", err
+		return EnterNode{}, err
 	}
-	return target, dataMountPath(node.Labels), nil
+	return EnterNode{Name: target, WorkDir: dataMountPath(node.Labels), User: dataUser(node.Labels)}, nil
 }
 
-// enterTarget picks the target of EnterTarget from the cluster's containers
+// EnterTarget returns the name and the working directory of FindEnterNode.
+//
+// Deprecated: use FindEnterNode, which also tells the user.
+func EnterTarget(ctx context.Context, client *docker.Client, realm, clusterName string) (target, workDir string, err error) {
+	node, err := FindEnterNode(ctx, client, realm, clusterName)
+	return node.Name, node.WorkDir, err
+}
+
+// enterTarget picks the target of FindEnterNode from the cluster's containers
 // and returns its short name and container.
 func enterTarget(ctx context.Context, client *docker.Client, realm, clusterName string, entries []docker.ContainerListEntry) (string, docker.ContainerListEntry, error) {
 	for _, e := range entries {

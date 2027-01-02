@@ -169,10 +169,10 @@ func buildCreateCluster(f Form, c Context) (Command, error) {
 	cmd.Problems = ps
 	switch {
 	case data.root:
-		cmd.Warns = append(cmd.Warns, fmt.Sprintf("/ is the root directory of the host: every node mounts the whole host file system read-write, and jobs write there as root. Pick a scratch directory such as %s.",
+		cmd.Warns = append(cmd.Warns, fmt.Sprintf("/ is the root directory of the host: every node mounts the whole host file system read-write, and root in a node can change every file. Pick a scratch directory such as %s.",
 			path.Join("/scratch/sind", cfg.Name)))
 	case data.home:
-		cmd.Warns = append(cmd.Warns, fmt.Sprintf("%s is your home directory. Jobs write their output files there as root. Pick a scratch directory such as %s.",
+		cmd.Warns = append(cmd.Warns, fmt.Sprintf("%s is your home directory: every node mounts it read-write, and root in a node can change every file. Pick a scratch directory such as %s.",
 			data.dir, path.Join(data.dir, "sind", cfg.Name)))
 	}
 	if data.warn != "" {
@@ -195,7 +195,7 @@ func buildCreateCluster(f Form, c Context) (Command, error) {
 
 // formPlan reads the config of a new cluster from the fields of the form.
 func formPlan(f Form, c Context, realm string, ps *problems) clusterPlan {
-	cfg := config.Cluster{Kind: "Cluster", Name: strings.TrimSpace(f.Get("name"))}
+	cfg := config.Cluster{Kind: "Cluster", Name: strings.TrimSpace(f.Get("name")), Caller: c.Caller}
 	if realm != mesh.DefaultRealm && !ps.has("realm") {
 		cfg.Realm = realm
 	}
@@ -252,6 +252,7 @@ func yamlPlan(f Form, c Context, realm string, ps *problems) clusterPlan {
 	if parsed.Realm != "" && parsed.Realm != realm {
 		ps.add("realm", "Realm", false, fmt.Errorf("the YAML names realm %s, and this field %s; make them the same, or remove realm from the YAML", parsed.Realm, realm))
 	}
+	parsed.Caller = c.Caller
 	parsed.ApplyDefaults()
 	var nps problems
 	checkClusterName(c, realm, parsed, &nps)
@@ -283,12 +284,10 @@ func yamlPlan(f Form, c Context, realm string, ps *problems) clusterPlan {
 }
 
 // yamlData checks the data storage of a YAML config. sind create cluster
-// would take a config without one, or a relative hostPath, from its
-// working directory: that of sind ui, not one the saved file names.
+// would take a relative hostPath from its working directory: that of
+// sind ui, not one the saved file names.
 func yamlData(c Context, p *clusterPlan, ps *problems) {
 	switch ds := p.cfg.Storage.DataStorage; {
-	case ds.Type == "" && ds.HostPath == "":
-		ps.add("", "Data storage", false, errors.New("set storage.dataStorage, to type: volume or to a hostPath that starts with /; else sind mounts the directory that sind ui runs in"))
 	case !ds.UsesHostPath() || ds.HostPath == "":
 	case !path.IsAbs(ds.HostPath):
 		ps.add("", "Data storage", false, fmt.Errorf("write storage.dataStorage.hostPath in full, starting with /, not %s", ds.HostPath))
@@ -573,6 +572,7 @@ func renderConfig(cfg config.Cluster, badName bool) (content string, final *conf
 	if badName {
 		parsed.Name = "cluster"
 	}
+	parsed.Caller = cfg.Caller
 	parsed.ApplyDefaults()
 	if errs := parsed.ValidateAll(); len(errs) > 0 {
 		return content, nil, nil, errs

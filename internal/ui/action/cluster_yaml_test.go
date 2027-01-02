@@ -68,8 +68,8 @@ func TestBuildCreateCluster_YAMLProblems(t *testing.T) {
 		{"long name, unmanaged db", volume + "kind: Cluster\nname: " + strings.Repeat("l", 41) + "\nnodes:\n  - controller\n  - role: db\n    managed: false\n  - worker\n", nil, nil},
 		{"config", volume + "kind: Cluster\nname: lab\nnodes: [worker]\n", nil, []string{"Config: exactly one controller required, got 0"}},
 		{"file", "kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    hostPath: /scratch/file\n", nil, []string{"Directory: /scratch/file is not a directory"}},
-		{"no data storage", "kind: Cluster\nname: lab\n", nil, []string{"Data storage: set storage.dataStorage, to type: volume or to a hostPath that starts with /; else sind mounts the directory that sind ui runs in"}},
-		{"mount path only", "kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    mountPath: /work\n", nil, []string{"Data storage: set storage.dataStorage"}},
+		{"no data storage is a volume", "kind: Cluster\nname: lab\n", nil, nil},
+		{"mount path only", "kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    mountPath: /work\n", nil, nil},
 		{"relative host path", "kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    hostPath: data\n", nil, []string{"Data storage: write storage.dataStorage.hostPath in full, starting with /, not data"}},
 		{"host path in home", "kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    type: hostPath\n    hostPath: ~/lab\n", nil, []string{"Data storage: write storage.dataStorage.hostPath in full, starting with /, not ~/lab"}},
 		{"host path missing", "kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    type: hostPath\n", nil, []string{"Config: storage.dataStorage.hostPath is required"}},
@@ -122,8 +122,8 @@ func TestBuildCreateCluster_YAMLAMillionWorkers(t *testing.T) {
 // create cluster does.
 func TestBuildCreateCluster_YAMLWideDataDir(t *testing.T) {
 	for dir, want := range map[string]string{
-		"/home/ada/": "/home/ada is your home directory. Jobs write their output files there as root. Pick a scratch directory such as /home/ada/sind/lab.",
-		"/":          "/ is the root directory of the host: every node mounts the whole host file system read-write, and jobs write there as root. Pick a scratch directory such as /scratch/sind/lab.",
+		"/home/ada/": "/home/ada is your home directory: every node mounts it read-write, and root in a node can change every file. Pick a scratch directory such as /home/ada/sind/lab.",
+		"/":          "/ is the root directory of the host: every node mounts the whole host file system read-write, and root in a node can change every file. Pick a scratch directory such as /scratch/sind/lab.",
 	} {
 		cmd, err := build(t, "create-cluster", yamlForm("kind: Cluster\nname: lab\nstorage:\n  dataStorage:\n    hostPath: "+dir+"\n"))
 		require.NoError(t, err)

@@ -213,6 +213,9 @@ type Context struct {
 	Snap store.Snapshot
 	// Home is the user's home directory, which "~" in a path stands for.
 	Home string
+	// Caller is the account that runs sind ui, which a cluster that shares
+	// a host directory gets a user for; nil adds none.
+	Caller *config.Caller
 	// ConfigDir is where sind ui saves the configs of the clusters it
 	// creates.
 	ConfigDir string

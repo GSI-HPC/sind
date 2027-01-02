@@ -17,11 +17,15 @@ import (
 	"github.com/GSI-HPC/go-clikit/cobratree"
 	"github.com/GSI-HPC/go-clikit/progress"
 	"github.com/GSI-HPC/go-clikit/termtext"
+	"github.com/GSI-HPC/sind/internal/caller"
 	"github.com/GSI-HPC/sind/internal/envvar"
 	"github.com/GSI-HPC/sind/pkg/cluster"
 	"github.com/GSI-HPC/sind/pkg/config"
 	"github.com/spf13/cobra"
 )
+
+// currentCaller is caller.Current; tests replace it.
+var currentCaller = caller.Current
 
 // defaultWait is the --wait default of create cluster and create worker.
 const defaultWait = 5 * time.Minute
@@ -145,7 +149,7 @@ func newCreateClusterCommand() *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&configFile, "config", "", `path to cluster configuration file, or "-" for stdin`)
-	cmd.Flags().String("data", ".", `host directory to mount read-write as /data on every node, or "volume" for a Docker volume`)
+	cmd.Flags().String("data", "", `host directory to mount read-write as /data on every node, or "volume" for a Docker volume (default: `+envvar.Data+`, else volume)`)
 	addPullFlag(cmd, "pull images before creating containers")
 	cmd.Flags().Bool("monitoring", false, "collect the cluster's metrics and logs in the realm's monitoring stack (adds to the config's monitoring)")
 	addWaitFlag(cmd)
@@ -221,8 +225,11 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 	}
 	cfg.Name = name
 
-	dataFlag, _ := cmd.Flags().GetString("data")
-	if err := applyDataStorage(cfg, dataFlag); err != nil {
+	data, err := dataFlag(cmd)
+	if err != nil {
+		return err
+	}
+	if err := applyDataStorage(cfg, data); err != nil {
 		return err
 	}
 	if ds := cfg.Storage.DataStorage; ds.UsesHostPath() {
@@ -233,6 +240,7 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 
 	cfg.Pull = pull
 	cfg.Wait = wait
+	cfg.Caller = currentCaller()
 	// --monitoring=false leaves a config's monitoring: true alone.
 	if monitoring, _ := cmd.Flags().GetBool("monitoring"); monitoring {
 		cfg.Monitoring = true
@@ -249,6 +257,10 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 	for _, w := range cfg.Warnings() {
 		cmd.PrintErrln("Warning:", termtext.EscapeLines(w))
 	}
+	if err := refuseHostAccess(clusterOpenings(cfg)); err != nil {
+		return err
+	}
+	printNotes(cmd, cluster.HostAccessNotes(cfg))
 
 	ctx := cmd.Context()
 	client := clientFrom(ctx)
@@ -281,15 +293,45 @@ func runCreateCluster(cmd *cobra.Command, name, configFile string) error {
 	return nil
 }
 
+// printNotes writes what a command tells the user that is no problem to
+// stderr, one line each.
+func printNotes(cmd *cobra.Command, notes []string) {
+	for _, n := range notes {
+		cmd.PrintErrln("Note:", termtext.EscapeLines(n))
+	}
+}
+
+// dataVolume is the value of --data and SIND_DATA that asks for a Docker
+// volume, and their default: without a choice, no node writes to the host.
+const dataVolume = "volume"
+
+// dataFlag returns where the cluster's data comes from: --data, else
+// SIND_DATA, else dataVolume. An empty --data is a usage error:
+// filepath.Abs("") is the working directory, so an unset variable in
+// --data "$DATA" would mount that read-write into every node.
+func dataFlag(cmd *cobra.Command) (string, error) {
+	if cmd.Flags().Changed("data") {
+		data, _ := cmd.Flags().GetString("data")
+		if data == "" {
+			return "", cobratree.Usagef(`--data must not be empty: give a host directory or "volume"`)
+		}
+		return data, nil
+	}
+	if env, ok := envvar.Lookup(envvar.Data); ok {
+		return env, nil
+	}
+	return dataVolume, nil
+}
+
 // applyDataStorage settles where the cluster's data comes from: the config's
-// dataStorage or, when that sets neither type nor hostPath, the --data flag.
+// dataStorage or, when that sets neither type nor hostPath, data (dataFlag).
 // A relative hostPath from the config is taken relative to the working
 // directory and made absolute, because sind create worker reuses it from a
 // container label, possibly run from another directory.
-func applyDataStorage(cfg *config.Cluster, dataFlag string) error {
+func applyDataStorage(cfg *config.Cluster, data string) error {
 	ds := &cfg.Storage.DataStorage
 	if ds.Type == "" && ds.HostPath == "" {
-		return applyDataFlag(cfg, dataFlag)
+		return applyDataFlag(cfg, data)
 	}
 	if ds.HostPath == "" {
 		return nil
@@ -314,17 +356,12 @@ func checkNotEmpty(cmd *cobra.Command, names ...string) error {
 	return nil
 }
 
-// applyDataFlag sets the data storage config from the --data CLI flag.
+// applyDataFlag sets the data storage config from the value of dataFlag.
 // "volume" means use a Docker-managed volume; any other value is treated
 // as a host directory path and resolved to an absolute path.
 func applyDataFlag(cfg *config.Cluster, value string) error {
-	if value == "volume" {
+	if value == dataVolume {
 		return nil
-	}
-	// filepath.Abs("") is the working directory: an unset variable in
-	// --data "$DATA" would mount it read-write into every node.
-	if value == "" {
-		return cobratree.Usagef(`--data must not be empty: give a host directory or "volume"`)
 	}
 	abs, err := filepath.Abs(value)
 	if err != nil {

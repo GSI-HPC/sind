@@ -97,7 +97,7 @@ func pgRungs(n pgNode) []pgRung {
 		return append(l, restart(unit, text), reboot)
 	}
 	return []pgRung{rung("Resume "+n.Short, "Slurm starts jobs on it again.",
-		sind+" exec"+pgClusterArg(n.Cluster)+" -- scontrol update NodeName="+n.Short+" State=RESUME", "Resume", "resume")}
+		sind+" exec -u root"+pgClusterArg(n.Cluster)+" -- scontrol update NodeName="+n.Short+" State=RESUME", "Resume", "resume")}
 }
 
 // pgFix returns the first fix of a node (pgLadder) as a button of the

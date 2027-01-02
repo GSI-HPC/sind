@@ -7,8 +7,8 @@
     "cd ~/sind-demo"
   ],
   "steps": [
-    { "run": "sind enter dev", "wait": "# $" },
-    { "hidden": "set +o emacs +o vi; stty -echo; PROMPT_COMMAND=", "wait": "# $" },
-    { "run": "sinfo", "wait": "# $" }
+    { "run": "sind enter dev", "wait": "\\$ $" },
+    { "hidden": "set +o emacs +o vi; stty -echo; PROMPT_COMMAND=", "wait": "\\$ $" },
+    { "run": "sinfo", "wait": "\\$ $" }
   ]
 }

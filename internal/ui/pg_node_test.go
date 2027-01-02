@@ -106,9 +106,9 @@ func TestPgLadder(t *testing.T) {
 	// A worker that Slurm sends no jobs: resume it.
 	n = fixWorker()
 	n.Slurm = &cluster.SlurmNode{State: "drained"}
-	assert.Equal(t, "sind exec dev -- scontrol update NodeName=worker-4 State=RESUME", pgLadder(n)[0].Cmd)
+	assert.Equal(t, "sind exec -u root dev -- scontrol update NodeName=worker-4 State=RESUME", pgLadder(n)[0].Cmd)
 	n.Cluster = config.DefaultClusterName
-	assert.Equal(t, "sind exec -- scontrol update NodeName=worker-4 State=RESUME", pgLadder(n)[0].Cmd)
+	assert.Equal(t, "sind exec -u root -- scontrol update NodeName=worker-4 State=RESUME", pgLadder(n)[0].Cmd)
 }
 
 func TestPgNodeLogs(t *testing.T) {

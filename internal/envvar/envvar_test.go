@@ -36,7 +36,7 @@ func TestAll(t *testing.T) {
 	for _, name := range CommandLine {
 		assert.True(t, seen[name], "%s is missing from All", name)
 	}
-	assert.Len(t, All, len(CommandLine)+2)
+	assert.Len(t, All, len(CommandLine)+3)
 }
 
 // TestReservedBySindAction checks that sind reads none of the variables

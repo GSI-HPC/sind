@@ -25,7 +25,7 @@ func demoServices(d *demo.Demo, registered []Service) []Service {
 		case "act":
 			svc.Setup = func(env *Env) error {
 				env.Put(actKey{}, &actState{
-					starter: d.Starter(), home: demo.Home, configDir: demo.ConfigDir, writeFile: d.SaveFile,
+					starter: d.Starter(), home: demo.Home, caller: demo.Caller(), configDir: demo.ConfigDir, writeFile: d.SaveFile,
 					stat: demo.Stat, mkdirAll: d.MkdirAll, images: newActImages(demo.InspectImage, demo.DiscoverVersion),
 					workers: newActWorkers(d.InspectContainer, nil),
 				})

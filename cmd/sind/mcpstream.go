@@ -78,6 +78,9 @@ func runMCPStream(cmd *cobra.Command, cfg *ophis.Config, start *cobra.Command) e
 	if logLevel != "" {
 		_ = start.Flags().Set("log-level", logLevel)
 	}
+	if access := cmd.Flags().Lookup("host-access"); access.Changed {
+		_ = start.Flags().Set("host-access", access.Value.String())
+	}
 
 	// Listen first: a stream that cannot have its port must not replace
 	// the token file of the stream that has it.

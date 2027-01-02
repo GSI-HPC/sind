@@ -175,3 +175,24 @@ func TestWithUnmanagedHint(t *testing.T) {
 	other := errors.New("boom")
 	assert.Same(t, other, withUnmanagedHint(other))
 }
+
+// The note comes before sind touches docker, and only for what the flags
+// give the new workers.
+func TestCreateWorker_NotesHostAccess(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	for flag, want := range map[string]string{
+		"--device=/dev/fuse": "Note: new workers: root in the node can reach more of the host than by default, with devices=[/dev/fuse]\n",
+		"--device=":          "",
+	} {
+		m := &mock.Executor{OnCall: func([]string, string) mock.Result { return mock.Result{Err: assert.AnError} }}
+
+		_, stderr, err := executeWithMock(m, "create", "worker", "dev", flag)
+
+		require.Error(t, err)
+		if want == "" {
+			assert.NotContains(t, stderr, "Note:")
+		} else {
+			assert.Contains(t, stderr, want)
+		}
+	}
+}

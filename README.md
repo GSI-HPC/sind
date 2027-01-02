@@ -46,7 +46,7 @@ mkdir sind-demo && cd sind-demo
 sind create cluster && sind exec -- sinfo
 ```
 
-Every node mounts the working directory as `/data`, so start in a scratch directory like this one.
+Every node mounts a Docker volume as `/data`. To see the files of your jobs on your machine, create the cluster with `--data .`, which shares the working directory.
 
 See the [installation guide](https://gsi-hpc.github.io/sind/getting-started/installation/) to verify the download or install on ARM64, and `sind doctor` to check the host.
 

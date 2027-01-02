@@ -52,18 +52,18 @@ func TestJumpVerbs(t *testing.T) {
 		}},
 		{name: "a Slurm op that is off, after the first fix", q: "drain worker-1.dev", want: []string{
 			"Actions | Restart slurmd on worker-1.dev… | The first fix to try | sind ssh worker-1.dev -- systemctl restart slurmd | /dialogs/restart-service?cluster=dev&nodes=worker-1&realm=sind&unit=slurmd |   | ",
-			"Actions | Drain worker-1.dev… | sinfo does not list it. | sind exec dev -- scontrol update NodeName=worker-1 State=DRAIN Reason=WHY | /dialogs/power?cluster=dev&nodes=worker-1&op=drain&realm=sind |   | ",
-			"Actions | Drain other nodes… | Pick a cluster, then tick the nodes | sind exec CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY |  | power drain | ",
+			"Actions | Drain worker-1.dev… | sinfo does not list it. | sind exec -u root dev -- scontrol update NodeName=worker-1 State=DRAIN Reason=WHY | /dialogs/power?cluster=dev&nodes=worker-1&op=drain&realm=sind |   | ",
+			"Actions | Drain other nodes… | Pick a cluster, then tick the nodes | sind exec -u root CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY |  | power drain | ",
 			"More for worker-1.dev | Reboot worker-1.dev… | Stops, then starts the container. Running jobs on it fail. | sind power reboot worker-1.dev | /dialogs/power?cluster=dev&nodes=worker-1&op=reboot&realm=sind |   | ",
 		}, not: []string{"More for worker-1.dev | Restart slurmd"}},
 		{name: "a Slurm op on a node set quotes it", q: "resume worker-[0-1].hpc", want: []string{
-			"Actions | Resume worker-[0-1].hpc… | Opens Power with Resume and worker-[0-1] ticked | sind exec hpc -- scontrol update 'NodeName=worker-[0-1]' State=RESUME |",
+			"Actions | Resume worker-[0-1].hpc… | Opens Power with Resume and worker-[0-1] ticked | sind exec -u root hpc -- scontrol update 'NodeName=worker-[0-1]' State=RESUME |",
 		}},
 		{name: "a Slurm op on a cluster", q: "resume hpc", want: []string{
-			"Actions | Resume nodes of hpc… | Opens Power with Resume; tick the nodes | sind exec hpc -- scontrol update NodeName=NODES State=RESUME | /dialogs/power?cluster=hpc&op=resume&realm=sind |   | ",
+			"Actions | Resume nodes of hpc… | Opens Power with Resume; tick the nodes | sind exec -u root hpc -- scontrol update NodeName=NODES State=RESUME | /dialogs/power?cluster=hpc&op=resume&realm=sind |   | ",
 		}},
 		{name: "a Slurm op of the scope", ctx: jumpContext{Realm: "ci"}, q: "drain", want: []string{
-			"Actions | Drain nodes… | Pick a cluster, then tick the nodes | sind --realm ci exec CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY |  | power drain | ",
+			"Actions | Drain nodes… | Pick a cluster, then tick the nodes | sind --realm ci exec -u root CLUSTER -- scontrol update NodeName=NODES State=DRAIN Reason=WHY |  | power drain | ",
 		}},
 		{name: "the commands to pick next name the scope", ctx: jumpContext{Realm: "ci"}, q: "delete", want: []string{
 			"Actions | Delete a cluster… | Pick the cluster, then confirm | sind --realm ci delete cluster CLUSTER |",
@@ -291,7 +291,7 @@ func TestJumpVerbOf(t *testing.T) {
 	}
 	for q, want := range map[string]string{
 		"stop":                    "stop = sind power shutdown",
-		"undrain":                 "undrain = sind exec -- scontrol update State=RESUME",
+		"undrain":                 "undrain = sind exec -u root -- scontrol update State=RESUME",
 		"restart":                 "restart = sind power reboot",
 		"journal":                 "journal = sind logs",
 		"restart slurmd worker-4": "restart slurmd = sind ssh NODE -- systemctl restart slurmd",

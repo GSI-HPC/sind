@@ -135,7 +135,7 @@ The `defaults` section sets values inherited by all nodes unless overridden at t
 | `memory` | `"512m"` | Memory limit per container, without swap, in Docker's size syntax (see below); a managed worker's Slurm `RealMemory`; `/dev/shm` gets half of it |
 | `tmpSize` | `"256m"` | tmpfs size for `/tmp`; files there count against `memory` |
 | `capAdd` | none | Extra Linux capabilities |
-| `capDrop` | none | Dropped Linux capabilities |
+| `capDrop` | none | Dropped Linux capabilities, besides [`MKNOD` and `NET_RAW`]({{< relref "/configuration/node-definitions#capabilities-and-devices" >}}) |
 | `devices` | none | Host devices to expose |
 | `securityOpt` | none | Extra security options |
 
@@ -162,11 +162,11 @@ storage:
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| `type` | set by `--data` | `"hostPath"` bind-mounts `hostPath`; `"volume"` uses the Docker volume `<realm>-<cluster>-data` and ignores `hostPath`. A `hostPath` without `type` means `"hostPath"` |
+| `type` | set by `--data`, else `"volume"` | `"hostPath"` bind-mounts `hostPath`; `"volume"` uses the Docker volume `<realm>-<cluster>-data` and ignores `hostPath`. A `hostPath` without `type` means `"hostPath"` |
 | `hostPath` | — | Host directory, required with `type: hostPath`. It must exist: `sind create cluster` fails otherwise rather than have Docker create it as root. A relative path is taken relative to the directory `sind create cluster` runs in and stored as an absolute path |
 | `mountPath` | `"/data"` | Absolute mount point inside the nodes |
 
-If the config sets neither `type` nor `hostPath`, the `--data` flag of `sind create cluster` decides; its default, `.`, bind-mounts the working directory (see [Data mount]({{< relref "/usage/node-access#data-mount" >}})).
+If the config sets neither `type` nor `hostPath`, `--data` of `sind create cluster` decides, else `SIND_DATA`, else the data is a Docker volume (see [Data mount]({{< relref "/usage/node-access#data-mount" >}})).
 
 Workers added with `sind create worker` mount the data at the same place, `sind get cluster` reports it there, and `sind enter` and `sind exec` start in it.
 
@@ -206,7 +206,9 @@ users:
 | `name` | — | Group name, with the same rules as user names. It must not be the name of a user with a private group |
 | `gid` | lowest free from `1000` | ID of the group, between 1000 and 2147483647, but not 65534 or 65535 |
 
-Users without `uid` get their IDs first, in list order, skipping the explicit `gid`s; then groups without `gid` get the lowest IDs no user or group has. Set the IDs explicitly to keep file ownership stable across re-creates, e.g. on a `hostPath` data directory.
+A cluster that shares a host directory (`hostPath`, or `--data DIR`) also gets a user with your name, uid and gid, so that your jobs write files there that belong to you. See [Your user]({{< relref "/usage/node-access#your-user" >}}) for the details. To give this user groups or accounts, declare a user with your name or your `uid`.
+
+Users without `uid` get their IDs first, in list order, skipping the explicit `gid`s and your own uid on a cluster that shares a host directory; then groups without `gid` get the lowest IDs no user or group has. Set the IDs explicitly to keep file ownership stable across re-creates, e.g. on a `hostPath` data directory.
 
 Every node, including workers added later with `sind create worker`, gets each group and user with the same IDs, as munge and Slurm require. With `task/affinity` in the `TaskPlugin` of the [`main` section](#slurm-section), managed workers also get the `SYS_NICE` capability, which slurmstepd then needs to bind the tasks of users other than root (see [Capabilities and devices]({{< relref "/configuration/node-definitions#capabilities-and-devices" >}})). The [identity mode](#identity-section) can keep them off some nodes. The home directories, `/home/<user>`, are on the Docker volume `<realm>-<cluster>-home`, which every node mounts at `/home`, so job output written there is the same on every node. The realm's SSH key may log in as each user, as it may as root. See [Node access]({{< relref "/usage/node-access#cluster-users" >}}) for running commands as a user.
 
@@ -339,6 +341,8 @@ Validation checks a config's form, not its intent. A cluster config, like the `-
 - `storage.dataStorage.hostPath` bind-mounts any host directory read-write into every node, `/` included.
 - `capAdd`, `devices` and `securityOpt` give nodes host privileges, such as `SYS_ADMIN`, raw block devices or `apparmor=unconfined`.
 - The `slurm` sections set programs Slurm runs as root, such as `Prolog` or `HealthCheckProgram`.
+
+`sind create cluster` prints a `Note:` for each host directory and privilege that a config gives. [Security Considerations]({{< relref "/security" >}}) has the full picture.
 
 Use only configs you would run as a script: not a config from an untrusted pull request in a privileged CI workflow, and not one an agent wrote that you have not read.
 

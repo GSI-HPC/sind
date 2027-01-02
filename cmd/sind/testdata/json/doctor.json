@@ -2,7 +2,7 @@
   {
     "name": "Docker Engine",
     "status": "ok",
-    "detail": "29.0.0 (>= 28.0)"
+    "detail": "29.5.1 (>= 28.0)"
   },
   {
     "name": "Docker daemon",

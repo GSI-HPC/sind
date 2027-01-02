@@ -139,8 +139,7 @@ func (d DataStorage) validate() error {
 // Docker refuses a container with two mounts at one path. Nor may a host
 // directory be mounted at or below the home of one of the cluster's users:
 // sind creates the homes from /etc/skel, which would replace files of that
-// directory and change their owner. Without a type the data is a host
-// directory too, as the default of sind create cluster --data is.
+// directory and change their owner.
 func (c *Cluster) validateDataMountPath() error {
 	if c.Storage.DataStorage.MountPath == "" {
 		return nil
@@ -164,7 +163,7 @@ func (c *Cluster) validateDataMountPath() error {
 			return fmt.Errorf("storage.dataStorage.mountPath %s is where the nodes mount %s", c.Storage.DataStorage.MountPath, m.what)
 		}
 	}
-	if c.Storage.DataStorage.Type == StorageVolume {
+	if !c.Storage.DataStorage.UsesHostPath() {
 		return nil
 	}
 	for _, u := range c.Users {
@@ -301,6 +300,11 @@ type Cluster struct {
 	// positive, how long cluster.Create waits for the nodes and Slurm to
 	// become ready, counted from when the node containers have started.
 	Wait time.Duration `yaml:"-"`
+	// Caller is a runtime setting (not part of the config file): the
+	// account of the host that creates the cluster, which ApplyDefaults
+	// makes a user of a cluster that shares a host directory. Nil adds no
+	// user.
+	Caller *Caller `yaml:"-"`
 }
 
 // Default resource values for cluster nodes.
@@ -316,7 +320,9 @@ const (
 // Node-level fields inherit from the Defaults section, which in turn falls back
 // to built-in defaults. Users without a uid, then groups without a gid, get
 // the lowest free ID from MinUID up. The identity mode defaults to local.
+// A cluster that shares a host directory gets a user for Caller.
 func (c *Cluster) ApplyDefaults() {
+	c.addCaller()
 	assignIDs(c.Users, c.Groups)
 	if c.Identity.Mode == "" {
 		c.Identity.Mode = IdentityLocal

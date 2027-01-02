@@ -126,7 +126,8 @@ func newEnterCommand() *cobra.Command {
 // addUserFlag adds the --user flag of enter and exec, which run what (the
 // shell or the command) as a cluster user.
 func addUserFlag(cmd *cobra.Command, what string) {
-	cmd.Flags().StringP("user", "u", "", "run the "+what+" as this cluster user, in its home directory")
+	cmd.Flags().StringP("user", "u", "", "run the "+what+" as this cluster user, in its home directory, or as root "+
+		"(default: your user in a cluster that shares a host directory, else root)")
 }
 
 // userFlag returns the value of --user, checked to be a user name.
@@ -145,8 +146,9 @@ func runEnter(cmd *cobra.Command, clusterName string) error {
 	return execOnEnterTarget(cmd, clusterName, isTerminal(cmd.InOrStdin()), nil)
 }
 
-// execOnEnterTarget runs command, or a login shell when it is nil, as --user
-// on the node enter and exec go to: the submitter or the controller.
+// execOnEnterTarget runs command, or a login shell when it is nil, as --user,
+// or else the node's default user (cluster.EnterNode), on the node enter and
+// exec go to: the submitter or the controller.
 func execOnEnterTarget(cmd *cobra.Command, clusterName string, isTTY bool, command []string) error {
 	user, err := userFlag(cmd)
 	if err != nil {
@@ -157,11 +159,21 @@ func execOnEnterTarget(cmd *cobra.Command, clusterName string, isTTY bool, comma
 	if err != nil {
 		return err
 	}
-	target, workDir, err := cluster.EnterTarget(ctx, clientFrom(ctx), realm, clusterName)
+	node, err := cluster.FindEnterNode(ctx, clientFrom(ctx), realm, clusterName)
 	if err != nil {
 		return err
 	}
-	containerName := cluster.ContainerName(realm, clusterName, target)
+	// The default user starts where the files are; one that --user names
+	// starts at home, as after a login, but for root.
+	workDir := node.WorkDir
+	switch user {
+	case "":
+		user = node.User
+	case "root":
+	default:
+		workDir = cluster.HomeDir(user)
+	}
+	containerName := cluster.ContainerName(realm, clusterName, node.Name)
 	return dockerExec(cmd, nodecmd.BuildContainerExecArgs(containerName, user, workDir, isTTY, command))
 }
 

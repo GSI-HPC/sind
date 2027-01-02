@@ -300,7 +300,7 @@ func TestSim_UnknownCommands(t *testing.T) {
 
 func TestSim_ExecWritesNoRun(t *testing.T) {
 	s, st := newSim(t)
-	task := s.startWait(t, st, "--realm", "sind", "exec", "dev", "--", "scontrol", "update", "NodeName=worker-0", "State=RESUME")
+	task := s.startWait(t, st, "--realm", "sind", "exec", "-u", "root", "dev", "--", "scontrol", "update", "NodeName=worker-0", "State=RESUME")
 	assert.Equal(t, store.TaskOK, task.Status)
 	_, ok := st.Snapshot().RunOfTrace(task.Trace)
 	assert.False(t, ok, "sind exec writes no event log")
@@ -318,15 +318,15 @@ func TestSim_ExecDrainsAndResumes(t *testing.T) {
 		return cluster.SlurmNode{}
 	}
 	require.Equal(t, "drained", slurmOf("worker-5").State)
-	s.startWait(t, st, "--realm", "sind", "exec", "dev", "--", "scontrol", "update", "NodeName=worker-5", "State=RESUME")
+	s.startWait(t, st, "--realm", "sind", "exec", "-u", "root", "dev", "--", "scontrol", "update", "NodeName=worker-5", "State=RESUME")
 	assert.NotEqual(t, "drained", slurmOf("worker-5").State, "Resume puts the node back")
-	s.startWait(t, st, "--realm", "sind", "exec", "dev", "--", "scontrol", "update", "NodeName=worker-0,worker-1", "State=DRAIN", "Reason=disk test")
+	s.startWait(t, st, "--realm", "sind", "exec", "-u", "root", "dev", "--", "scontrol", "update", "NodeName=worker-0,worker-1", "State=DRAIN", "Reason=disk test")
 	// Both run jobs, which go on.
 	assert.Equal(t, cluster.SlurmNode{State: "draining", Reason: "disk test"}, cluster.SlurmNode{State: slurmOf("worker-1").State, Reason: slurmOf("worker-1").Reason})
 	assert.Equal(t, "draining", slurmOf("worker-0").State)
 	// Any other command changes nothing.
 	for _, argv := range [][]string{
-		{"exec", "dev", "--", "scontrol", "update", "NodeName=worker-0", "State=IDLE"},
+		{"exec", "-u", "root", "dev", "--", "scontrol", "update", "NodeName=worker-0", "State=IDLE"},
 		{"exec", "dev", "--", "sinfo"},
 		{"exec", "dev"},
 	} {
@@ -339,7 +339,7 @@ func TestSim_ExecCanceled(t *testing.T) {
 	w, st := seededStore(t)
 	s := NewSim(st, w, liveClock{speed: 1})
 	t.Cleanup(func() { s.Shutdown(10 * time.Second) })
-	id, err := s.Start(run.Spec{Argv: []string{"sind", "exec", "--", "scontrol", "update", "NodeName=worker-0", "State=RESUME"}})
+	id, err := s.Start(run.Spec{Argv: []string{"sind", "exec", "-u", "root", "--", "scontrol", "update", "NodeName=worker-0", "State=RESUME"}})
 	require.NoError(t, err)
 	require.NoError(t, s.Cancel(id))
 	assert.Equal(t, store.TaskCanceled, waitTask(t, st, id).Status)

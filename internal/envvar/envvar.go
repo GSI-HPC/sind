@@ -30,18 +30,26 @@ const (
 	Wait = "SIND_WAIT"
 	// Pull stands in for the --pull of create cluster and create worker.
 	Pull = "SIND_PULL"
+	// Data stands in for the --data of create cluster. As --data, it gives
+	// way to a config that sets where the data is.
+	Data = "SIND_DATA"
 	// Progress stands in for --progress.
 	Progress = "SIND_PROGRESS"
 	// ProgressLog stands in for --progress-log.
 	ProgressLog = "SIND_PROGRESS_LOG"
 )
 
-// The variables that stand in for nothing on the command line.
+// The variables that stand in for nothing on the command line, or concern
+// the MCP server alone.
 const (
 	// LogTimestamps, set to "false", leaves the time stamp off log lines.
 	// The MCP server sets it for the sind processes of its tool calls,
 	// whose stderr a call returns.
 	LogTimestamps = "SIND_LOG_TIMESTAMPS"
+	// MCPHostAccess stands in for the --host-access of mcp start and mcp
+	// stream, which set it for the sind processes of their tool calls:
+	// those refuse to open the host to nodes when it is "false".
+	MCPHostAccess = "SIND_MCP_HOST_ACCESS"
 	// MCPToken is the bearer token of sind mcp stream, which a command
 	// line would show to the other users of the host.
 	MCPToken = "SIND_MCP_TOKEN" //nolint:gosec // G101: the name of the variable, not a token
@@ -53,10 +61,10 @@ const (
 // them itself, SIND_PROGRESS to none. It leaves SIND_PROGRESS_LOG unset,
 // so that its children write the default activity log, which it reads,
 // and move it aside at 8 MiB.
-var CommandLine = []string{Realm, Cluster, Output, Verbose, Wait, Pull, Progress, ProgressLog}
+var CommandLine = []string{Realm, Cluster, Output, Verbose, Wait, Pull, Data, Progress, ProgressLog}
 
 // All lists every variable that sind reads.
-var All = append(slices.Clone(CommandLine), LogTimestamps, MCPToken)
+var All = append(slices.Clone(CommandLine), LogTimestamps, MCPHostAccess, MCPToken)
 
 // Lookup returns the value of the variable name, and whether it is set to
 // one: an empty variable counts as not set.

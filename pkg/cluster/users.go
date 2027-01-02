@@ -47,6 +47,9 @@ type linuxGroup struct {
 type linuxUsers struct {
 	Users  []linuxUser
 	Groups []linuxGroup
+	// DataUser is the user that is the host's user, or empty (see
+	// config.Cluster.DataUser).
+	DataUser string
 }
 
 // IsEmpty reports whether the cluster has neither users nor groups.
@@ -69,7 +72,7 @@ func (l linuxUsers) supplementaryGroups(user string) []string {
 // ApplyDefaults has assigned their IDs: the private groups, in user order,
 // then the declared groups with their members.
 func newLinuxUsers(cfg *config.Cluster) linuxUsers {
-	var l linuxUsers
+	l := linuxUsers{DataUser: cfg.DataUser()}
 	gids := make(map[string]int, len(cfg.Groups))
 	for _, g := range cfg.Groups {
 		gids[g.Name] = g.GID
@@ -96,16 +99,16 @@ func newLinuxUsers(cfg *config.Cluster) linuxUsers {
 }
 
 // Labels returns the labels that record the users and groups on every node
-// container (LabelUsers and LabelGroups), so that workers added later get
-// the same ones. Both are space-separated entries, not comma-separated:
-// docker ps joins all labels of a container with commas. Both are set, empty
-// without users or groups, so that no image label of that name shows
-// through.
+// container (LabelUsers, LabelGroups and LabelDataUser), so that workers
+// added later get the same ones. The first two are space-separated entries,
+// not comma-separated: docker ps joins all labels of a container with
+// commas. All are set, empty without users or groups, so that no image
+// label of that name shows through.
 //
 //	sind.users   name:uid:gid ...          alice:1000:1000 bob:2002:3000
 //	sind.groups  name:gid[:member+...] ... alice:1000 hpc:3000:alice
 func (l linuxUsers) Labels() docker.Labels {
-	labels := docker.Labels{LabelUsers: "", LabelGroups: ""}
+	labels := docker.Labels{LabelUsers: "", LabelGroups: "", LabelDataUser: l.DataUser}
 	if len(l.Users) > 0 {
 		entries := make([]string, len(l.Users))
 		for i, u := range l.Users {
@@ -126,11 +129,23 @@ func (l linuxUsers) Labels() docker.Labels {
 	return labels
 }
 
+// dataUser returns the user a node container's LabelDataUser records, or ""
+// for none. One that LabelUsers does not list is not sind's: the label then
+// comes from the image of a node that an earlier sind made.
+func dataUser(labels docker.Labels) string {
+	name := labels[LabelDataUser]
+	users, err := linuxUsersFromLabels(labels)
+	if err != nil || !slices.ContainsFunc(users.Users, func(u linuxUser) bool { return u.Name == name }) {
+		return ""
+	}
+	return name
+}
+
 // linuxUsersFromLabels returns the users and groups a node container's
-// LabelUsers and LabelGroups record (see linuxUsers.Labels), empty when it
-// has neither.
+// LabelUsers, LabelGroups and LabelDataUser record (see linuxUsers.Labels),
+// empty when it has neither.
 func linuxUsersFromLabels(labels docker.Labels) (linuxUsers, error) {
-	var l linuxUsers
+	l := linuxUsers{DataUser: labels[LabelDataUser]}
 	usersErr := fmt.Errorf("invalid %s label %q: want name:uid:gid entries", LabelUsers, labels[LabelUsers])
 	for entry := range strings.FieldsSeq(labels[LabelUsers]) {
 		fields := strings.Split(entry, ":")
@@ -172,20 +187,33 @@ func linuxUsersFromLabels(labels docker.Labels) (linuxUsers, error) {
 // users, each with its IDs, primary and supplementary groups. The home
 // directory is on the shared home volume, which createHomes fills once per
 // cluster. The names are checked user and group names, safe to use
-// unquoted.
+// unquoted. The host's user and its group may share their IDs with an
+// account of the image (--non-unique), such as the user with uid 1000 that
+// some images have: the user of a config can change the uid, but the host's
+// user has one.
 func addUsersScript(l linuxUsers) string {
 	var b strings.Builder
 	for _, g := range l.Groups {
-		fmt.Fprintf(&b, "groupadd --gid %d %s\n", g.GID, g.Name)
+		fmt.Fprintf(&b, "groupadd --gid %d%s %s\n", g.GID, l.nonUnique(g.Name), g.Name)
 	}
 	for _, u := range l.Users {
-		fmt.Fprintf(&b, "useradd --uid %d --gid %d", u.UID, u.GID)
+		fmt.Fprintf(&b, "useradd --uid %d%s --gid %d", u.UID, l.nonUnique(u.Name), u.GID)
 		if groups := l.supplementaryGroups(u.Name); len(groups) > 0 {
 			b.WriteString(" --groups " + strings.Join(groups, ","))
 		}
 		fmt.Fprintf(&b, " --home-dir %s --no-create-home --shell /bin/bash %s\n", HomeDir(u.Name), u.Name)
 	}
 	return b.String()
+}
+
+// nonUnique returns the option of useradd and groupadd that allows an ID
+// that is taken, with a leading space, for the host's user and its group,
+// and "" for the others.
+func (l linuxUsers) nonUnique(name string) string {
+	if name == l.DataUser {
+		return " --non-unique"
+	}
+	return ""
 }
 
 // UsersScript returns the groupadd and useradd commands that sind create

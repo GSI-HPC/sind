@@ -74,11 +74,11 @@ func hermeticDeps(t *testing.T, dockerExec, meshExec *mock.Executor, mounts stri
 
 func TestRun_AllPass(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(dockerInfo("29.0.0"), "", nil)
+	m.AddResult(dockerInfo("29.5.1"), "", nil)
 
 	checks := Run(context.Background(), hermeticDeps(t, &m, resolvedWithPolkit(true), validCgroupMounts))
 	assert.Equal(t, []clidoctor.Check{
-		{Name: "Docker Engine", Status: clidoctor.StatusOK, Detail: "29.0.0 (>= 28.0)"},
+		{Name: "Docker Engine", Status: clidoctor.StatusOK, Detail: "29.5.1 (>= 28.0)"},
 		{Name: "Docker daemon", Status: clidoctor.StatusOK, Detail: "rootful, no userns-remap"},
 		localHostCheck,
 		{Name: "cgroupv2", Status: clidoctor.StatusOK, Detail: "nsdelegate enabled (/sys/fs/cgroup)"},
@@ -95,11 +95,33 @@ func TestRun_DockerTooOld(t *testing.T) {
 	assert.Equal(t, clidoctor.Check{Name: "Docker Engine", Status: clidoctor.StatusFailed, Detail: "27.5.0 (requires >= 28.0)"}, checks[0])
 }
 
+// An Engine without the fix of docker cp is a warning, which fails nothing:
+// a distribution can have the fix in its package of an older release.
+func TestRun_DockerWithoutSafeCopy(t *testing.T) {
+	for version, warns := range map[string]bool{
+		"28.5.2": true, "29.4.9": true, "29.5.0": true, "29.5": true,
+		"29.5.1": false, "29.5.2-rc.1": false, "29.10.0": false, "30.0.0": false,
+	} {
+		t.Run(version, func(t *testing.T) {
+			var m mock.Executor
+			m.AddResult(dockerInfo(version), "", nil)
+			want := clidoctor.Check{Name: "Docker Engine", Status: clidoctor.StatusOK, Detail: version + " (>= 28.0)"}
+			if warns {
+				want.Status = clidoctor.StatusWarning
+				want.Detail += ", without the docker cp fix of 29.5.1 (CVE-2026-42306)"
+				want.Remediation = safeCopyRemediation
+			}
+
+			assert.Equal(t, want, Run(t.Context(), hermeticDeps(t, &m, nil, validCgroupMounts))[0])
+		})
+	}
+}
+
 // TestRun_DockerCLITooOld checks that a docker CLI before
 // MinDockerMajor fails the Docker Engine check, even with a new Engine.
 func TestRun_DockerCLITooOld(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(`{"ServerVersion":"28.1.1","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Version":"27.5.1"}}`, "", nil)
+	m.AddResult(`{"ServerVersion":"29.5.1","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Version":"27.5.1"}}`, "", nil)
 
 	checks := Run(context.Background(), hermeticDeps(t, &m, nil, validCgroupMounts))
 	require.Len(t, checks, 4)
@@ -111,7 +133,7 @@ func TestRun_DockerCLITooOld(t *testing.T) {
 // docker info has ClientInfo without a version, fails the check.
 func TestRun_DockerCLIBefore24(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(`{"ServerVersion":"28.1.1","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Context":"default","Debug":false,"Plugins":[]}}`, "", nil)
+	m.AddResult(`{"ServerVersion":"29.5.1","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Context":"default","Debug":false,"Plugins":[]}}`, "", nil)
 
 	checks := Run(context.Background(), hermeticDeps(t, &m, nil, validCgroupMounts))
 	assert.Equal(t, clidoctor.Check{Name: "Docker Engine", Status: clidoctor.StatusFailed,
@@ -122,10 +144,10 @@ func TestRun_DockerCLIVersion(t *testing.T) {
 	for _, version := range []string{"28.0.0", "29.1.0", "dev", ""} {
 		t.Run(version, func(t *testing.T) {
 			var m mock.Executor
-			m.AddResult(`{"ServerVersion":"28.1.1","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Version":"`+version+`"}}`, "", nil)
+			m.AddResult(`{"ServerVersion":"29.5.1","CgroupVersion":"2","SecurityOptions":[],"ClientInfo":{"Version":"`+version+`"}}`, "", nil)
 
 			checks := Run(context.Background(), hermeticDeps(t, &m, nil, validCgroupMounts))
-			assert.Equal(t, clidoctor.Check{Name: "Docker Engine", Status: clidoctor.StatusOK, Detail: "28.1.1 (>= 28.0)"}, checks[0])
+			assert.Equal(t, clidoctor.Check{Name: "Docker Engine", Status: clidoctor.StatusOK, Detail: "29.5.1 (>= 28.0)"}, checks[0])
 		})
 	}
 }
@@ -185,7 +207,7 @@ func TestRun_CgroupMounts(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var m mock.Executor
-			m.AddResult(dockerInfo("29.0.0"), "", nil)
+			m.AddResult(dockerInfo("29.5.1"), "", nil)
 			checks := Run(context.Background(), hermeticDeps(t, &m, nil, tt.mounts))
 			require.Len(t, checks, 4)
 			assert.Equal(t, tt.want, checks[3])
@@ -196,13 +218,13 @@ func TestRun_CgroupMounts(t *testing.T) {
 func TestRun_DNSPolicy(t *testing.T) {
 	t.Run("authorized", func(t *testing.T) {
 		var m mock.Executor
-		m.AddResult(dockerInfo("29.0.0"), "", nil)
+		m.AddResult(dockerInfo("29.5.1"), "", nil)
 		checks := Run(context.Background(), hermeticDeps(t, &m, resolvedWithPolkit(true), validCgroupMounts))
 		assert.Equal(t, clidoctor.Check{Name: "DNS policy", Status: clidoctor.StatusOK, Detail: "host resolution available"}, checks[4])
 	})
 	t.Run("not authorized", func(t *testing.T) {
 		var m mock.Executor
-		m.AddResult(dockerInfo("29.0.0"), "", nil)
+		m.AddResult(dockerInfo("29.5.1"), "", nil)
 		checks := Run(context.Background(), hermeticDeps(t, &m, resolvedWithPolkit(false), validCgroupMounts))
 		assert.Equal(t, clidoctor.Check{Name: "DNS policy", Status: clidoctor.StatusWarning, Detail: "not authorized (optional)",
 			Remediation: dnsPolicyRemediation}, checks[4])
@@ -213,7 +235,7 @@ func TestRun_DNSPolicy(t *testing.T) {
 	// mesh bridge this host's resolver cannot use.
 	t.Run("remote daemon", func(t *testing.T) {
 		var m mock.Executor
-		m.AddResult(dockerInfo("29.0.0"), "", nil)
+		m.AddResult(dockerInfo("29.5.1"), "", nil)
 		m.AddResult("", "Error: No such image: x\n", testutil.ExitCode1(t))
 		sys := &mock.Executor{}
 		sys.AddResult("", "", nil) // systemctl is-active
@@ -264,7 +286,7 @@ func TestRun_DaemonMode(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.option, func(t *testing.T) {
 			var m mock.Executor
-			m.AddResult(`{"ServerVersion":"29.0.0","CgroupVersion":"2","SecurityOptions":["name=seccomp,profile=builtin","`+tt.option+`"]}`, "", nil)
+			m.AddResult(`{"ServerVersion":"29.5.1","CgroupVersion":"2","SecurityOptions":["name=seccomp,profile=builtin","`+tt.option+`"]}`, "", nil)
 			checks := Run(context.Background(), hermeticDeps(t, &m, nil, validCgroupMounts))
 			require.Len(t, checks, 4)
 			assert.Equal(t, clidoctor.Check{Name: "Docker daemon", Status: clidoctor.StatusFailed, Detail: tt.detail, Remediation: tt.remediation}, checks[1])
@@ -277,7 +299,7 @@ func TestRun_DaemonMode(t *testing.T) {
 // containers on cgroup v1.
 func TestRun_DaemonCgroupV1(t *testing.T) {
 	var m mock.Executor
-	m.AddResult(`{"ServerVersion":"29.0.0","CgroupVersion":"1","SecurityOptions":["name=seccomp,profile=builtin"]}`, "", nil)
+	m.AddResult(`{"ServerVersion":"29.5.1","CgroupVersion":"1","SecurityOptions":["name=seccomp,profile=builtin"]}`, "", nil)
 
 	checks := Run(context.Background(), hermeticDeps(t, &m, nil, validCgroupMounts))
 	require.Len(t, checks, 4)
@@ -300,7 +322,7 @@ func TestRun_Inotify(t *testing.T) {
 	run := func(t *testing.T, limit, dockerHost string) []clidoctor.Check {
 		t.Helper()
 		var m mock.Executor
-		m.AddResult(dockerInfo("29.0.0"), "", nil)
+		m.AddResult(dockerInfo("29.5.1"), "", nil)
 		switch {
 		case dockerHost == "":
 			m.AddResult(defaultContext, "", nil) // docker context inspect
@@ -353,12 +375,12 @@ func TestRun_DaemonElsewhere(t *testing.T) {
 		wantCgroup clidoctor.Check
 	}{
 		{
-			name: "DOCKER_HOST", dockerHost: "tcp://build-host:2376", info: dockerInfo("29.0.0"),
+			name: "DOCKER_HOST", dockerHost: "tcp://build-host:2376", info: dockerInfo("29.5.1"),
 			results:  []mock.Result{hasImage, {Stdout: withNsd}},
 			wantHost: elsewhere("DOCKER_HOST is tcp://build-host:2376, not a unix socket"), wantCgroup: probed,
 		},
 		{
-			name: "remote context without the node image", info: dockerInfo("29.0.0"),
+			name: "remote context without the node image", info: dockerInfo("29.5.1"),
 			results:  []mock.Result{{Stdout: `{"Name":"build","Endpoints":{"docker":{"Host":"ssh://ci@build-host"}}}`}, noImage},
 			wantHost: elsewhere(`docker context "build" connects to ssh://ci@build-host, not a unix socket`),
 			wantCgroup: clidoctor.Check{Name: "cgroupv2", Status: clidoctor.StatusWarning,
@@ -367,7 +389,7 @@ func TestRun_DaemonElsewhere(t *testing.T) {
 		},
 		{
 			name: "Docker Desktop without nsdelegate", dockerHost: localDockerHost,
-			info:     `{"ServerVersion":"29.0.0","CgroupVersion":"2","OperatingSystem":"Docker Desktop","Name":"docker-desktop","KernelVersion":"6.10.14-linuxkit"}`,
+			info:     `{"ServerVersion":"29.5.1","CgroupVersion":"2","OperatingSystem":"Docker Desktop","Name":"docker-desktop","KernelVersion":"6.10.14-linuxkit"}`,
 			kernel:   "6.10.14-linuxkit",
 			results:  []mock.Result{hasImage, {Stdout: withoutNsd}},
 			wantHost: elsewhere("Docker Desktop runs the daemon in a VM"),
@@ -376,7 +398,7 @@ func TestRun_DaemonElsewhere(t *testing.T) {
 		},
 		{
 			name: "another kernel, probe fails", dockerHost: "unix:///tmp/forwarded.sock",
-			info:   `{"ServerVersion":"29.0.0","CgroupVersion":"2","KernelVersion":"6.12.48+deb13-amd64"}`,
+			info:   `{"ServerVersion":"29.5.1","CgroupVersion":"2","KernelVersion":"6.12.48+deb13-amd64"}`,
 			kernel: "6.8.0-45-generic",
 			results: []mock.Result{hasImage,
 				{Stderr: "docker: Error response from daemon: failed to create task\n\nRun 'docker run --help'\n", Err: testutil.ExitCode1(t)}},
@@ -384,13 +406,13 @@ func TestRun_DaemonElsewhere(t *testing.T) {
 			wantCgroup: clidoctor.Check{Name: "cgroupv2", Status: clidoctor.StatusFailed, Detail: "nsdelegate not checked: docker: Error response from daemon: failed to create task"},
 		},
 		{
-			name: "image inspect fails", dockerHost: "ssh://ci@build-host", info: dockerInfo("29.0.0"),
+			name: "image inspect fails", dockerHost: "ssh://ci@build-host", info: dockerInfo("29.5.1"),
 			results:    []mock.Result{{Stderr: "error during connect: EOF\n", Err: testutil.ExitCode1(t)}},
 			wantHost:   elsewhere("DOCKER_HOST is ssh://ci@build-host, not a unix socket"),
 			wantCgroup: clidoctor.Check{Name: "cgroupv2", Status: clidoctor.StatusFailed, Detail: "nsdelegate not checked: error during connect: EOF"},
 		},
 		{
-			name: "context unknown", info: dockerInfo("29.0.0"),
+			name: "context unknown", info: dockerInfo("29.5.1"),
 			results:    []mock.Result{{Stderr: "context \"gone\": context not found\n", Err: testutil.ExitCode1(t)}, hasImage, {Stdout: withNsd}},
 			wantHost:   clidoctor.Check{Name: "Docker host", Status: clidoctor.StatusWarning, Detail: `unknown: context "gone": context not found`},
 			wantCgroup: probed,

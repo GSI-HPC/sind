@@ -339,7 +339,7 @@ func controllerWarnings(ctls []cluster.NodeSummary, active string, isPicked func
 }
 
 // buildSlurmState builds the command of the ops of the group Slurm: sind
-// exec runs scontrol update on the cluster's submitter or controller, for
+// exec runs scontrol update, as root, on the cluster's submitter or controller, for
 // the picked workers.
 func buildSlurmState(f Form, c Context, realm, clusterName string, op PowerOp) (Command, error) {
 	picked, err := pickNodes(f, c, realm, clusterName, "drained or resumed")
@@ -359,7 +359,7 @@ func buildSlurmState(f Form, c Context, realm, clusterName string, op PowerOp) (
 			}
 		}
 	}
-	words := []string{"exec"}
+	words := []string{"exec", "-u", "root"}
 	words = append(words, clusterWord(clusterName)...)
 	words = append(words, "--", "scontrol", "update", "NodeName="+strings.Join(nodeWords(config.DefaultClusterName, shorts), ","))
 	var cmd Command

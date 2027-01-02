@@ -210,6 +210,8 @@ Once sshd runs on a node, the last step of the node's setup, one `docker exec` w
 ```bash
 docker exec <node> sh -c '... mkdir -p /root/.ssh
 printf "%s\n" "$1" >> /root/.ssh/authorized_keys
+chmod 700 /root/.ssh
+chmod 600 /root/.ssh/authorized_keys
 ssh-keyscan -t ed25519 localhost' sh "$pubkey"
 ```
 

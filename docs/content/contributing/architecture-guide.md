@@ -33,6 +33,7 @@ internal/mock/     Test doubles for cmdexec.Executor
 
 internal/mcpconfig/ Edits the MCP servers of an editor's configuration (JSONC) in place, with a backup
 
+internal/caller/   Current: the name and IDs of the account that runs sind, which a cluster that shares a host directory gets a user for
 internal/envvar/   The names of the SIND_* environment variables and Lookup, which takes an empty variable for one that is not set; the CLI and sind ui read them through it. ResolveRealm (--realm > SIND_REALM > config > default) and ResolveCluster (argument > SIND_CLUSTER > config > default)
 
 internal/hostname/ DNS label check behind config.CheckName (cluster and realm names) and internal/ssh's ssh_config host names
@@ -159,9 +160,9 @@ Each package of the module, and the packages of the module that its non-test fil
 ```
 cmd/sind
   → pkg/cluster pkg/cmdexec pkg/config pkg/docker pkg/log pkg/mesh pkg/state
-  → internal/doctor internal/envvar internal/execopt internal/help internal/mcpconfig
-  → internal/nodecmd internal/observability internal/ui internal/ui/collect
-  → internal/ui/store
+  → internal/caller internal/doctor internal/envvar internal/execopt internal/help
+  → internal/mcpconfig internal/nodecmd internal/observability internal/ui
+  → internal/ui/collect internal/ui/store
 tools/images
   → pkg/mesh internal/observability
 pkg/cluster
@@ -180,6 +181,8 @@ pkg/mesh
 pkg/state
   → pkg/config pkg/docker pkg/log
 internal/archdoc
+internal/caller
+  → pkg/config
 internal/detach
 internal/doctor
   → pkg/cmdexec pkg/config pkg/docker pkg/log pkg/mesh
@@ -214,7 +217,7 @@ internal/testutil/itest
 internal/testutil/prereq
 internal/ui
   → pkg/cluster pkg/cmdexec pkg/config pkg/docker pkg/log pkg/mesh pkg/state
-  → internal/execopt internal/help internal/natsort internal/nodecmd
+  → internal/caller internal/execopt internal/help internal/natsort internal/nodecmd
   → internal/observability internal/probe internal/slurm internal/ui/action
   → internal/ui/activity internal/ui/collect internal/ui/demo internal/ui/nodefold
   → internal/ui/run internal/ui/store
