@@ -1869,6 +1869,8 @@ When sind creates a node, it waits for sshd to start, then appends the public ke
 ```bash
 docker exec <node> sh -c '... mkdir -p /root/.ssh
 printf "%s\n" "$1" >> /root/.ssh/authorized_keys
+chmod 700 /root/.ssh
+chmod 600 /root/.ssh/authorized_keys
 ssh-keyscan -t ed25519 localhost' sh "$pubkey"
 ```
 

@@ -29,11 +29,15 @@ const authorizedKeysPath = "/root/.ssh/authorized_keys"
 // sshd serves, as ssh-keyscan reports it: "localhost ssh-ed25519 AAAA...".
 // It has one command per line, for sh -e, which stops at the first that
 // fails, and takes the key as an argument of the shell, not as part of its
-// script. ssh-keyscan asks sshd, which must be running, for the key it
+// script. It sets the modes, as the umask of a docker exec is 0 with some
+// daemons, such as a rootless one, and sshd ignores an authorized_keys that
+// others can write. ssh-keyscan asks sshd, which must be running, for the key it
 // serves; HostKey reads it from the output.
 const InjectKeyScript = `umask 077
 mkdir -p /root/.ssh
 printf '%s\n' "$1" >> ` + authorizedKeysPath + `
+chmod 700 /root/.ssh
+chmod 600 ` + authorizedKeysPath + `
 ssh-keyscan -t ed25519 localhost`
 
 // HostKeyFile is where sshd keeps a node's ed25519 host public key, which
