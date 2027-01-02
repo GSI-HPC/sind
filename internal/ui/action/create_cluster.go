@@ -283,12 +283,10 @@ func yamlPlan(f Form, c Context, realm string, ps *problems) clusterPlan {
 }
 
 // yamlData checks the data storage of a YAML config. sind create cluster
-// would take a config without one, or a relative hostPath, from its
-// working directory: that of sind ui, not one the saved file names.
+// would take a relative hostPath from its working directory: that of
+// sind ui, not one the saved file names.
 func yamlData(c Context, p *clusterPlan, ps *problems) {
 	switch ds := p.cfg.Storage.DataStorage; {
-	case ds.Type == "" && ds.HostPath == "":
-		ps.add("", "Data storage", false, errors.New("set storage.dataStorage, to type: volume or to a hostPath that starts with /; else sind mounts the directory that sind ui runs in"))
 	case !ds.UsesHostPath() || ds.HostPath == "":
 	case !path.IsAbs(ds.HostPath):
 		ps.add("", "Data storage", false, fmt.Errorf("write storage.dataStorage.hostPath in full, starting with /, not %s", ds.HostPath))

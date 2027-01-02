@@ -30,6 +30,9 @@ const (
 	Wait = "SIND_WAIT"
 	// Pull stands in for the --pull of create cluster and create worker.
 	Pull = "SIND_PULL"
+	// Data stands in for the --data of create cluster. As --data, it gives
+	// way to a config that sets where the data is.
+	Data = "SIND_DATA"
 	// Progress stands in for --progress.
 	Progress = "SIND_PROGRESS"
 	// ProgressLog stands in for --progress-log.
@@ -53,7 +56,7 @@ const (
 // them itself, SIND_PROGRESS to none. It leaves SIND_PROGRESS_LOG unset,
 // so that its children write the default activity log, which it reads,
 // and move it aside at 8 MiB.
-var CommandLine = []string{Realm, Cluster, Output, Verbose, Wait, Pull, Progress, ProgressLog}
+var CommandLine = []string{Realm, Cluster, Output, Verbose, Wait, Pull, Data, Progress, ProgressLog}
 
 // All lists every variable that sind reads.
 var All = append(slices.Clone(CommandLine), LogTimestamps, MCPToken)

@@ -3,6 +3,7 @@
 package cluster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -77,6 +78,8 @@ func nodeSetupScript(steps []setupStep) string {
 //     early, then the drop-in that lets it start in the container.
 //   - The cluster's groups, then its users, which name their groups (where
 //     the identity mode puts them; see nodeGetsUsers).
+//   - The mode of the data volume (the controllers of a cluster with users
+//     and a data volume; see openDataStep).
 //   - The realm's SSH key and the host key (every node).
 //
 // setupNode runs them after the node's base readiness wait: ssh-keyscan
@@ -100,7 +103,19 @@ func nodeSetupSteps(nc nodeRunConfig) []setupStep {
 	if nc.AddUsers && !nc.Users.IsEmpty() {
 		steps = append(steps, addUsersStep(nc.Users))
 	}
+	if nc.Role == config.RoleController && nc.DataHostPath == "" && len(nc.Users.Users) > 0 {
+		steps = append(steps, openDataStep(cmp.Or(nc.DataMountPath, DefaultDataMountPath)))
+	}
 	return append(steps, sshSetupStep)
+}
+
+// openDataStep returns the setup step that lets every user write to the
+// data volume at mountPath, as in /tmp: nobody may remove the files of
+// another. Docker makes the volume with the mode of the image's directory,
+// where only root can write. All nodes share the volume, so the step runs
+// on the controllers only. A host directory keeps the mode it has.
+func openDataStep(mountPath string) setupStep {
+	return setupStep{name: "data", what: "opening the data volume to the users", script: "chmod 1777 " + shellQuote(mountPath)}
 }
 
 // setupNode sets a node up from the inside in one docker exec, with the

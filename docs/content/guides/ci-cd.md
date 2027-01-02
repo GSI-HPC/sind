@@ -78,9 +78,9 @@ export SIND_PROGRESS_LOG="$PWD/sind-events.jsonl"
 
 ## Data directory
 
-By default every node mounts the job's working directory, usually the checked-out workspace, read-write at `/data` (see [Data mount]({{< relref "/usage/node-access#data-mount" >}})). Files that root writes there from a node belong to root on the runner, so a later step that cleans the workspace may need `sudo`. `--data volume`, or `storage.dataStorage.type: volume` in the config, keeps the workspace out of the cluster.
+By default `/data` is a Docker volume, and the nodes do not see the files of the CI job. To run jobs on the checked-out workspace, or to read their output in a later step, share it with `--data .`, with `SIND_DATA: .` in the environment of the CI job, or with `storage.dataStorage` in the config (see [Data mount]({{< relref "/usage/node-access#data-mount" >}})).
 
-The directory is resolved on the Docker host. When the CI job runs in a container that shares the host's Docker socket, the job's paths do not exist there and `sind create cluster` fails; use `--data volume` in that case.
+A shared directory is resolved on the Docker host. When the CI job runs in a container that shares the host's Docker socket, the job's paths do not exist there and `sind create cluster` fails; use the volume in that case.
 
 ## Monitoring
 

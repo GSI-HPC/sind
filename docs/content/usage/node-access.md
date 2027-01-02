@@ -125,24 +125,25 @@ sind ssh worker-0 -- timeout 60 ./long-job
 
 ## Data mount
 
-By default, `sind create cluster` bind-mounts the current working directory into all containers at `/data`. Both `sind enter` and `sind exec` start in the data mount point, `/data` unless the cluster config sets another `mountPath`, so files from the host are immediately accessible.
+All nodes of a cluster share the directory `/data`, or the `mountPath` of the cluster config, and `sind enter` and `sind exec` start in it. By default it is a Docker volume, which goes away with the cluster: without your choice, no node writes to the files of your machine. In the volume, root and every [cluster user]({{< relref "/configuration/cluster-config#users-section" >}}) can create files.
 
-Use the `--data` flag to change this behavior:
+Use the `--data` flag of `sind create cluster`, or `SIND_DATA`, to share a directory of your machine instead:
 
 | Flag value | Behavior |
 |------------|----------|
-| `--data .` (default) | Bind-mount CWD as `/data` |
+| `--data volume` (default) | Use a Docker-managed volume |
+| `--data .` | Bind-mount the working directory as `/data` |
 | `--data /path/to/dir` | Bind-mount the given directory as `/data` |
-| `--data volume` | Use a Docker-managed volume instead of a host mount |
 
 The directory must exist on the Docker host, which sind expects to be the machine it runs on; `sind create cluster` fails if it does not. The nodes mount it read-write, and files that root writes there from a node belong to root on the host. When the directory is `/` or your home directory, `sind create cluster` prints a warning on stderr: it usually means the command ran there by accident.
 
 ```bash
-# Mount a specific directory
-sind create cluster --data /home/user/shared
+# Share the working directory
+sind create cluster --data .
 
-# Use a Docker volume instead
-sind create cluster --data volume
+# Share the working directory of each create in this shell
+export SIND_DATA=.
+sind create cluster
 ```
 
 {{< callout type="info" >}}

@@ -210,6 +210,9 @@ func TestNodeSetupSteps(t *testing.T) {
 		{"users", nodeRunConfig{AddUsers: true, Users: testUsers}, []string{"users", "ssh"}},
 		{"users elsewhere", nodeRunConfig{Users: testUsers}, []string{"ssh"}},
 		{"no users to add", nodeRunConfig{AddUsers: true}, []string{"ssh"}},
+		{"data volume", nodeRunConfig{Role: config.RoleController, AddUsers: true, Users: testUsers}, []string{"users", "data", "ssh"}},
+		{"data volume without users", nodeRunConfig{Role: config.RoleController}, []string{"ssh"}},
+		{"host directory", nodeRunConfig{Role: config.RoleController, AddUsers: true, Users: testUsers, DataHostPath: "/srv"}, []string{"users", "ssh"}},
 		{"nss_slurm", nss, []string{"nss_slurm", "nsswitch", "ssh"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -227,6 +230,11 @@ func TestNodeSetupSteps(t *testing.T) {
 		"users":     testUsersScript,
 		"ssh":       ssh.InjectKeyScript,
 	}, scripts)
+}
+
+func TestOpenDataStep(t *testing.T) {
+	assert.Equal(t, "chmod 1777 '/data'", openDataStep("/data").script)
+	assert.Equal(t, `chmod 1777 '/it'\''s here'`, openDataStep("/it's here").script)
 }
 
 func TestSetupNode(t *testing.T) {
@@ -328,6 +336,6 @@ func TestSetupNodes_CallsPerNode(t *testing.T) {
 		assert.Equal(t, want, calls[name], name)
 	}
 	// The setup exec runs every step of the node.
-	assert.Equal(t, map[string]int{"sind-dev-controller": 2, "sind-dev-worker-0": 2, "sind-dev-worker-1": 3}, setups)
+	assert.Equal(t, map[string]int{"sind-dev-controller": 3, "sind-dev-worker-0": 2, "sind-dev-worker-1": 3}, setups)
 	assert.Len(t, m.Calls, 3*8)
 }

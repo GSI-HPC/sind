@@ -520,8 +520,7 @@ func absDataHostPath(path string) string {
 // DataPathWarning returns a warning when a cluster's data host path is the
 // host's root directory or the user's home directory ($HOME), which every
 // node then mounts read-write: typically by accident, from sind create
-// cluster run there with the default --data . It returns "" for any other
-// path.
+// cluster --data . run there. It returns "" for any other path.
 func DataPathWarning(hostPath string) string {
 	path := filepath.Clean(hostPath)
 	home, homeErr := os.UserHomeDir()

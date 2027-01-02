@@ -13,7 +13,7 @@ Install sind first (see [Installation]({{< relref "/getting-started/installation
 
 ## Create a cluster
 
-sind mounts the working directory read-write into every node, and the Slurm jobs write their output there as root. Work in a scratch directory, not in your home directory:
+Make a directory for the job scripts and the output of your jobs. The cluster shares it with your machine, so use a directory of its own, not your home directory:
 
 ```bash
 mkdir sind-demo && cd sind-demo
@@ -25,8 +25,10 @@ The simplest command creates a cluster named `default` with one controller and o
 {{< cli >}}
 
 ```bash
-sind create cluster
+sind create cluster --data .
 ```
+
+`--data .` mounts the working directory at `/data` in every node. Without it, `/data` is a Docker volume, and no node can write to your files.
 
 {{< /cli >}}
 {{< ui >}}
@@ -38,7 +40,7 @@ sind create cluster
    ```
 
 2. Press **New cluster…**. The New cluster page proposes a free name, such as `hpc`, and starts from **Quick test**: a controller and two workers. Set the name to `default` and set **workers** to 1.
-3. Under **Your files**, press **Change…** and set **Directory** to the full path of your `sind-demo` directory, such as `~/sind-demo`, where the steps below write the job script. Otherwise the nodes mount `~/sind/default` at `/data`.
+3. Under **Your files**, press **Change…**, select **Host directory** and set **Directory** to the full path of your `sind-demo` directory, such as `~/sind-demo`, where the steps below write the job script. Otherwise `/data` is a Docker volume.
 4. Press **Create default** when the status at the top of the plan says `Ready`.
 
 {{< uishot "new-cluster" >}}
@@ -69,7 +71,7 @@ sind will:
 On a terminal, sind shows its progress while it works and leaves a line for each step it finished; where standard error is not a terminal, it prints nothing on success. See [Progress Display]({{< relref "/usage/progress" >}}). On a host that had neither the mesh nor the node image, the first cluster ends like this:
 
 ```text
-$ sind create cluster
+$ sind create cluster --data .
 ✓ mesh  12s  4 ok  426 MiB at 35.5 MiB/s
 ✓ preflight  1.4s
 ✓ nodes  5.8s  2 ok
@@ -177,7 +179,7 @@ cat slurm-<JOBID>.out
 Hello from worker-0
 ```
 
-By default, `sind create cluster` bind-mounts the current directory as `/data` inside all nodes. Batch scripts and output files are shared across the cluster and accessible directly on your host.
+`--data .` mounted your working directory as `/data` in all nodes, so the nodes read the batch script from it and the output file is on your machine.
 
 ## SSH into a node
 

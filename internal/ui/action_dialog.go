@@ -189,7 +189,12 @@ var actSpecs = map[string]actSpec{
 			d.Form.Del("users")
 			d.def("identity", string(config.IdentityLocal))
 			d.def("stab", "main")
-			d.def("dtype", "hostPath")
+			dtype := "volume"
+			if d.Form.Get("dir") != "" {
+				// A link that names a directory asks for it.
+				dtype = "hostPath"
+			}
+			d.def("dtype", dtype)
 			d.def("dir", actDefaultDir(d.Form.Get("name")))
 			d.def("mkdir", "on")
 			if !d.Form.Has("pull") {

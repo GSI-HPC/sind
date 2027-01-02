@@ -169,7 +169,7 @@ func TestFlagHelpDefaults(t *testing.T) {
 		want    string
 		notWant string
 	}{
-		{[]string{"create", "cluster", "--help"}, `"volume" for a Docker volume (default ".")`, "default: the working directory"},
+		{[]string{"create", "cluster", "--help"}, `"volume" for a Docker volume (default: SIND_DATA, else volume)`, `(default ".")`},
 		{[]string{"logs", "--help"}, "show only the last N lines (default: all lines; 0 shows none)", ""},
 		{[]string{"mcp", "claude", "enable", "--help"}, "-e, --env KEY=VALUE ", "(default [])"},
 	}

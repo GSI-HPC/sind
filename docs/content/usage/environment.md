@@ -46,6 +46,7 @@ $ sind --help
 | `SIND_VERBOSE` | `-v`, as a number: `2` is `-vv` | `0`: errors only | [Verbose logging]({{< relref "/usage/diagnostics#verbose-logging" >}}) |
 | `SIND_WAIT` | `--wait` of `sind create cluster` and `sind create worker`, and of `sind power on`, `reboot`, `cycle` and `unfreeze` | `5m` for `create`; no wait for `power` | [Wait and pull](#wait-and-pull) |
 | `SIND_PULL` | `--pull` of `sind create cluster`, and of `sind create worker` with `--image` | `false` | [Wait and pull](#wait-and-pull) |
+| `SIND_DATA` | `--data` of `sind create cluster` | `volume` | [Data mount]({{< relref "/usage/node-access#data-mount" >}}) |
 | `SIND_PROGRESS` | `--progress` | `auto` | [Progress Display]({{< relref "/usage/progress" >}}) |
 | `SIND_PROGRESS_LOG` | `--progress-log` | the [activity log]({{< relref "/usage/progress#the-activity-log" >}}) | [Progress Display]({{< relref "/usage/progress#event-log" >}}) |
 | `SIND_LOG_TIMESTAMPS` | no flag: `false` leaves the time stamp off log lines | time stamps | [MCP]({{< relref "/guides/mcp" >}}) |

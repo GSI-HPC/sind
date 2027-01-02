@@ -176,7 +176,7 @@ func TestActDialog_EveryActionOpens(t *testing.T) {
 			`<aside class="act-pcard" id="act-plan" aria-label="Plan">`, `<span class="act-status" id="act-status"></span>`, `id="act-say" role="status"`, `value="~/sind/hpc"`, `data-act-follow`,
 			"ghcr.io/gsi-hpc/sind-node", `value="5m" checked`, `id="act-pull-auto" name="pull_auto" value="1"`,
 			`<option value="sind" selected>sind · 2 clusters</option><option value="">New realm…</option></select>`, `id="act-realm" name="realm" value="sind" hidden`, "A new name makes a new realm.",
-			`<div class="pg-files"><div class="pg-fmap"><span class="pg-fside"><small>On this host</small><b class="mono"><span class="tok">~/</span><span class="tok">sind/</span><span class="tok">hpc</span></b></span>`,
+			`<div class="pg-files"><div class="pg-fmap"><span class="pg-fside"><small>Docker volume</small><b class="mono"><span class="tok">sind-hpc-data</span></b></span>`,
 			// A size chip is named by its node and its value; the controls of a
 			// worker group by the workers it makes.
 			`aria-labelledby="act-czl-controller act-chip-controller"><span class="vh" id="act-czl-controller">Size of controller</span>`,
@@ -187,7 +187,7 @@ func TestActDialog_EveryActionOpens(t *testing.T) {
 		{"create-cluster", "wait=0&image=ghcr.io/gsi-hpc/sind-node:26.05.4", []string{`value="0" checked`, `id="act-pull" name="pull" aria-`, `name="pull_auto"`}},
 		{"create-cluster", "realm=ci&name=big", []string{`value="big"`, `value="~/sind/big"`, `name="realm" value="ci" placeholder`, `<option value="" selected>New realm…</option>`}},
 		{"create-cluster", "name=dev", []string{`value="dev"`}},
-		{"create-cluster", "dir=/scratch", []string{`name="name" value="hpc"`, `value="/scratch"`}},
+		{"create-cluster", "dir=/scratch", []string{`name="name" value="hpc"`, `value="/scratch"`, `name="dtype" value="hostPath" checked`}},
 		{"create-worker", "cluster=dev", []string{"Add workers to dev", `name="count" value="1"`, `name="cluster" value="dev"`, "of worker-1, the newest worker", `placeholder="as worker-1"`,
 			`<span class="act-checking" id="act-checking" aria-hidden="true">Checking…</span>`, `hx-indicator="#act-checking"`}},
 		{"create-worker", "cluster=default", []string{"sind&#39;s sizes and the image of the controller", `placeholder="sind&#39;s default"`}},

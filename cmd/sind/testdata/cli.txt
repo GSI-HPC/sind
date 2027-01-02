@@ -17,7 +17,7 @@ sind connect container CONTAINER...
 sind create
 sind create cluster [NAME]
     --config string
-    --data string (default .)
+    --data string
     --monitoring bool
     --pull bool
     --wait duration
@@ -143,6 +143,7 @@ sind version
 
 environment variables:
     SIND_CLUSTER
+    SIND_DATA
     SIND_LOG_TIMESTAMPS
     SIND_MCP_TOKEN
     SIND_OUTPUT
