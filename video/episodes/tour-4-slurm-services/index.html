@@ -57,7 +57,7 @@
       chapter: "MPI jobs",
       say: { id: "mpi", mood: "happy", read: 1.5 },
       nodes: [
-        { id: "shell", pos: [-60, 0], size: [880, 270], terminal: { title: "submitter.dev", prompt: "[root@submitter data]# ", steps: [{ cmd: "srun -N4 ./hello_mpi", at: "mpi:image-0.2" }] } },
+        { id: "shell", pos: [-60, 0], size: [880, 270], terminal: { title: "submitter.dev", prompt: "[runner@submitter data]$ ", steps: [{ cmd: "srun -N4 ./hello_mpi", at: "mpi:image-0.2" }] } },
         ...[0, 1, 2, 3].map((n) => ({ id: `w${n}`, title: `worker-${n}`, place: true, pos: [860, -330 + n * 220], size: [340, 130] })),
       ],
       edges: [

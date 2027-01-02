@@ -4,7 +4,7 @@
  {"id": "doctor", "text": "Then, sind doctor looks at your machine: at Docker and its settings, at the control groups, and at the limits of the system."},
  {"id": "checks", "text": "Every line has a check mark, so this machine is ready. Run it again, when something doesn't work later."},
  {"id": "file", "text": "This file describes the cluster: a controller, a database, the REST API, a submitter, and four workers."},
- {"id": "create", "text": "One command creates it. Each node is a container, and sind writes the Slurm configuration for you."},
+ {"id": "create", "text": "One command creates it, and shares this directory with the nodes. Each node is a container, and sind writes the Slurm configuration for you."},
  {"id": "steps", "text": "Each line is one step, with its time. And now, all eight nodes are up, and Slurm runs on them."},
  {"id": "enter", "text": "With sind enter, you're on the submitter. From here, it's Slurm as you know it."},
  {"id": "idle", "text": "Four workers are idle. So let's give them something to do."},
