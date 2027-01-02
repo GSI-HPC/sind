@@ -44,7 +44,7 @@ func TestActPage_NewCluster(t *testing.T) {
 		`<title>New cluster`, `<div class="crumbs"><a href="/clusters">Clusters</a> / New cluster</div>`,
 		`<h1 id="act-title">New cluster</h1><button type="button" class="iconbtn" data-help-open="create-cluster"`,
 		`<div class="sub muted" id="act-lead">Pick a start, name the cluster and check the plan.`,
-		`aria-current="page"`, `hx-sync="this:drop"`,
+		`aria-current="page"`, `hx-sync="this:drop"`, `hx-target="this" hx-swap="innerHTML" hx-sync="unset"`,
 		// The sections, which CSS numbers.
 		`<h2 id="act-h-start">`, `<h2 id="act-h-name">`, `<h2 id="act-h-nodes">`, `<h2 id="act-h-files">`, `<h2 id="act-h-more">`,
 		// The starts, and the clusters to copy.
